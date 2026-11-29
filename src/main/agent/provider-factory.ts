@@ -2,7 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { stepCountIs, tool, ToolLoopAgent, type LanguageModel } from 'ai'
+import { APICallError, defaultSettingsMiddleware, RetryError, stepCountIs, tool, ToolLoopAgent, wrapLanguageModel, type LanguageModel } from 'ai'
 import { z } from 'zod'
 import type { AppLanguage } from '../../shared/app-settings'
 import type { AgentProviderTestResult } from '../../shared/agent-types'
@@ -36,10 +36,14 @@ export function createProviderModel(provider: PrivateAgentProvider): LanguageMod
   const baseURL = normalizeProviderBaseUrl(provider.type, provider.baseUrl)
   switch (provider.type) {
     case 'openai':
-      return createOpenAI({
-        apiKey: provider.apiKey,
-        baseURL
-      })(provider.model)
+      // Keep tool/reasoning history in each request. Imported Responses gateways
+      // cannot necessarily resolve the SDK's default server-side item references.
+      return wrapLanguageModel({
+        model: createOpenAI({ apiKey: provider.apiKey, baseURL })(provider.model),
+        middleware: defaultSettingsMiddleware({
+          settings: { providerOptions: { openai: { store: false } } }
+        })
+      })
     case 'anthropic':
       return createAnthropic({
         apiKey: provider.apiKey,
@@ -116,8 +120,9 @@ export function providerErrorMessage(
   apiKey: string,
   language: AppLanguage = 'zh-CN'
 ): string {
-  const source = error instanceof Error
-    ? error.message
+  const underlying = RetryError.isInstance(error) ? error.lastError : error
+  const source = underlying instanceof Error
+    ? underlying.message
     : language === 'en-US' ? 'The model provider request failed.' : '模型供应商请求失败'
   const withoutKey = apiKey ? source.split(apiKey).join('[REDACTED]') : source
   const sanitized = withoutKey.replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [REDACTED]')
@@ -125,6 +130,21 @@ export function providerErrorMessage(
     return language === 'en-US'
       ? 'The model response timed out. Try again later or choose a faster model.'
       : '模型响应超时，请稍后重试或选择响应更快的模型'
+  }
+  if (APICallError.isInstance(underlying) && underlying.statusCode != null) {
+    const status = underlying.statusCode
+    const summary = language === 'en-US'
+      ? status >= 500 ? 'The model service or its upstream is temporarily unavailable. Try again later.'
+        : status === 401 || status === 403 ? 'The model service rejected the request. Check the API key and model access.'
+          : status === 429 ? 'The model service is rate limited or out of quota. Try again later or check your account.'
+            : 'The model service rejected the request. Check the service URL and model configuration.'
+      : status >= 500 ? '模型服务或其上游暂时不可用，请稍后重试'
+        : status === 401 || status === 403 ? '模型服务拒绝了请求，请检查请求密钥和模型权限'
+          : status === 429 ? '模型服务限流或额度不足，请稍后重试或检查账户额度'
+            : '模型服务拒绝了请求，请检查服务地址和模型配置'
+    // Do not reflect request bodies, response bodies, headers or URL credentials.
+    const statusLabel = language === 'en-US' ? ` (HTTP ${status})` : `（HTTP ${status}）`
+    return `${summary}${statusLabel}${sanitized ? ` · ${sanitized}` : ''}`
   }
   if (language === 'en-US') {
     const translations: Array<[string, string]> = [

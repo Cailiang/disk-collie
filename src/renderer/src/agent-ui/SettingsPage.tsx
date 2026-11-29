@@ -27,6 +27,7 @@ import type {
 import type { AppLanguage, AppSettings, AppTheme, UpdateAppSettingsInput } from '../../../shared/app-settings'
 import type { AppUpdateState } from '../../../shared/types'
 import { useI18n } from '../i18n'
+import { readableTaskError } from '../AiTasks'
 import { DeleteProviderDialog } from './Dialogs'
 import {WorkspaceHelp} from '../WorkspaceHelp'
 import './SettingsPage.css'
@@ -250,7 +251,7 @@ export function SettingsPage({
       setConnectionOk(result.ok)
       onToast(result.message)
     } catch (error) {
-      const message = error instanceof Error ? error.message : text("legacy.connection_test_failed.102c4a")
+      const message = error instanceof Error ? readableTaskError(error) : text("legacy.connection_test_failed.102c4a")
       setConnectionMessage(message)
       setConnectionOk(false)
     } finally {

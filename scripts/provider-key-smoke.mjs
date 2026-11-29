@@ -34,6 +34,19 @@ export async function verifyProviderKeyEditing(page) {
       response.end(JSON.stringify({ error: { message: 'Synthetic invalid credential' } }))
       return
     }
+    if (request.url === '/v1/responses') {
+      if (body.store !== false || body.previous_response_id || body.input.some((item) => item.type === 'item_reference')) {
+        response.writeHead(502)
+        response.end(JSON.stringify({error:{message:'Upstream request failed'}}))
+        return
+      }
+      const probe = !body.input.some((item) => item.type === 'function_call_output')
+      response.end(JSON.stringify({id: probe ? 'resp_probe' : 'resp_followup', output: probe ? [
+        {type:'reasoning',id:'rs_probe',summary:[],encrypted_content:'opaque-smoke-reasoning'},
+        {type:'function_call',id:'fc_probe',call_id:'call_probe',name:'connection_probe',arguments:'{"acknowledgement":"ready"}'}
+      ] : [{type:'message',id:'msg_followup',role:'assistant',content:[{type:'output_text',text:'OK',annotations:[]}]}],usage:{input_tokens:1,output_tokens:1}}))
+      return
+    }
     const probe = body?.tools?.some((item) => item.function?.name === 'connection_probe') &&
       !body.messages.some((item) => item.role === 'tool')
     response.end(JSON.stringify({
@@ -144,6 +157,10 @@ export async function verifyProviderKeyEditing(page) {
     await discoverAndSelect()
     await page.getByRole('button', { name: '测试连接', exact: true }).click()
     await page.locator('.provider-error-panel').filter({ hasText: '连接测试失败' }).waitFor()
+    const failedMessage = await page.locator('.provider-error-panel').innerText()
+    assert.match(failedMessage, /HTTP 401/)
+    assert.match(failedMessage, /请求密钥和模型权限/)
+    assert(!failedMessage.includes('Error invoking remote method'), 'Provider errors must omit Electron IPC wrappers')
     await acknowledgeMessage(page,/invalid|401|失败/i)
     assert.equal(await key.inputValue(), 'smoke-invalid-3333', 'Failed tests must retain edits too')
     const saved = await page.evaluate(async (id) => (await window.diskCollie.listAgentProviders()).find((item) => item.id === id), created.id)
@@ -190,6 +207,24 @@ export async function verifyProviderKeyEditing(page) {
     assert.equal(preserved.type, imported.type, 'Editing an imported provider must preserve its protocol')
     assert.equal(preserved.keyHint, '••••6666')
     assert.equal(preserved.model, imported.model)
+    const responsesProvider = await page.evaluate((input) => window.diskCollie.saveAgentProvider(input), {
+      name:'Imported Responses gateway',type:'openai',baseUrl:input.baseUrl,model:'gpt-6.1-sol',apiKey:'smoke-responses-8888'
+    })
+    await page.reload();await page.locator('.nav-button[title="首页"]').waitFor({timeout:60_000})
+    await page.locator('.nav-button[title="设置"]').click()
+    await page.locator('.provider-item').filter({hasText:responsesProvider.name}).click()
+    const responsesOffset = requests.length
+    await page.getByRole('button',{name:'测试连接',exact:true}).click()
+    await page.locator('.provider-editor-header .risk-label').filter({hasText:'已连接'}).waitFor()
+    await acknowledgeMessage(page,/工具调用|tool/i)
+    const responsesRequests = requests.slice(responsesOffset).filter((request) => request.path === '/v1/responses')
+    assert.equal(responsesRequests.length,2,'Responses connection test must complete the tool result round trip')
+    assert(responsesRequests.every((request)=>request.body.store===false&&request.authorization==='Bearer smoke-responses-8888'))
+    assert(responsesRequests[1].body.input.some((item)=>item.type==='function_call'&&item.name==='connection_probe'))
+    assert(responsesRequests[1].body.input.some((item)=>item.type==='function_call_output'&&item.call_id==='call_probe'))
+    assert(responsesRequests[1].body.input.some((item)=>item.type==='reasoning'&&item.encrypted_content==='opaque-smoke-reasoning'))
+    assert(!responsesRequests[1].body.input.some((item)=>item.type==='item_reference'))
+    console.log('Responses gateway passed: encrypted saved key, complete tool history and reasoning, no server-side references')
     // Reproduce the stale Renderer/main scan split that used to reject app explanations.
     const explanationProvider=await page.evaluate(input=>window.diskCollie.saveAgentProvider(input),{name:'Owned item explanation',type:'openai-compatible',baseUrl:`http://127.0.0.1:${server.address().port}/v1`,model:'smoke-model',apiKey:'smoke-explanation-7777'})
     await page.evaluate(id=>window.diskCollie.setDefaultAgentProvider(id),explanationProvider.id)

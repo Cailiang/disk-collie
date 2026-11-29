@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.41 - 2026-11-29
+
+### English
+
+- Fix OpenAI Responses gateways failing after a successful tool call by sending complete tool history with `store: false`, preserving encrypted reasoning context. Apply the shared model configuration to connection tests, item explanations and the cleanup advisor.
+- Unwrap exhausted SDK retries to show the HTTP status and an actionable provider error, redact credentials and omit the Electron IPC wrapper from connection-test details.
+- Verify a stateless Responses gateway round trip through the real Renderer, IPC and encrypted provider store.
+
+### 简体中文
+
+- 修复 OpenAI Responses 网关在首次工具调用成功后报上游错误的问题：使用 `store: false` 携带完整工具历史并保留加密推理上下文；连接测试、单项解读和清理顾问共用修复。
+- 供应商请求重试失败后显示 HTTP 状态与可读原因，隐藏凭据，连接测试详情移除 Electron IPC 包装文字。
+- 增加真实 Renderer、IPC 和加密配置存储链路下的无状态 Responses 网关工具回传验证。
+
 ## 1.0.40 - 2026-11-28
 
 ### English

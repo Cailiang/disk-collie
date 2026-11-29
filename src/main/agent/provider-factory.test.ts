@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { APICallError, RetryError } from 'ai'
 import type { PrivateAgentProvider } from './agent-store'
 import {
   createProviderModel,
@@ -54,6 +55,65 @@ describe('Agent provider factory', () => {
     expect(providerErrorMessage(new Error('request timed out'), 'secret', 'en-US'))
       .toBe('The model response timed out. Try again later or choose a faster model.')
   })
+
+  it('reports the HTTP cause of exhausted retries without exposing credentials or request data', () => {
+    const upstream = new APICallError({
+      message: 'Upstream request failed for secret-provider-key with Bearer reflected-token',
+      url: 'https://models.example.com/v1/responses?key=secret-provider-key',
+      statusCode: 502,
+      requestBodyValues: { input: 'PRIVATE_REQUEST_CONTENT' },
+      responseBody: 'PRIVATE_RESPONSE_BODY'
+    })
+    const error = new RetryError({ message: 'Failed after 3 attempts', reason: 'maxRetriesExceeded', errors: [upstream] })
+    const message = providerErrorMessage(error, 'secret-provider-key')
+    expect(message).toContain('模型服务或其上游暂时不可用，请稍后重试（HTTP 502）')
+    expect(message).toContain('Upstream request failed for [REDACTED] with Bearer [REDACTED]')
+    expect(message).not.toMatch(/secret-provider-key|reflected-token|PRIVATE_|Failed after/)
+    expect(providerErrorMessage(error, 'secret-provider-key', 'en-US')).toContain('upstream is temporarily unavailable')
+  })
+
+  it.each([
+    [401, '请求密钥和模型权限'],
+    [429, '限流或额度不足'],
+    [400, '服务地址和模型配置']
+  ])('explains HTTP %s provider failures', (statusCode, expected) => {
+    const error = new APICallError({ message: 'Rejected', url: 'https://models.example.com/v1/responses', statusCode, requestBodyValues: {} })
+    expect(providerErrorMessage(error, 'secret')).toContain(expected)
+    expect(providerErrorMessage(error, 'secret')).toContain(`HTTP ${statusCode}`)
+  })
+
+  it.each(['https://models.example.com/v1', 'https://api.openai.com/v1'])(
+    'completes a Responses tool round trip without server-side history at %s', async (baseUrl) => {
+      const requests: Array<Record<string, any>> = []
+      const fetchProvider = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        expect(String(input)).toBe(`${baseUrl}/responses`)
+        const body = JSON.parse(init?.body as string)
+        requests.push(body)
+        // A stateless gateway cannot resolve previous-response IDs or item references.
+        if (body.store !== false || body.previous_response_id || body.input.some((item: any) => item.type === 'item_reference')) {
+          return new Response(JSON.stringify({ error: { message: 'Upstream request failed' } }), {status: 502})
+        }
+        const output = requests.length === 1 ? [
+          {type: 'reasoning', id: 'rs_probe', summary: [], encrypted_content: 'opaque-reasoning'},
+          {type: 'function_call', id: 'fc_probe', call_id: 'call_probe', name: 'connection_probe', arguments: '{"acknowledgement":"ready"}'}
+        ] : [{type: 'message', id: 'msg_probe', role: 'assistant', content: [{type: 'output_text', text: 'OK', annotations: []}]}]
+        return new Response(JSON.stringify({id: `resp_${requests.length}`, output, usage: {input_tokens: 1, output_tokens: 1}}), {headers: {'content-type': 'application/json'}})
+      })
+      try {
+        const result = await testProviderConnection({...provider('openai'), baseUrl, model: 'gpt-6.1-sol'})
+        expect(result.toolCalling).toBe(true)
+        expect(requests).toHaveLength(2)
+        expect(requests[0].include).toContain('reasoning.encrypted_content')
+        expect(requests[1].input).toEqual(expect.arrayContaining([
+          expect.objectContaining({type: 'reasoning', encrypted_content: 'opaque-reasoning'}),
+          expect.objectContaining({type: 'function_call', call_id: 'call_probe', name: 'connection_probe', arguments: '{"acknowledgement":"ready"}'}),
+          expect.objectContaining({type: 'function_call_output', call_id: 'call_probe', output: '{"ok":true,"acknowledgement":"ready"}'})
+        ]))
+      } finally {
+        fetchProvider.mockRestore()
+      }
+    }
+  )
 
   it('allows slower reasoning models to complete a two-step tool probe', () => {
     expect(PROVIDER_TEST_TIMEOUT).toEqual({ totalMs: 60_000, stepMs: 45_000 })
