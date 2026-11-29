@@ -44,31 +44,51 @@ export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
 }
 
 export async function verifyRestartUpdateElectron(electronApp,page,version){
-  // This is an isolated smoke process: replace installation so this test can never quit/install a real update.
+  // Wait for startup settings/providers before injecting a simulated updater state.
+  await page.locator('.nav-button[title="设置"]').click()
+  const providers=await page.evaluate(()=>window.diskCollie.listAgentProviders())
+  if(providers.length)await page.locator('.provider-item').filter({hasText:providers[0].name}).first().waitFor()
+  await page.locator('.page-stack').evaluate(node=>{node.scrollTop=0})
+  const spacing=await page.locator('.settings-page').evaluate(node=>{
+    const stack=node.closest('.page-stack').getBoundingClientRect(),title=node.querySelector('.settings-section-title').getBoundingClientRect()
+    return {top:title.top-stack.top,left:title.left-node.getBoundingClientRect().left}
+  })
+  assert(spacing.top>=16&&spacing.top<=40&&Math.abs(spacing.left)<=1,'Packaged Settings must start at the content margin: '+JSON.stringify(spacing))
+  // This isolated process must never install an update. Keep its simulated UI
+  // events separate from the packaged app's real automatic update-check events.
   const state={currentVersion:version,latestVersion:'9.9.9',phase:'downloaded',updateAvailable:true,downloadPercent:100,checkedAt:new Date().toISOString(),error:null}
   await electronApp.evaluate(({ipcMain,BrowserWindow},state)=>{
     globalThis.__updateInstallCalls=0
     ipcMain.removeHandler('diskcollie:update:install')
     ipcMain.handle('diskcollie:update:install',()=>{globalThis.__updateInstallCalls++})
-    for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:update-state',state)
+    const originals=BrowserWindow.getAllWindows().map(window=>{
+      const contents=window.webContents,send=contents.send
+      contents.send=function(channel,...args){if(channel!=='diskcollie:update-state')return send.call(this,channel,...args)}
+      return {contents,send}
+    })
+    globalThis.__publishOwnedUpdate=state=>{for(const {contents,send} of originals)if(!contents.isDestroyed())send.call(contents,'diskcollie:update-state',state)}
+    globalThis.__restoreUpdateEvents=()=>{for(const {contents,send} of originals)if(!contents.isDestroyed())contents.send=send}
+    globalThis.__publishOwnedUpdate(state)
   },state)
-  const ready=page.getByRole('button',{name:'重启并更新',exact:true})
-  await ready.waitFor();await ready.click()
-  const dialog=page.locator('.app-update-dialog')
-  assert.match(await dialog.innerText(),/9\.9\.9.*关闭并安装更新.*自动重新打开/)
-  await dialog.getByRole('button',{name:'取消',exact:true}).click()
-  assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),0)
-  await ready.click();await dialog.getByRole('button',{name:'重启并更新',exact:true}).click()
-  await page.locator('.app-update-installing').waitFor()
-  // Main deliberately emits no installing event: Renderer must acknowledge the user's choice immediately.
-  assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),1)
-  assert.equal(await page.locator('.brand-update-button').count(),0)
-  await electronApp.evaluate(({BrowserWindow},state)=>{
-    for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:update-state',{...state,phase:'error',error:'Owned synthetic update failure'})
-  },state)
-  await page.locator('.app-update-installing').waitFor({state:'hidden'})
-  const failure=page.getByRole('alertdialog')
-  await failure.waitFor();assert.match(await failure.innerText(),/Owned synthetic update failure/)
-  await failure.getByRole('button',{name:'知道了',exact:true}).click()
-  console.log('App update Electron passed: explicit restart confirmation, cancel without IPC, one install IPC, immediate feedback and failure recovery')
+  try{
+    const ready=page.getByRole('button',{name:'重启并更新',exact:true})
+    await ready.waitFor();await ready.click()
+    const dialog=page.locator('.app-update-dialog')
+    assert.match(await dialog.innerText(),/9\.9\.9.*关闭并安装更新.*自动重新打开/)
+    await dialog.getByRole('button',{name:'取消',exact:true}).click()
+    assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),0)
+    await ready.click();await dialog.getByRole('button',{name:'重启并更新',exact:true}).click()
+    await page.locator('.app-update-installing').waitFor()
+    // Main deliberately emits no installing event: feedback must be immediate.
+    assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),1)
+    assert.equal(await page.locator('.brand-update-button').count(),0)
+    await electronApp.evaluate(state=>globalThis.__publishOwnedUpdate({...state,phase:'error',error:'Owned synthetic update failure'}),state)
+    await page.locator('.app-update-installing').waitFor({state:'hidden'})
+    const failure=page.getByRole('alertdialog')
+    await failure.waitFor();assert.match(await failure.innerText(),/Owned synthetic update failure/)
+    await failure.getByRole('button',{name:'知道了',exact:true}).click()
+    console.log('App update Electron passed: compact Settings position, explicit restart confirmation, cancel without IPC, one install IPC, immediate feedback and failure recovery')
+  }finally{
+    await electronApp.evaluate(()=>{globalThis.__restoreUpdateEvents();delete globalThis.__restoreUpdateEvents;delete globalThis.__publishOwnedUpdate})
+  }
 }
