@@ -1,8 +1,17 @@
 ## 下载 / Downloads
 
-- **1.0.46 本地 macOS Intel 安装包 / Local macOS Intel installer:** [DiskCollie-1.0.46-x64.dmg](release/DiskCollie-1.0.46-x64.dmg)。使用 Developer ID 签名，未公证。 / Developer ID signed, not notarized.
-- **公开版本 / Public release:** [GitHub 最新正式版 / Latest public release](https://github.com/Cailiang/disk-collie/releases/latest)，提供 macOS、Windows 和 Linux 安装包。 / Installers for macOS, Windows and Linux.
-- **官网 / Website:** [diskcollie.app](https://diskcollie.app)
+| 平台 / Platform | 架构 / Architecture | 安装包 / Installer |
+| --- | --- | --- |
+| macOS | Apple Silicon / arm64 | [DMG](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-arm64.dmg) |
+| macOS | Intel / x64 | [DMG](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-x64.dmg) |
+| Windows | x64 | [EXE](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-x64.exe) |
+| Windows | arm64 | [EXE](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-arm64.exe) |
+| Linux | x64 | [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-x86_64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-amd64.deb) |
+| Linux | arm64 | [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-arm64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/DiskCollie-1.0.46-arm64.deb) |
+
+[SHA-256 校验和 / Checksums](https://github.com/Cailiang/disk-collie/releases/download/v1.0.46/SHA256SUMS.txt) · [官网 / Website](https://diskcollie.app)
+
+macOS 安装包已使用 Developer ID 签名并通过 Apple 公证。 / macOS installers are Developer ID signed and notarized.
 
 ## 1.0.46 更新 / What's new
 
