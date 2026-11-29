@@ -101,7 +101,7 @@ function demoUpdateState(currentVersion: string): AppUpdateState | null {
   if (phase !== 'downloading' && phase !== 'downloaded') return null
   return {
     currentVersion,
-    latestVersion: '0.6.56',
+    latestVersion: currentVersion.replace(/\d+$/,patch=>String(Number(patch)+1)),
     updateAvailable: true,
     phase,
     downloadPercent: phase === 'downloaded' ? 100 : 42,
@@ -408,6 +408,7 @@ async function waitUntilElapsed(startedAt: number, milliseconds: number): Promis
 function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSettings['language']) => void }): React.JSX.Element {
   const [appVersion, setAppVersion] = useState(__DISKCOLLIE_VERSION__)
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null)
+  const updateInstallRequested = useRef(false)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
   const [providers, setProviders] = useState<AgentProvider[]>([])
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
@@ -473,6 +474,12 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const automaticScanStarted = useRef(false)
   const evidenceInFlight=useRef<Promise<ScanResult|null>|null>(null)
   const { text: appText } = useI18n()
+  useEffect(()=>{
+    if(updateState?.phase==='error'&&updateInstallRequested.current){
+      updateInstallRequested.current=false
+      showMessage({message:updateState.error||appText('legacy.could_not_install_the_update.6f0bb8'),tone:'error'})
+    }
+  },[updateState?.phase,updateState?.error,showMessage,appText])
 
   const defaultProvider = useMemo(
     () => providers.find((provider) => provider.isDefault) ?? providers[0] ?? null,
@@ -1770,8 +1777,10 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   }
 
   const installUpdate = (): void => {
+    if(updateState?.phase!=='downloaded'||updateInstallRequested.current)return
+    updateInstallRequested.current=true
+    setUpdateState((current) => current ? { ...current, phase: 'installing' } : current)
     if (!window.diskCollie) {
-      setUpdateState((current) => current ? { ...current, phase: 'installing' } : current)
       return
     }
     void window.diskCollie?.installUpdate().catch((error) => {

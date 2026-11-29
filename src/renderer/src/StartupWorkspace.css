@@ -54,6 +54,8 @@
 .startup-authorization>strong { display:flex; align-items:center; gap:7px; }
 .startup-authorization>p { margin:8px 0 0; }
 .startup-authorization>p:not(.startup-authorization-message) { color:var(--text-secondary); font-size:11px; }
+.startup-scan-authorization { display:flex; align-items:flex-start; gap:8px; padding:12px 14px; border-radius:6px; background:var(--accent-soft); color:var(--text-secondary); font-size:12px; line-height:1.7; overflow-wrap:anywhere; }
+.startup-scan-authorization>svg { flex-shrink:0; margin-top:3px; color:var(--accent); }
 .startup-history { max-height:55dvh; overflow:auto; }
 .startup-history article { padding:12px 0; border-bottom:1px solid var(--line); }
 .startup-history article>span { display:block; margin:6px 0; color:var(--text-secondary); font-size:11px; }

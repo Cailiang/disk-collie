@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.42 - 2026-11-29
+
+### English
+
+- Replace the downloaded-update refresh icon with an upgrade icon and a visible restart label. Confirm the downloaded version and automatic reopen before installation; show immediate restart progress and a visible failure message.
+- Read the macOS background startup catalog through a fixed, read-only administrator command with a localized DiskCollie purpose in the system password dialog, instead of allowing sfltool to open its own unexplained authorization. Allow time to enter the password, never retry cancellation, and preserve other startup results.
+- Cover restart confirmation/cancellation, installation feedback and authorization context through unit tests, real Electron and four-viewport UI checks.
+
+### 简体中文
+
+- 已下载更新的刷新图标改成升级图标和“重启更新”文字；安装前确认新版本与自动重新打开的行为，点击确认后立即显示重启进度，失败时明确提示。
+- macOS 后台启动项目录改为执行固定的只读管理员命令，在系统密码框中写明 DiskCollie、读取用途与不修改启动配置；不再直接触发 sfltool 的无说明授权。预留输入密码的时间，取消后不重试，保留其他启动项结果。
+- 增加重启确认／取消、安装反馈与授权上下文的单元测试、真实 Electron 及四种窗口尺寸的 UI 验证。
+
 ## 1.0.41 - 2026-11-29
 
 ### English

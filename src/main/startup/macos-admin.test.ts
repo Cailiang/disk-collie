@@ -3,7 +3,7 @@ import {mkdtemp,writeFile,rm,readFile,chmod,symlink} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {baseItem,command,fingerprint,shellQuote} from './common'
-import {changeMacStartupBatch,macStartupElevationScript,type MacAdminTarget} from './macos-admin'
+import {changeMacStartupBatch,macStartupElevationScript,readMacBackgroundItems,type MacAdminTarget} from './macos-admin'
 
 const roots:string[]=[]
 afterEach(async()=>{await Promise.all(roots.splice(0).map(root=>rm(root,{recursive:true,force:true})))})
@@ -17,6 +17,22 @@ async function targets(){
   return {root,targets}
 }
 describe('bounded macOS administrator batches',()=>{
+  it.each(['zh-CN','en-US'] as const)('explains a fixed read-only background scan in the %s native password prompt',async(language)=>{
+    const run=vi.fn<typeof command>(async()=> 'Records for UID 501 :\n')
+    expect(await readMacBackgroundItems(run,language)).toBe('Records for UID 501 :\n')
+    expect(run).toHaveBeenCalledTimes(1)
+    const [file,args,timeout]=run.mock.calls[0]
+    expect(file).toBe('/usr/bin/osascript');expect(timeout).toBe(120000)
+    expect(args).toEqual(['-e',macStartupElevationScript,'/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/sfltool dumpbtm',expect.any(String)])
+    expect(args[3]).toContain('DiskCollie');expect(args[3]).toContain('sfltool')
+    expect(args[3]).toContain(language==='zh-CN'?'本次仅用于读取':'This only reads the list')
+    expect(args[3]).toContain(language==='zh-CN'?'取消后仍会显示其他扫描结果':'Cancelling still shows other scan results')
+  })
+  it('does not retry a cancelled read-only authorization',async()=>{
+    const run=vi.fn<typeof command>(async()=>{throw new Error('User cancelled (-128)')})
+    await expect(readMacBackgroundItems(run)).rejects.toThrow('cancelled')
+    expect(run).toHaveBeenCalledTimes(1)
+  })
   it('requests one authorization for multiple registered configs and parses per-item outcomes',async()=>{
     const {targets:rows}=await targets(),run=vi.fn<typeof command>(async()=> 'DiskCollieStartupResult:0:ok\nDiskCollieStartupResult:1:failed\n')
     const result=await changeMacStartupBatch(rows,'remove',run)

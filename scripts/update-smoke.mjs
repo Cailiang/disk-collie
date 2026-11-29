@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+
+export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports){
+  for(const viewport of viewports){
+    const page=await browser.newPage({viewport})
+    try{
+      await page.goto(baseUrl+'?demoUpdate=downloaded')
+      const ready=page.getByRole('button',{name:'重启并更新',exact:true})
+      await ready.waitFor();assert.match(await ready.innerText(),/重启更新/)
+      assert.equal(await ready.locator('.lucide-circle-arrow-up').count(),1)
+      assert.match(await ready.getAttribute('title'),/需要重启/)
+      assert(await page.locator('.brand').evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Update entry must fit beside the brand')
+      await page.screenshot({path:`${directory}/${viewport.width}-update-ready.png`})
+      await ready.click();const dialog=page.locator('.app-update-dialog')
+      await dialog.waitFor();assert.match(await dialog.innerText(),/关闭并安装更新.*自动重新打开/)
+      assert.match(await dialog.innerText(),/请先完成当前操作/)
+      const box=await dialog.locator('.space-dialog').boundingBox()
+      assert(box.x>=0&&box.y>=0&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1)
+      await page.screenshot({path:`${directory}/${viewport.width}-update-confirm.png`})
+      await dialog.getByRole('button',{name:'取消',exact:true}).click();await dialog.waitFor({state:'hidden'})
+      assert(await ready.isVisible(),'Cancelling must keep the downloaded update available')
+      await ready.click();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'})
+      await page.locator('.nav-button[title="设置"]').click()
+      assert.match(await page.locator('.software-update-row').innerText(),/重启后完成安装/)
+      if(viewport.width===390){
+        await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US')
+        const english=page.getByRole('button',{name:'Restart and update',exact:true})
+        await english.waitFor();assert(await page.locator('.brand').evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+        await english.click();assert.match(await dialog.innerText(),/close, install the update and reopen automatically/)
+        assert(!/[\u4e00-\u9fff]/.test(await dialog.innerText()))
+        await page.screenshot({path:`${directory}/390-update-confirm-en.png`})
+        await dialog.getByRole('button',{name:'Restart and update',exact:true}).click()
+      }else{
+        await ready.click();await dialog.getByRole('button',{name:'重启并更新',exact:true}).click()
+      }
+      await page.locator('.app-update-installing').waitFor()
+      assert.match(await page.locator('.app-update-installing').innerText(),/自动重新打开|reopen automatically/)
+      await page.keyboard.press('Escape');assert(await page.locator('.app-update-installing').isVisible())
+      assert.equal(await page.locator('.brand-update-button').count(),0)
+      await page.screenshot({path:`${directory}/${viewport.width}-update-installing.png`})
+    }finally{await page.close()}
+  }
+  console.log('App update UI passed: upgrade icon and restart label, cancel/Escape, confirmation, installing status, English and four viewports')
+}
+
+export async function verifyRestartUpdateElectron(electronApp,page,version){
+  // This is an isolated smoke process: replace installation so this test can never quit/install a real update.
+  const state={currentVersion:version,latestVersion:'9.9.9',phase:'downloaded',updateAvailable:true,downloadPercent:100,checkedAt:new Date().toISOString(),error:null}
+  await electronApp.evaluate(({ipcMain,BrowserWindow},state)=>{
+    globalThis.__updateInstallCalls=0
+    ipcMain.removeHandler('diskcollie:update:install')
+    ipcMain.handle('diskcollie:update:install',()=>{globalThis.__updateInstallCalls++})
+    for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:update-state',state)
+  },state)
+  const ready=page.getByRole('button',{name:'重启并更新',exact:true})
+  await ready.waitFor();await ready.click()
+  const dialog=page.locator('.app-update-dialog')
+  assert.match(await dialog.innerText(),/9\.9\.9.*关闭并安装更新.*自动重新打开/)
+  await dialog.getByRole('button',{name:'取消',exact:true}).click()
+  assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),0)
+  await ready.click();await dialog.getByRole('button',{name:'重启并更新',exact:true}).click()
+  await page.locator('.app-update-installing').waitFor()
+  // Main deliberately emits no installing event: Renderer must acknowledge the user's choice immediately.
+  assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),1)
+  assert.equal(await page.locator('.brand-update-button').count(),0)
+  await electronApp.evaluate(({BrowserWindow},state)=>{
+    for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:update-state',{...state,phase:'error',error:'Owned synthetic update failure'})
+  },state)
+  await page.locator('.app-update-installing').waitFor({state:'hidden'})
+  const failure=page.getByRole('alertdialog')
+  await failure.waitFor();assert.match(await failure.innerText(),/Owned synthetic update failure/)
+  await failure.getByRole('button',{name:'知道了',exact:true}).click()
+  console.log('App update Electron passed: explicit restart confirmation, cancel without IPC, one install IPC, immediate feedback and failure recovery')
+}

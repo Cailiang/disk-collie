@@ -20,9 +20,15 @@ button { transition:background-color .16s,color .16s,border-color .16s; }
 .brand-copy>strong { font-size:20px; letter-spacing:-.7px; font-weight:650; white-space:nowrap; }
 .brand-copy { display:block; min-width:0; }
 .brand-copy>strong { display:block; }
-.brand-meta { display:flex; align-items:center; gap:5px; }
+.brand-meta { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
 .brand-mark { display:grid; place-items:center; flex-shrink:0; color:var(--accent-contrast); }
-.brand-update-button { display:flex; align-items:center; justify-content:center; width:22px; height:22px; border:0; border-radius:5px; color:var(--accent); background:var(--accent-soft); }
+.brand-update-button { display:inline-flex; align-items:center; justify-content:center; max-width:100%; min-height:24px; gap:4px; padding:4px 6px; border:0; border-radius:5px; color:var(--accent); background:var(--accent-soft); font-size:10px; line-height:1.35; text-align:left; }
+.brand-update-button>svg,.brand-update-progress>svg { flex-shrink:0; }
+.brand-update-button:hover { background:var(--surface-strong); }
+.brand-update-progress { display:inline-flex; align-items:center; color:var(--accent); }
+.app-update-progress { display:flex; align-items:flex-start; gap:12px; }
+.app-update-progress>svg { flex-shrink:0; margin-top:3px; color:var(--accent); }
+.app-update-progress>p { margin:0; }
 .brand-copy>strong>span { font-size:11px; vertical-align:super; margin-left:3px; }
 .brand-version { font-size:11px; font-weight:450; color:var(--text-secondary); }
 .brand-meta { min-height:15px; margin-top:1px; }

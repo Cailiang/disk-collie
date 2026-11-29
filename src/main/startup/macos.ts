@@ -5,8 +5,8 @@ import {lstat,readdir,readFile} from '../physical-fs'
 import type {StartupAction,StartupCoverage,StartupItem,StartupState} from '../../shared/startup-types'
 import type {AppLanguage} from '../../shared/app-settings'
 import {applicationNamePlistPaths,plistApplicationName} from '../scanner'
-import {baseItem,command,digest,existence,fingerprint,inertRecord,startupText,type StartupAdapter,type StartupBatch,type StartupRecord} from './common'
-import {changeMacStartupBatch,type MacAdminTarget} from './macos-admin'
+import {baseItem,command,digest,errorKey,existence,fingerprint,inertRecord,startupText,type StartupAdapter,type StartupBatch,type StartupRecord} from './common'
+import {changeMacStartupBatch,readMacBackgroundItems,type MacAdminTarget} from './macos-admin'
 
 const plistReader=String.raw`ObjC.import('Foundation');function run(argv){return JSON.stringify(argv.map(function(p){try{var d=$.NSDictionary.dictionaryWithContentsOfFile($(p));return {path:p,data:d?ObjC.deepUnwrap(d):null}}catch(e){return {path:p,data:null}}}))}`
 const loginReader=String.raw`function run(){return JSON.stringify(Application('System Events').loginItems().map(function(i){try{return {name:i.name(),path:i.path(),hidden:i.hidden()}}catch(e){return {name:i.name(),path:''}}}))}`
@@ -172,7 +172,7 @@ export function macStartup(options:MacOptions):StartupAdapter {
       for(const [index,login] of unresolved.entries())records.push(inertRecord(baseItem({name:login.name||'Login item',kind:'login',configuration:'System Events / Login Items',access:'settings',issue:'startup.targetUnknown'}),'unresolved-login:'+login.name+':'+index))
       coverage.push({source:'login',status:!available?'unavailable':unresolved.length?'partial':'complete',message:!available?'startup.automation':unresolved.length?'startup.partial':'',count:all.size+unresolved.length})
       let background:BackgroundRecord[]=[]
-      try{background=backgroundRecords(await run('/usr/bin/sfltool',['dumpbtm'],6000),uid);coverage.push({source:'background',status:'complete',message:'',count:background.length})}catch{coverage.push({source:'background',status:'unavailable',message:'startup.backgroundPermission',count:0})}
+      try{background=backgroundRecords(await readMacBackgroundItems(run,language),uid);coverage.push({source:'background',status:'complete',message:'',count:background.length})}catch(error){coverage.push({source:'background',status:'unavailable',message:errorKey(error)==='startup.cancelled'?'startup.backgroundCancelled':'startup.backgroundPermission',count:0})}
       const byIdentifier=new Map(background.map(row=>[row.identifier,row]))
       await preloadOwners(background.map(row=>localPath(row.executable)||localPath(row.url)),language)
       for(const row of background){

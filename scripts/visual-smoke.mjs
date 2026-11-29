@@ -1,4 +1,5 @@
 import {verifySettingsAndStartupIgnore} from './settings-startup-smoke.mjs'
+import {verifyRestartUpdateUi} from './update-smoke.mjs'
 import {verifyProjectDirectoryUi} from './project-directory-smoke.mjs'
 import {verifyFileActionsUi} from './file-actions-smoke.mjs'
 import {verifyApplicationDataUi} from './application-data-smoke.mjs'
@@ -98,7 +99,13 @@ try{
         assert.equal(await row.getAttribute('aria-selected'),'true','Cancelling review must retain the tree selection')
         await overflow(p,`${viewport.width}/tree actions`);await p.screenshot({path:`${directory}/${viewport.width}-space-tree-actions.png`})
       }
-      if(name==='启动项优化'){await startupLayout(p)}
+      if(name==='启动项优化'){
+        const note=p.locator('.startup-scan-authorization');await note.waitFor()
+        assert.match(await note.innerText(),/管理员授权.*仅使用系统工具读取列表.*取消后仍显示其他扫描结果/)
+        assert(await note.evaluate(element=>element.scrollWidth<=element.clientWidth+1),'Scan authorization explanation must fit every viewport')
+        await p.screenshot({path:`${directory}/${viewport.width}-startup-scan-authorization.png`})
+        await startupLayout(p)
+      }
       if(name==='隐私清理'){
         const privacy=p.locator('.space-privacy');await privacy.locator('[data-privacy-id="browser-history"]').waitFor()
         assert.equal(await privacy.locator('.privacy-categories button').count(),4)
@@ -243,6 +250,7 @@ try{
   assert.equal(await folderTree.getByRole('button',{name:'移到废纸篓 Documents',exact:true}).count(),0);assert.equal(await folderMap.getByRole('button',{name:/Documents/}).count(),0);assert.equal(await folderPage.locator('.space-breadcrumbs button').last().innerText(),'alex','Deleting the current directory must return to its surviving parent');assert.equal(await folderMap.getByRole('button',{name:/其他项目/}).count(),0,'Deleted folder bytes must not reappear in Other')
   await navigate(folderPage,'大文件');await navigate(folderPage,'空间分析');assert.equal(await folderTree.getByRole('button',{name:'移到废纸篓 Documents',exact:true}).count(),0);await folderPage.screenshot({path:`${directory}/space-directory-removed.png`});await folderPage.close()
   await verifyApplicationDataUi(browser,baseUrl,directory,viewports)
+  await verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
   await verifyStartup(browser,baseUrl,directory)
 await verifyScanGames(browser,baseUrl,directory)
   const advisor=await browser.newPage({viewport:viewports[0]});advisor.on('pageerror',error=>failures.push(error.message));await advisor.goto(baseUrl+'?noProvider=1');await navigate(advisor,'清理顾问');await advisor.locator('.advisor-start').waitFor();await verifyProfileLogo(advisor,'.advisor-mascot svg');assert.equal(await advisor.locator('.brand-mascot svg').innerHTML(),await advisor.locator('.advisor-mascot svg').innerHTML(),'Sidebar and advisor must share one profile');assert.equal(await advisor.locator('.agent-rail').count(),0);assert.equal(await advisor.locator('.advisor-intents>button').count(),3)

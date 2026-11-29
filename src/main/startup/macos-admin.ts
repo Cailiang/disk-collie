@@ -3,12 +3,20 @@ import {lstat,readFile} from '../physical-fs'
 import type {StartupAction} from '../../shared/startup-types'
 import type {AppLanguage} from '../../shared/app-settings'
 import {startupAuthorizationMessage} from '../../shared/startup-permissions'
+import {translate} from '../../shared/localization'
 import {command,shellQuote,type StartupRecord} from './common'
 
 export const macStartupElevationScript=String.raw`on run argv
 do shell script (item 1 of argv) with administrator privileges with prompt (item 2 of argv)
 end run`
 export interface MacAdminTarget {record:StartupRecord;file:string;label:string;domain:string}
+
+/** Run the fixed read-only command as root so sfltool cannot open its own opaque password dialog. */
+export async function readMacBackgroundItems(run:typeof command=command,language:AppLanguage='zh-CN'):Promise<string>{
+  return run('/usr/bin/osascript',['-e',macStartupElevationScript,
+    '/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/sfltool dumpbtm',
+    translate(language,'startup.authorization.scan')],120000)
+}
 
 /** A single authorized operation contains only registered, snapshot-checked configurations. */
 export async function changeMacStartupBatch(targets:MacAdminTarget[],action:StartupAction,run:typeof command=command,language:AppLanguage='zh-CN'):Promise<Array<{key:string;error:unknown|null}>>{

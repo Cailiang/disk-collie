@@ -9,10 +9,30 @@ import {encodePowershell,startupWindowsProgram} from './windows'
 import {windowsStartupScript} from './windows-script'
 import {gunzipSync} from 'node:zlib'
 import type {AppLanguage} from '../../shared/app-settings'
+import * as physicalFs from '../physical-fs'
 const fixtures:string[]=[]
 async function fixture():Promise<string>{const root=await mkdtemp(path.join(os.tmpdir(),'diskcollie-startup-test-'));fixtures.push(root);return root}
 afterEach(async()=>{await Promise.all(fixtures.splice(0).map(root=>rm(root,{recursive:true,force:true})))})
 describe('startup source semantics',()=>{
+  it('retains normal launch results when background scan authorization is cancelled',async()=>{
+    const root=await fixture(),directory=path.join(root,'Library/LaunchAgents'),file=path.join(directory,'dev.fixture.plist'),target=path.join(root,'program'),data={Label:'dev.fixture',Program:target}
+    await mkdir(directory,{recursive:true});await writeFile(file,JSON.stringify(data));await writeFile(target,'owned program')
+    const folders=vi.spyOn(physicalFs,'readdir').mockImplementation(async(location)=>String(location)===directory?['dev.fixture.plist'] as any:[])
+    const run=vi.fn<typeof command>(async(command,args)=>{
+      if(command==='/bin/launchctl')return ''
+      if(command==='/usr/bin/osascript'&&args[0]==='-e')throw new Error('User cancelled (-128)')
+      if(args[3]?.includes("Application('System Events')"))return '[]'
+      return JSON.stringify([{path:file,data}])
+    })
+    try{
+      const result=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      expect(result.records).toHaveLength(1)
+      expect(result.records[0].item).toMatchObject({name:'dev.fixture',state:'enabled',target})
+      expect(result.coverage).toContainEqual({source:'background',status:'unavailable',message:'startup.backgroundCancelled',count:0})
+      expect(run.mock.calls.some(([command])=>command==='/usr/bin/sfltool')).toBe(false)
+      expect(run.mock.calls.filter(([,args])=>args[0]==='-e')).toHaveLength(1)
+    }finally{folders.mockRestore()}
+  })
   it.skipIf(process.platform==='win32')('uses localized app names for main and nested startup helpers, preserving native identities when language changes',async()=>{
     const root=await fixture(),app=path.join(root,'Thunder.app'),directory=path.join(root,'Library/LaunchAgents'),main=path.join(app,'Contents/MacOS/main'),helper=path.join(app,'Contents/Library/LoginItems/Helper.app/Contents/MacOS/helper')
     await mkdir(directory,{recursive:true});await mkdir(path.dirname(main),{recursive:true});await mkdir(path.dirname(helper),{recursive:true});await mkdir(path.join(app,'Contents/Resources'),{recursive:true})
