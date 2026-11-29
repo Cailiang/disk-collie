@@ -77,7 +77,7 @@ A downloaded update shows an upgrade icon with **Restart & update** beside the v
 
 ![Restart and update confirmation](screenshots/app-update-confirm-zh.png)
 
-macOS startup scans explain administrator authorization both inline and in the native password dialog. DiskCollie runs only the fixed `sfltool dumpbtm` read through an explained system authorization, avoiding sfltool's own generic password dialog. This read neither enables nor disables nor removes registrations. Cancellation is not retried: other startup sources remain visible and expanded coverage explains the missing background list. Changes to registrations retain their separate, reviewed authorization.
+macOS startup scans explain administrator authorization both inline and in the native password dialog. On macOS 13 and later, DiskCollie runs only the fixed `sfltool dumpbtm` read through an explained system authorization, avoiding sfltool's own generic password dialog. macOS 12 and earlier skip that catalog and its authorization, retain LaunchAgent, LaunchDaemon and legacy login-item discovery, and open Users & Groups for startup settings. Expanded source coverage explains this compatibility limit without suggesting permission can enable an unsupported source. Null or unreadable login-item paths remain read-only; malformed list output affects only that source, and incomplete enumeration cannot prove a selected item is disabled or removed. This read neither enables nor disables nor removes registrations. Cancellation is not retried: other startup sources remain visible and expanded coverage explains the missing background list. Changes to registrations retain their separate, reviewed authorization.
 
 ![Read-only startup scan authorization](screenshots/startup-scan-authorization-zh.png)
 

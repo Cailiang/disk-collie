@@ -7,10 +7,11 @@ import type {AppLanguage} from '../../shared/app-settings'
 import {applicationNamePlistPaths,plistApplicationName} from '../scanner'
 import {baseItem,command,digest,errorKey,existence,fingerprint,inertRecord,startupText,type StartupAdapter,type StartupBatch,type StartupRecord} from './common'
 import {changeMacStartupBatch,readMacBackgroundItems,type MacAdminTarget} from './macos-admin'
+import {supportsMacBackgroundItems} from './macos-compat'
 
 const plistReader=String.raw`ObjC.import('Foundation');function run(argv){return JSON.stringify(argv.map(function(p){try{var d=$.NSDictionary.dictionaryWithContentsOfFile($(p));return {path:p,data:d?ObjC.deepUnwrap(d):null}}catch(e){return {path:p,data:null}}}))}`
-const loginReader=String.raw`function run(){return JSON.stringify(Application('System Events').loginItems().map(function(i){try{return {name:i.name(),path:i.path(),hidden:i.hidden()}}catch(e){return {name:i.name(),path:''}}}))}`
-const loginWriter=String.raw`function run(argv){var app=Application('System Events'),target=argv[0],action=argv[1],items=app.loginItems();for(var i=items.length-1;i>=0;i--){try{if(items[i].path()===target){if(action==='enable')return;app.delete(items[i])}}catch(e){throw e}}if(action==='enable')app.loginItems.push(app.LoginItem({path:target,hidden:argv[2]==='true'}));}`
+const loginReader=String.raw`function run(){return JSON.stringify(Application('System Events').loginItems().map(function(i){var row={};try{row.name=i.name()}catch(e){}try{row.path=i.path()}catch(e){}try{row.hidden=i.hidden()}catch(e){}return row}))}`
+const loginWriter=String.raw`function run(argv){var app=Application('System Events'),target=argv[0],action=argv[1],items=app.loginItems();for(var i=items.length-1;i>=0;i--){var location;try{location=items[i].path()}catch(e){continue}if(location===target){if(action==='enable')return;app.delete(items[i])}}if(action==='enable')app.loginItems.push(app.LoginItem({path:target,hidden:argv[2]==='true'}));}`
 
 export function disabledServices(output:string):Map<string,boolean> {
   return new Map([...output.matchAll(/"([^"\n]+)"\s*=>\s*(true|false|enabled|disabled)/g)].map(match=>[match[1],match[2]==='true'||match[2]==='disabled']))
@@ -52,13 +53,28 @@ export function launchTarget(data:Record<string,unknown>):string {
   }
   return path.isAbsolute(program)?program:''
 }
-interface MacOptions {home:string;profile:string;trash:(file:string)=>Promise<void>;fixture?:string;run?:typeof command;uid?:number;self?:string;language?:()=>AppLanguage}
+interface MacOptions {home:string;profile:string;trash:(file:string)=>Promise<void>;fixture?:string;run?:typeof command;uid?:number;self?:string;language?:()=>AppLanguage;darwinRelease?:string}
 export function macStartup(options:MacOptions):StartupAdapter {
   const run=options.run||command,uid=options.uid??process.getuid!(),journal=path.join(options.profile,'disabled-login-items.json')
   type Login={name:string;path:string;hidden?:boolean}
   const savedLogins=async():Promise<Login[]>=>{try{const rows=JSON.parse(await readFile(journal,'utf8'));return Array.isArray(rows)?rows.filter(row=>typeof row.name==='string'&&typeof row.path==='string'&&path.isAbsolute(row.path)):[]}catch{return []}}
   const saveLogins=async(rows:Login[]):Promise<void>=>{await mkdir(options.profile,{recursive:true});const temp=journal+'.'+crypto.randomUUID();await writeFile(temp,JSON.stringify(rows),{mode:0o600,flag:'wx'});await rename(temp,journal)}
-  const liveLogins=async():Promise<Login[]>=>JSON.parse(await run('/usr/bin/osascript',['-l','JavaScript','-e',loginReader],10000))
+  const liveLogins=async():Promise<{items:Login[];partial:boolean}>=>{
+    const output=await run('/usr/bin/osascript',['-l','JavaScript','-e',loginReader],10000)
+    let rows:unknown
+    try{rows=JSON.parse(output)}catch{throw new Error('startup.loginInvalid')}
+    if(!Array.isArray(rows))throw new Error('startup.loginInvalid')
+    const items:Login[]=[];let partial=false
+    for(const row of rows){
+      if(!row||typeof row!=='object'||Array.isArray(row)){partial=true;continue}
+      const name=startupText(row.name),location=startupText(row.path)
+      if(!name&&!location){partial=true;continue}
+      const resolved=path.isAbsolute(location)
+      if(!resolved)partial=true
+      items.push({name,path:resolved?location:'',hidden:row.hidden===true})
+    }
+    return {items,partial}
+  }
   const readPlists=async(files:string[]):Promise<Map<string,Record<string,unknown>|null>>=>{
     if(!files.length)return new Map()
     return new Map((JSON.parse(await run('/usr/bin/osascript',['-l','JavaScript','-e',plistReader,...files],20000)) as Array<{path:string;data:Record<string,unknown>|null}>).map(row=>[row.path,row.data]))
@@ -144,22 +160,23 @@ export function macStartup(options:MacOptions):StartupAdapter {
     for(const kind of ['agent','daemon'] as const)coverage.push({source:kind,status:sourceErrors.has(kind)||roots.some(root=>root.kind===kind&&!overrides.has(root.domain))?'partial':'complete',message:sourceErrors.has(kind)?'startup.permission':'',count:records.filter(record=>record.item.kind===kind).length})
 
     if(!options.fixture){
-      let logins:Login[]=[],available=false
-      try{logins=await liveLogins();available=true}catch{/* Report Automation permission/timeout instead of pretending empty. */}
+      let logins:Login[]=[],available=false,loginPartial=false,loginIssue='startup.automation'
+      try{const live=await liveLogins();logins=live.items;loginPartial=live.partial;available=true}catch(error){if(errorKey(error)==='startup.loginInvalid')loginIssue='startup.loginInvalid'}
       const saved=await savedLogins(),all=new Map([...saved,...logins].filter(login=>path.isAbsolute(login.path)).map(login=>[login.path,login]))
       await preloadOwners([...all.keys()],language)
       for(const login of all.values()){
-        const enabled=available?logins.some(item=>item.path===login.path):null,state:StartupState=enabled===null?'unknown':enabled?'enabled':'disabled',status=await existence(login.path)
+        const enabled=available?logins.some(item=>item.path===login.path)?true:loginPartial?null:false:null,state:StartupState=enabled===null?'unknown':enabled?'enabled':'disabled',status=await existence(login.path)
         const self=options.self===login.path
-        const item=baseItem({name:login.name||path.basename(login.path),kind:'login',configuration:'System Events / Login Items',target:login.path,...await owner(login.path,language),state,orphan:status==='missing',canToggle:!self&&available&&status==='present',canRemove:!self&&available,access:self?'settings':available?'user':'settings',issue:self?'startup.selfManaged':status==='missing'?'startup.targetMissing':null})
+        const item=baseItem({name:login.name||path.basename(login.path),kind:'login',configuration:'System Events / Login Items',target:login.path,...await owner(login.path,language),state,orphan:status==='missing',canToggle:!self&&enabled!==null&&status==='present',canRemove:!self&&enabled!==null,access:self||enabled===null?'settings':'user',issue:self?'startup.selfManaged':status==='missing'?'startup.targetMissing':null})
         const makeLogin=(current:StartupItem,status:Awaited<ReturnType<typeof existence>>,login:Login):StartupRecord=>{
-          const record:StartupRecord={item:current,key:'login:'+login.path,signature:digest([login.path,current.state,status,Boolean(login.hidden)]),validate:async()=>{const live=await liveLogins(),found=live.find(row=>row.path===login.path),saved=(await savedLogins()).find(row=>row.path===login.path);return digest([login.path,found?'enabled':saved?'disabled':'missing',await existence(login.path),Boolean((found||saved)?.hidden)])},change:async action=>{
+          const record:StartupRecord={item:current,key:'login:'+login.path,signature:digest([login.path,current.state,status,Boolean(login.hidden)]),validate:async()=>{const live=await liveLogins(),found=live.items.find(row=>row.path===login.path),saved=(await savedLogins()).find(row=>row.path===login.path);if(!found&&live.partial)throw new Error('startup.loginIncomplete');return digest([login.path,found?'enabled':saved?'disabled':'missing',await existence(login.path),Boolean((found||saved)?.hidden)])},change:async action=>{
           await run('/usr/bin/osascript',['-l','JavaScript','-e',loginWriter,login.path,action,String(login.hidden===true)],30000)
           const next=(await savedLogins()).filter(row=>row.path!==login.path)
           if(action==='disable')next.push(login)
           await saveLogins(next)
           },readBack:async()=>{
-            const live=await liveLogins(),found=live.find(row=>row.path===login.path),saved=(await savedLogins()).find(row=>row.path===login.path),next=found||saved
+            const live=await liveLogins(),found=live.items.find(row=>row.path===login.path),saved=(await savedLogins()).find(row=>row.path===login.path),next=found||saved
+            if(!found&&live.partial)throw new Error('startup.loginIncomplete')
             if(!next)return null
             const status=await existence(login.path)
             return makeLogin({...record.item,state:found?'enabled':'disabled',orphan:status==='missing',canToggle:!self&&status==='present',issue:self?'startup.selfManaged':status==='missing'?'startup.targetMissing':status==='unknown'?'startup.targetUnknown':null},status,next)
@@ -170,9 +187,10 @@ export function macStartup(options:MacOptions):StartupAdapter {
       }
       const unresolved=logins.filter(login=>!path.isAbsolute(login.path))
       for(const [index,login] of unresolved.entries())records.push(inertRecord(baseItem({name:login.name||'Login item',kind:'login',configuration:'System Events / Login Items',access:'settings',issue:'startup.targetUnknown'}),'unresolved-login:'+login.name+':'+index))
-      coverage.push({source:'login',status:!available?'unavailable':unresolved.length?'partial':'complete',message:!available?'startup.automation':unresolved.length?'startup.partial':'',count:all.size+unresolved.length})
+      coverage.push({source:'login',status:!available?'unavailable':loginPartial?'partial':'complete',message:!available?loginIssue:loginPartial?'startup.partial':'',count:all.size+unresolved.length})
       let background:BackgroundRecord[]=[]
-      try{background=backgroundRecords(await readMacBackgroundItems(run,language),uid);coverage.push({source:'background',status:'complete',message:'',count:background.length})}catch(error){coverage.push({source:'background',status:'unavailable',message:errorKey(error)==='startup.cancelled'?'startup.backgroundCancelled':'startup.backgroundPermission',count:0})}
+      if(!supportsMacBackgroundItems(options.darwinRelease))coverage.push({source:'background',status:'unavailable',message:'startup.backgroundUnsupported',count:0})
+      else try{background=backgroundRecords(await readMacBackgroundItems(run,language),uid);coverage.push({source:'background',status:'complete',message:'',count:background.length})}catch(error){coverage.push({source:'background',status:'unavailable',message:errorKey(error)==='startup.cancelled'?'startup.backgroundCancelled':'startup.backgroundPermission',count:0})}
       const byIdentifier=new Map(background.map(row=>[row.identifier,row]))
       await preloadOwners(background.map(row=>localPath(row.executable)||localPath(row.url)),language)
       for(const row of background){

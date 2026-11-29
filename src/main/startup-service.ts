@@ -12,6 +12,7 @@ import type {AgentStore} from './agent/agent-store'
 import {readApplicationIcon} from './application-icon'
 import {baseItem,command,errorKey,type StartupAdapter,type StartupRecord} from './startup/common'
 import {macStartup} from './startup/macos'
+import {macStartupSettingsUrl} from './startup/macos-compat'
 import {linuxStartup} from './startup/linux'
 import {windowsStartup} from './startup/windows'
 
@@ -123,7 +124,7 @@ export class StartupService {
   async reveal(id:string):Promise<void>{const item=this.item(id),location=path.isAbsolute(item.configuration)?item.configuration:item.target;if(!location||!path.isAbsolute(location))throw new Error(this.message('startup.noLocation'));shell.showItemInFolder(location)}
   async icon(id:string):Promise<string|null>{const item=this.item(id);if(!item.icon)return null;try{return await readApplicationIcon(item.icon)}catch{return null}}
   async settings(section:'startup'|'privacy'|'automation'|'services'|'tasks'):Promise<void>{
-    if(process.platform==='darwin')await shell.openExternal(section==='privacy'?'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles':section==='automation'?'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation':'x-apple.systempreferences:com.apple.LoginItems-Settings.extension')
+    if(process.platform==='darwin')await shell.openExternal(macStartupSettingsUrl(section))
     else if(process.platform==='win32'){
       if(section==='services'||section==='tasks'){const error=await shell.openPath(path.win32.join(process.env.SystemRoot||'C:\\Windows','System32',section==='services'?'services.msc':'taskschd.msc'));if(error)throw new Error(this.message('startup.settingsUnavailable'))}
       else await shell.openExternal('ms-settings:startupapps')

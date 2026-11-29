@@ -24,6 +24,7 @@ export function StartupWorkspace({active,onSettings}:{active:boolean;onSettings:
   const [ignoredOpen,setIgnoredOpen]=useState(false)
   const demoIgnored=useRef(new Map<string,StartupItem>())
   const applyDemoIgnored=(next:StartupCatalog):StartupCatalog=>({...next,items:next.items.filter(item=>!demoIgnored.current.has(item.id)),ignored:[...demoIgnored.current.values()].map(item=>({id:item.id,name:item.owner||item.name,configuration:item.configuration}))})
+  const demoCatalog=():StartupCatalog=>applyDemoIgnored(demoStartup(language,new URLSearchParams(window.location.search).get('demoStartupLegacy')==='1'))
   const mac=!window.diskCollie||window.diskCollie.platform==='darwin'
   const administrators=pending?.items.filter(item=>item.access==='administrator')||[]
   const demoHistory=useRef<MaintenanceRunRecord[]>([])
@@ -34,7 +35,7 @@ export function StartupWorkspace({active,onSettings}:{active:boolean;onSettings:
   const error=(problem:unknown):void=>show({message:readableTaskError(problem),tone:'error'})
   const scan=async():Promise<void>=>{
     const sequence=++scanSequence.current;setScanning(true)
-    try{const result=window.diskCollie?await window.diskCollie.startupScan():await new Promise<StartupCatalog>(resolve=>setTimeout(()=>resolve(applyDemoIgnored(demoStartup(language))),1100));if(mounted.current&&sequence===scanSequence.current){setCatalog(result);setLastOutcome('')}}catch(problem){if(mounted.current&&sequence===scanSequence.current)error(problem)}finally{if(mounted.current&&sequence===scanSequence.current)setScanning(false)}
+    try{const result=window.diskCollie?await window.diskCollie.startupScan():await new Promise<StartupCatalog>(resolve=>setTimeout(()=>resolve(demoCatalog()),1100));if(mounted.current&&sequence===scanSequence.current){setCatalog(result);setLastOutcome('')}}catch(problem){if(mounted.current&&sequence===scanSequence.current)error(problem)}finally{if(mounted.current&&sequence===scanSequence.current)setScanning(false)}
   }
   // Retain results and controls when visiting the advisor or another workspace.
   useEffect(()=>{if(active&&(!started.current||scannedLanguage.current!==language)){started.current=true;scannedLanguage.current=language;void scan()}},[active,language])
@@ -61,7 +62,7 @@ export function StartupWorkspace({active,onSettings}:{active:boolean;onSettings:
     try{
       let next:StartupCatalog
       if(window.diskCollie)next=await window.diskCollie.startupRestoreIgnored(id)
-      else {demoIgnored.current.delete(id);next=applyDemoIgnored(demoStartup(language))}
+      else {demoIgnored.current.delete(id);next=demoCatalog()}
       if(mounted.current){setCatalog(next);setLastOutcome(t('startup.restored'))}
     }catch(problem){error(problem)}finally{if(mounted.current)setBusy(false)}
   }
@@ -90,7 +91,7 @@ export function StartupWorkspace({active,onSettings}:{active:boolean;onSettings:
     {scanning&&mac&&<p className="startup-scan-authorization" role="status"><LockKeyhole size={15}/><span>{t('startup.scanAuthorization')}</span></p>}
     {scanning&&!catalog?<div className="space-progress space-progress-game"><div className="space-progress-heading"><div className="space-progress-copy" role="status"><strong>{t('startup.scanning')}</strong><span>{t('startup.readOnlyScan')}</span><div className="space-progress-track"><i/></div></div></div><ScanGame initialMode="runner"/></div>:<>
       {catalog&&<div className="startup-summary" role="status"><span>{t('startup.found',{apps:groups.length,items:catalog.items.length})}</span><span>{lastOutcome||t('startup.scannedAt',{time:new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit'}).format(new Date(catalog.scannedAt))})}</span>{scanning&&<LoaderCircle size={14} className="spinner"/>}</div>}
-      {catalog?.coverage.some(source=>source.status!=='complete')&&<details className="startup-coverage" open={catalog.coverage.some(source=>source.message==='startup.backgroundCancelled')||undefined}><summary><Info size={15}/>{t('startup.incomplete')}</summary><div>{catalog.coverage.filter(source=>source.status!=='complete').map((source,index)=><p key={source.source+index}><strong>{t('startup.kind.'+source.source)}</strong><span>{t(source.message||'startup.partial')}</span>{source.message==='startup.automation'&&<button className="space-text-button" onClick={()=>openSettings('automation')}>{t('startup.automationSettings')}</button>}</p>)}<button className="space-text-button" onClick={()=>openSettings(window.diskCollie?.platform==='darwin'?'privacy':'startup')}>{t('startup.permissions')}</button></div></details>}
+      {catalog?.coverage.some(source=>source.status!=='complete')&&<details className="startup-coverage" open={catalog.coverage.some(source=>['startup.backgroundCancelled','startup.backgroundUnsupported'].includes(source.message))||undefined}><summary><Info size={15}/>{t('startup.incomplete')}</summary><div>{catalog.coverage.filter(source=>source.status!=='complete').map((source,index)=><p key={source.source+index}><strong>{t('startup.kind.'+source.source)}</strong><span>{t(source.message||'startup.partial')}</span>{source.message==='startup.automation'&&<button className="space-text-button" onClick={()=>openSettings('automation')}>{t('startup.automationSettings')}</button>}</p>)}{catalog.coverage.some(source=>source.status!=='complete'&&source.message!=='startup.backgroundUnsupported')&&<button className="space-text-button" onClick={()=>openSettings(window.diskCollie?.platform==='darwin'?'privacy':'startup')}>{t('startup.permissions')}</button>}</div></details>}
       <div className="space-toolbar startup-toolbar"><label className="space-search"><Search size={16}/><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('startup.search')} aria-label={t('startup.search')}/></label><label className="space-inline-check"><input type="checkbox" checked={system} onChange={event=>setSystem(event.target.checked)}/>{t('startup.showSystem')}</label><button className="space-button startup-ignored-button" disabled={!catalog||busy||scanning} onClick={()=>setIgnoredOpen(true)}><ListX size={15}/>{t('startup.ignoredCount',{count:catalog?.ignored?.length||0})}</button></div>
       <div className="startup-filters space-category-tabs" role="group" aria-label={t('startup.filter')}>{(['all','enabled','disabled','orphan'] as const).map(key=><button className={filter===key?'is-active':''} key={key} onClick={()=>setFilter(key)}>{t('startup.filter.'+key)}<small>{counts[key]}</small></button>)}</div>
       {visible.some(group=>group.items.some(item=>item.state==='unknown'))&&<p className="startup-footnote startup-state-note">{t('startup.unknownHint')}</p>}

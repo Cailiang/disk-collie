@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.45 - 2026-11-29
+
+### English
+
+- Fix startup discovery aborting when System Events returns null, missing or non-string login-item paths. Retain readable sources and unresolved read-only records, distinguish malformed native output and refuse to infer disabled/removal states from incomplete results.
+- Skip the macOS 13 background-task catalog and its administrator authorization on macOS 12 and earlier. Explain the compatibility limit and open the legacy Users & Groups login settings on those systems.
+- Cover missing native values, incomplete verification, legacy/modern version handling and compatibility messaging at four UI viewports.
+
+### 简体中文
+
+- 修复 System Events 返回 null、缺失或非字符串登录项路径时，整次启动项扫描中断的问题；保留可读取来源和无法解析的只读记录，区分原生输出格式异常，不将不完整结果当成已禁用或移除的证据。
+- macOS 12 及更早版本跳过 macOS 13 新增的后台项目目录和对应管理员授权；明确说明兼容性范围，并打开旧版“用户与群组”的登录项设置。
+- 增加原生缺失值、不完整结果核验、旧版／新版系统分支及四种窗口尺寸下兼容提示的验证。
+
 ## 1.0.44 - 2026-11-29
 
 ### English

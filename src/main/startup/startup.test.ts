@@ -3,17 +3,91 @@ import {mkdtemp,mkdir,readFile,rm,writeFile,symlink} from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import {macStartup,backgroundRecords,disabledServices,launchTarget} from './macos'
+import {macStartupSettingsUrl} from './macos-compat'
 import {linuxStartup,desktopFields,hiddenDesktop} from './linux'
 import {baseItem,digest,command} from './common'
 import {encodePowershell,startupWindowsProgram} from './windows'
 import {windowsStartupScript} from './windows-script'
 import {gunzipSync} from 'node:zlib'
+import {runInNewContext} from 'node:vm'
 import type {AppLanguage} from '../../shared/app-settings'
 import * as physicalFs from '../physical-fs'
 const fixtures:string[]=[]
 async function fixture():Promise<string>{const root=await mkdtemp(path.join(os.tmpdir(),'diskcollie-startup-test-'));fixtures.push(root);return root}
 afterEach(async()=>{await Promise.all(fixtures.splice(0).map(root=>rm(root,{recursive:true,force:true})))})
 describe('startup source semantics',()=>{
+  it('isolates failed native property reads while preserving deletion errors and the saved hidden setting',async()=>{
+    const root=await fixture(),target=path.join(root,'program');await writeFile(target,'owned program')
+    const readable={name:()=> 'Readable login',path:()=>target,hidden:()=>true},broken={name:()=> 'Unreadable login',path:()=>{throw new Error('Unresolved alias')},hidden:()=>{throw new Error('Missing property')}}
+    let rows=[readable,broken],failDelete=false
+    const app={loginItems:()=>rows,delete:vi.fn((item:typeof readable)=>{if(failDelete)throw new Error('Native deletion denied');rows=rows.filter(row=>row!==item)})}
+    const folders=vi.spyOn(physicalFs,'readdir').mockResolvedValue([] as any)
+    const run:typeof command=async(_file,args)=>{
+      if(args[3]?.includes("Application('System Events')"))return runInNewContext(args[3]+';run(argv)',{Application:()=>app,argv:args.slice(4)})||''
+      return args[0]==='-l'?'[]':''
+    }
+    try{
+      const result=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Login changes never delete files')}}).scan()
+      expect(result.records.map(record=>record.item.name)).toEqual(['Readable login','Unreadable login'])
+      const record=result.records[0]
+      expect(await record.validate()).toBe(record.signature)
+      await record.change('disable')
+      expect(rows).toEqual([broken]);expect(app.delete).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(await readFile(path.join(root,'disabled-login-items.json'),'utf8'))).toEqual([{name:'Readable login',path:target,hidden:true}])
+      rows=[readable,broken];failDelete=true
+      await expect(record.change('remove')).rejects.toThrow('Native deletion denied')
+      expect(rows).toContain(readable);expect(await readFile(target,'utf8')).toBe('owned program')
+    }finally{folders.mockRestore()}
+  })
+  it('keeps readable sources and unresolved login items when System Events returns missing or non-string paths',async()=>{
+    const root=await fixture(),directory=path.join(root,'Library/LaunchAgents'),file=path.join(directory,'dev.fixture.plist'),target=path.join(root,'program'),data={Label:'dev.fixture',Program:target}
+    await mkdir(directory,{recursive:true});await writeFile(file,JSON.stringify(data));await writeFile(target,'owned program')
+    const folders=vi.spyOn(physicalFs,'readdir').mockImplementation(async(location)=>String(location)===directory?['dev.fixture.plist'] as any:[])
+    const run=vi.fn<typeof command>(async(fileName,args)=>{
+      if(fileName==='/bin/launchctl'||args[0]==='-e')return ''
+      if(args[3]?.includes("Application('System Events')"))return JSON.stringify([{name:'Readable login',path:target,hidden:true},{name:'Missing alias',path:null},{name:'Unavailable alias',path:{missing:true}},null,{}])
+      return JSON.stringify([{path:file,data}])
+    })
+    try{
+      const result=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      expect(result.records.map(record=>record.item.name)).toEqual(['dev.fixture','Readable login','Missing alias','Unavailable alias'])
+      expect(result.records.find(record=>record.item.name==='Readable login')!.item).toMatchObject({state:'enabled',canToggle:true})
+      expect(result.records.filter(record=>/alias/.test(record.item.name)).map(record=>record.item)).toEqual(expect.arrayContaining([
+        expect.objectContaining({name:'Missing alias',state:'unknown',access:'settings',canToggle:false,canRemove:false}),
+        expect.objectContaining({name:'Unavailable alias',state:'unknown',access:'settings',canToggle:false,canRemove:false})
+      ]))
+      expect(result.coverage).toContainEqual({source:'login',status:'partial',message:'startup.partial',count:3})
+      const readable=result.records.find(record=>record.item.name==='Readable login')!
+      expect(await readable.validate()).toBe(readable.signature)
+      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null}]))
+      await expect(readable.validate()).rejects.toThrow('startup.loginIncomplete')
+      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null}]))
+      await expect(readable.readBack!()).rejects.toThrow('startup.loginIncomplete')
+      await writeFile(path.join(root,'disabled-login-items.json'),JSON.stringify([{name:'Previously disabled',path:path.join(root,'saved-program'),hidden:true}]))
+      const refreshed=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      expect(refreshed.records.find(record=>record.item.name==='Previously disabled')!.item).toMatchObject({state:'unknown',access:'settings',canToggle:false,canRemove:false})
+    }finally{folders.mockRestore()}
+  })
+  it.each(['null','{}','invalid JSON'])('reports an unreadable login source for native output %s without failing the scan',async(output)=>{
+    const root=await fixture(),folders=vi.spyOn(physicalFs,'readdir').mockResolvedValue([] as any)
+    const run=vi.fn<typeof command>(async(_file,args)=>args[3]?.includes("Application('System Events')")?output:args[0]==='-l'?'[]':'')
+    try{
+      const result=await macStartup({home:root,profile:root,uid:501,run,darwinRelease:'25.6.0',trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      expect(result.coverage).toContainEqual({source:'login',status:'unavailable',message:'startup.loginInvalid',count:0})
+    }finally{folders.mockRestore()}
+  })
+  it.each([['20.6.0',false],['21.6.0',false],['22.0.0',true],['25.6.0',true]] as const)('limits the modern background read on Darwin %s to supported systems',async(darwinRelease,supported)=>{
+    const root=await fixture(),folders=vi.spyOn(physicalFs,'readdir').mockResolvedValue([] as any)
+    const run=vi.fn<typeof command>(async(_file,args)=>args[0]==='-l'?'[]':'')
+    try{
+      const result=await macStartup({home:root,profile:root,uid:501,run,darwinRelease,trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      expect(run.mock.calls.filter(([,args])=>args[0]==='-e')).toHaveLength(supported?1:0)
+      expect(result.coverage).toContainEqual({source:'background',status:supported?'complete':'unavailable',message:supported?'':'startup.backgroundUnsupported',count:0})
+      expect(result.coverage.find(source=>source.source==='login')!.status).toBe('complete')
+      expect(macStartupSettingsUrl('startup',darwinRelease)).toBe(supported?'x-apple.systempreferences:com.apple.LoginItems-Settings.extension':'x-apple.systempreferences:com.apple.preferences.users?startupItemsPref')
+      expect(macStartupSettingsUrl('automation',darwinRelease)).toBe('x-apple.systempreferences:com.apple.preference.security?Privacy_Automation')
+    }finally{folders.mockRestore()}
+  })
   it('retains normal launch results when background scan authorization is cancelled',async()=>{
     const root=await fixture(),directory=path.join(root,'Library/LaunchAgents'),file=path.join(directory,'dev.fixture.plist'),target=path.join(root,'program'),data={Label:'dev.fixture',Program:target}
     await mkdir(directory,{recursive:true});await writeFile(file,JSON.stringify(data));await writeFile(target,'owned program')
@@ -25,7 +99,7 @@ describe('startup source semantics',()=>{
       return JSON.stringify([{path:file,data}])
     })
     try{
-      const result=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Read-only scan')}}).scan()
+      const result=await macStartup({home:root,profile:root,uid:501,run,darwinRelease:'25.6.0',trash:async()=>{throw new Error('Read-only scan')}}).scan()
       expect(result.records).toHaveLength(1)
       expect(result.records[0].item).toMatchObject({name:'dev.fixture',state:'enabled',target})
       expect(result.coverage).toContainEqual({source:'background',status:'unavailable',message:'startup.backgroundCancelled',count:0})

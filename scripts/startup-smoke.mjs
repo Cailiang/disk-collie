@@ -78,6 +78,25 @@ export async function verifyStartup(browser,baseUrl,directory){
     await group('thunder').locator('.startup-group-name').filter({hasText:'Thunder'}).waitFor()
     assert.doesNotMatch(await group('thunder').locator('.startup-group-name').innerText(),/迅雷/)
     assert.deepEqual(errors,[])
-    console.log('Startup UI passed: grouped sources, state filters, protected/unknown items, verified toggle, registration-only removal, cancelled confirmation, AI and retained navigation')
+    for(const viewport of [{width:1440,height:900},{width:1024,height:768},{width:820,height:1180},{width:390,height:844}]){
+      const legacy=await browser.newPage({viewport})
+      legacy.on('pageerror',error=>errors.push(error.message))
+      try{
+        await legacy.goto(baseUrl+'?demoStartupLegacy=1');await legacy.locator('.nav-button[title="启动项优化"]').click()
+        const workspace=legacy.locator('.space-startup'),coverage=workspace.locator('.startup-coverage')
+        await coverage.waitFor();assert(await coverage.evaluate(node=>node.open),'Compatibility coverage must be visible without another click')
+        assert.match(await coverage.innerText(),/macOS 12.*macOS 13/)
+        assert.match(await coverage.innerText(),/已跳过此来源和对应授权/)
+        assert.equal(await legacy.getByRole('alertdialog').count(),0)
+        assert(await workspace.locator('[data-startup-group="thunder"]').getByRole('switch').isEnabled(),'Readable startup sources remain manageable')
+        const unresolved=workspace.locator('[data-startup-group="unresolved-login"]')
+        assert(await unresolved.getByRole('switch').isDisabled(),'An unresolved alias cannot be toggled')
+        assert.equal(await unresolved.getByRole('button',{name:/移除启动配置/}).count(),0)
+        assert(await workspace.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Compatibility coverage must fit narrow windows')
+        await legacy.screenshot({path:`${directory}/${viewport.width}-startup-monterey.png`})
+      }finally{await legacy.close()}
+    }
+    assert.deepEqual(errors,[])
+    console.log('Startup UI passed: grouped sources, state filters, protected/unknown items, verified toggle, registration-only removal, cancelled confirmation, AI, retained navigation and Monterey coverage at four viewports')
   }finally{await page.close()}
 }

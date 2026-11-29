@@ -101,7 +101,7 @@ try{
       }
       if(name==='启动项优化'){
         const note=p.locator('.startup-scan-authorization');await note.waitFor()
-        assert.match(await note.innerText(),/管理员授权.*仅使用系统工具读取列表.*取消后仍显示其他扫描结果/)
+        assert.match(await note.innerText(),/只读扫描.*macOS 13.*可能请求管理员授权.*取消授权仍会显示其他结果.*不会修改启动配置/)
         assert(await note.evaluate(element=>element.scrollWidth<=element.clientWidth+1),'Scan authorization explanation must fit every viewport')
         await p.screenshot({path:`${directory}/${viewport.width}-startup-scan-authorization.png`})
         await startupLayout(p)
