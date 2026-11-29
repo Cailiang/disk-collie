@@ -248,6 +248,7 @@ describe('storage scan sessions and partial cleanup',()=>{
   })
   it('moves the app first and preserves selected settings if the app cannot be removed',async()=>{
     const service=new StorageService(()=>'en-US'),target=path.join(state.root,'Keep.app'),config=path.join(state.root,'keep-settings.plist'),id=crypto.randomUUID()
+    service.register()
     await mkdir(target);await writeFile(config,'keep selected settings')
     ;(service as any).applications.set(id,{id,name:'Keep',version:'1',location:target,bundleId:null,size:100,protected:false,method:'trash'})
     const [application]=await service.inspectApplication(id),stat=await lstat(config),configurationId=crypto.randomUUID()
