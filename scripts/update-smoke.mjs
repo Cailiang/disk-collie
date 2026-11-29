@@ -82,7 +82,7 @@ export async function verifyRestartUpdateElectron(electronApp,page,version){
     // Main deliberately emits no installing event: feedback must be immediate.
     assert.equal(await electronApp.evaluate(()=>globalThis.__updateInstallCalls),1)
     assert.equal(await page.locator('.brand-update-button').count(),0)
-    await electronApp.evaluate(state=>globalThis.__publishOwnedUpdate({...state,phase:'error',error:'Owned synthetic update failure'}),state)
+    await electronApp.evaluate((_electron,state)=>globalThis.__publishOwnedUpdate({...state,phase:'error',error:'Owned synthetic update failure'}),state)
     await page.locator('.app-update-installing').waitFor({state:'hidden'})
     const failure=page.getByRole('alertdialog')
     await failure.waitFor();assert.match(await failure.innerText(),/Owned synthetic update failure/)
