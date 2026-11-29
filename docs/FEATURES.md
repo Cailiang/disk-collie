@@ -97,6 +97,10 @@ Complete project-folder review includes its own `.env`, built configuration copi
 
 Settings has one entry at the sidebar footer, shown as the same icon on narrow windows. Model capabilities, optional setup, data sharing and billing live in the provider-heading help. Local AI discovery and CC Switch import buttons are directly visible above provider management.
 
+Model providers start near the top of Settings, aligned with the main content margin. The page avoids duplicated outer/inner spacing and uses the workspace scroll area at desktop and narrow widths.
+
+![Compact provider settings](screenshots/settings-provider-compact-zh.png)
+
 Startup groups and individual results can be ignored using main-owned stable registration identities. They stay hidden after scans and restarts and can be restored in the ignored-items list. Ignoring changes only DiskCollie's result visibility; it never disables or removes a registration, writes maintenance history or counts reclaimed space. Registry-backed and other non-file sources are supported.
 
 Scoped application, file/folder, startup and privacy explanations use the selected metadata and prompt without a health scan prerequisite. Their separate runtime has no maintenance tools or executable plans and retains cancellation, retry and persisted history. Scan-scope invalidation cannot cause a missing-health-scan failure. The maintenance advisor and process analysis still use registered operations and their verification.

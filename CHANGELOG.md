@@ -4,6 +4,18 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.43 - 2026-11-29
+
+### English
+
+- Remove stacked page padding and the first settings section's extra top spacing. Move model providers closer to the top, align headings with the content edge and use the main workspace scroll area across window sizes.
+- Refresh settings screenshots and verify provider placement, form width and scrolling in all four UI viewports.
+
+### 简体中文
+
+- 移除设置页重复的页面内边距与首个板块顶部留白，让模型供应商配置更靠近顶部，标题与内容边缘对齐；不同窗口尺寸统一使用主内容区滚动。
+- 更新设置截图，并在四种窗口尺寸下验证供应商位置、表单宽度和滚动布局。
+
 ## 1.0.42 - 2026-11-29
 
 ### English

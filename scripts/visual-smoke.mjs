@@ -122,6 +122,14 @@ try{
       }
       if(name==='设置'){
         const settings=p.locator('.settings-page')
+        const spacing=await settings.evaluate(page=>{
+          const stack=page.closest('.page-stack').getBoundingClientRect(),title=page.querySelector('.settings-section-title').getBoundingClientRect(),manager=page.querySelector('.provider-manager').getBoundingClientRect(),box=page.getBoundingClientRect()
+          return {titleTop:title.top-stack.top,managerTop:manager.top-stack.top,leftInset:title.left-box.left,nestedScroll:page.scrollHeight-page.clientHeight}
+        })
+        assert(spacing.titleTop>=16&&spacing.titleTop<=40,`Settings should start near the content top at ${viewport.width}px: ${JSON.stringify(spacing)}`)
+        assert(spacing.managerTop<=120,'Provider configuration must not be pushed down by duplicated page spacing')
+        assert(Math.abs(spacing.leftInset)<=1,'Provider heading must align with the settings content edge')
+        assert(spacing.nestedScroll<=1,'Settings must use the main workspace scroll area')
         assert((await settings.locator('#provider-name').boundingBox()).width>=150,'Model fields must remain usable at every viewport')
         assert.equal(await settings.locator('.recommended-model,.provider-advanced,.default-provider-note,.ignored-setting-summary').count(),0)
         assert.equal(await settings.locator('.workspace-help-content').count(),0)

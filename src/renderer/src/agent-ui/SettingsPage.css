@@ -1,5 +1,7 @@
+.page-stack>.settings-page.content-page { height:auto; padding:0; overflow:visible; }
 .settings-page .settings-layout { max-width:1080px; }
 .settings-page .settings-section { grid-template-columns:140px minmax(0,1fr); gap:22px; padding:21px 0; }
+.settings-page .settings-section.provider-settings-section { padding-top:0; }
 .settings-page .settings-section-title { display:flex; align-items:center; gap:7px; }
 .settings-page .settings-section-title>.workspace-help { flex-shrink:0; }
 .settings-page .settings-section-title .workspace-help-content { width:min(350px,calc(100vw - 60px)); top:27px; left:0; }
