@@ -2,11 +2,28 @@ import assert from 'node:assert/strict'
 
 export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports){
   for(const viewport of viewports){
+    for(const phase of ['downloading','preparing']){
+      const background=await browser.newPage({viewport})
+      try{
+        await background.goto(baseUrl+'?demoUpdate='+phase)
+        await background.locator('.brand-update-progress').waitFor()
+        assert.equal(await background.getByRole('button',{name:'重启并更新',exact:true}).count(),0)
+        assert.equal(await background.locator('.app-update-dialog').count(),0,'Background updates must not block the workspace')
+        await background.locator('.nav-button[title="设置"]').click()
+        const copy=await background.locator('.software-update-row').innerText()
+        assert.match(copy,phase==='preparing'?/后台准备更新.*可继续使用/:/后台下载 42%.*可继续使用/)
+        assert.doesNotMatch(copy,/正在检查更新/)
+        await background.screenshot({path:`${directory}/${viewport.width}-update-${phase}.png`})
+        await background.locator('.nav-button[title="大文件"]').click();await background.locator('.space-large').waitFor()
+      }finally{await background.close()}
+    }
     const page=await browser.newPage({viewport})
     try{
       await page.goto(baseUrl+'?demoUpdate=downloaded')
       const ready=page.getByRole('button',{name:'重启并更新',exact:true})
-      await ready.waitFor();assert.match(await ready.innerText(),/重启更新/)
+      await ready.waitFor();assert.equal(await ready.innerText(),'','The compact restart entry is an icon with an accessible label')
+      const compact=await ready.evaluate(button=>{const version=button.parentElement.querySelector('.brand-version').getBoundingClientRect(),box=button.getBoundingClientRect();return {width:box.width,height:box.height,centers:Math.abs((version.top+version.height/2)-(box.top+box.height/2))}})
+      assert(compact.width<=24&&compact.height<=24&&compact.centers<=1,'Restart icon and version must share one line: '+JSON.stringify(compact))
       assert.equal(await ready.locator('.lucide-circle-arrow-up').count(),1)
       assert.match(await ready.getAttribute('title'),/需要重启/)
       assert(await page.locator('.brand').evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Update entry must fit beside the brand')
@@ -21,7 +38,7 @@ export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
       assert(await ready.isVisible(),'Cancelling must keep the downloaded update available')
       await ready.click();await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'})
       await page.locator('.nav-button[title="设置"]').click()
-      assert.match(await page.locator('.software-update-row').innerText(),/重启后完成安装/)
+      assert.match(await page.locator('.software-update-row').innerText(),/退出或重启后会自动安装/)
       if(viewport.width===390){
         await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US')
         const english=page.getByRole('button',{name:'Restart and update',exact:true})
@@ -40,7 +57,7 @@ export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
       await page.screenshot({path:`${directory}/${viewport.width}-update-installing.png`})
     }finally{await page.close()}
   }
-  console.log('App update UI passed: upgrade icon and restart label, cancel/Escape, confirmation, installing status, English and four viewports')
+  console.log('App update UI passed: compact icon without wrapping, background download and native preparation, restart readiness, cancel/Escape, confirmation, installing status, English and four viewports')
 }
 
 export async function verifyRestartUpdateElectron(electronApp,page,version){
@@ -68,9 +85,16 @@ export async function verifyRestartUpdateElectron(electronApp,page,version){
     })
     globalThis.__publishOwnedUpdate=state=>{for(const {contents,send} of originals)if(!contents.isDestroyed())send.call(contents,'diskcollie:update-state',state)}
     globalThis.__restoreUpdateEvents=()=>{for(const {contents,send} of originals)if(!contents.isDestroyed())contents.send=send}
-    globalThis.__publishOwnedUpdate(state)
+    globalThis.__publishOwnedUpdate({...state,phase:'downloading',downloadPercent:42})
   },state)
   try{
+    assert.equal(await page.getByRole('button',{name:'重启并更新',exact:true}).count(),0)
+    await page.locator('.software-update-row').getByText(/后台下载 42%/).waitFor()
+    await page.locator('.nav-button[title="大文件"]').click();await page.locator('.space-large').waitFor()
+    await electronApp.evaluate((_electron,state)=>globalThis.__publishOwnedUpdate({...state,phase:'preparing'}),state)
+    await page.locator('.brand-update-progress').waitFor();assert.equal(await page.getByRole('button',{name:'重启并更新',exact:true}).count(),0)
+    await page.locator('.nav-button[title="设置"]').click();await page.locator('.software-update-row').getByText(/后台准备更新/).waitFor()
+    await electronApp.evaluate((_electron,state)=>globalThis.__publishOwnedUpdate(state),state)
     const ready=page.getByRole('button',{name:'重启并更新',exact:true})
     await ready.waitFor();await ready.click()
     const dialog=page.locator('.app-update-dialog')

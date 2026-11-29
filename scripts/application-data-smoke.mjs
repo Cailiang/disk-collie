@@ -3,6 +3,30 @@ import {mkdirSync,writeFileSync,existsSync,readFileSync} from 'node:fs'
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 
+export async function verifyApplicationUninstallUi(browser,baseUrl,directory,viewports){
+  for(const viewport of viewports){
+    const page=await browser.newPage({viewport})
+    try{
+      await page.goto(baseUrl+'?demoUninstallFailure=1');await page.locator('.nav-button[title="应用管理"]').click()
+      await page.getByRole('button',{name:'查看卸载文件 Figma',exact:true}).click()
+      await page.locator('.manager-empty-related').waitFor()
+      await page.getByRole('button',{name:'卸载所选项目',exact:true}).click()
+      const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'移到废纸篓',exact:true}).click()
+      await dialog.getByRole('button',{name:'完成',exact:true}).waitFor()
+      assert.match(await dialog.innerText(),/部分项目未能完成/)
+      assert.match(await dialog.innerText(),/已处理 0 项.*0 B/)
+      assert.match(await dialog.innerText(),/确认管理员授权.*是否被锁定/)
+      assert.equal(await dialog.locator('.space-dialog-success.is-failed .lucide-circle-alert').count(),1)
+      assert.doesNotMatch(await dialog.locator('.space-dialog-success svg').getAttribute('class'),/check/)
+      assert(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
+      await page.screenshot({path:`${directory}/${viewport.width}-application-uninstall-failure.png`})
+      await dialog.getByRole('button',{name:'完成',exact:true}).click()
+      assert.equal(await page.getByRole('button',{name:'查看卸载文件 Figma',exact:true}).count(),1,'Failed app removal must preserve its registration')
+    }finally{await page.close()}
+  }
+  console.log('Application uninstall UI passed: failed status icon, actionable permission error, zero success count and preserved application at four viewports')
+}
+
 export async function verifyApplicationDataUi(browser,baseUrl,directory,viewports){
   for(const viewport of viewports){
     const page=await browser.newPage({viewport})

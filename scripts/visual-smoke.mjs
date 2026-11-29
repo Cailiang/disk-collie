@@ -2,7 +2,7 @@ import {verifySettingsAndStartupIgnore} from './settings-startup-smoke.mjs'
 import {verifyRestartUpdateUi} from './update-smoke.mjs'
 import {verifyProjectDirectoryUi} from './project-directory-smoke.mjs'
 import {verifyFileActionsUi} from './file-actions-smoke.mjs'
-import {verifyApplicationDataUi} from './application-data-smoke.mjs'
+import {verifyApplicationDataUi,verifyApplicationUninstallUi} from './application-data-smoke.mjs'
 import {startupLayout,verifyStartup} from './startup-smoke.mjs'
 import {verifyScanGames} from './scan-games-smoke.mjs'
 import {acknowledgeMessage} from './message-smoke.mjs'
@@ -258,6 +258,7 @@ try{
   assert.equal(await folderTree.getByRole('button',{name:'移到废纸篓 Documents',exact:true}).count(),0);assert.equal(await folderMap.getByRole('button',{name:/Documents/}).count(),0);assert.equal(await folderPage.locator('.space-breadcrumbs button').last().innerText(),'alex','Deleting the current directory must return to its surviving parent');assert.equal(await folderMap.getByRole('button',{name:/其他项目/}).count(),0,'Deleted folder bytes must not reappear in Other')
   await navigate(folderPage,'大文件');await navigate(folderPage,'空间分析');assert.equal(await folderTree.getByRole('button',{name:'移到废纸篓 Documents',exact:true}).count(),0);await folderPage.screenshot({path:`${directory}/space-directory-removed.png`});await folderPage.close()
   await verifyApplicationDataUi(browser,baseUrl,directory,viewports)
+  await verifyApplicationUninstallUi(browser,baseUrl,directory,viewports)
   await verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
   await verifyStartup(browser,baseUrl,directory)
 await verifyScanGames(browser,baseUrl,directory)

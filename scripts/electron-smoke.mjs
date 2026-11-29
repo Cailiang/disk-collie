@@ -4,7 +4,7 @@ import {verifyFileActionsElectron} from './file-actions-smoke.mjs'
 import {verifyApplicationDataElectron} from './application-data-smoke.mjs'
 import {startupFixture,verifyStartupFixture} from './startup-electron-smoke.mjs'
 import {acknowledgeMessage} from './message-smoke.mjs'
-import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync, realpathSync, copyFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync, existsSync, readFileSync, mkdirSync, realpathSync, copyFileSync, readdirSync, lstatSync } from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import path from 'node:path'
 import { spawn,execFileSync } from 'node:child_process'
@@ -83,6 +83,7 @@ writeFileSync(analysisOnly,Buffer.alloc(1024*1024,17))
 const legacyActivity={id:'owned-legacy-record',date:new Date().toISOString(),kind:'cleanup',items:1,bytes:4096,failures:0,locations:[]}
 writeFileSync(path.join(profile,'storage-history.json'),JSON.stringify([legacyActivity]))
 const ownedAppName='DiskCollie Smoke '+crypto.randomUUID(),ownedBundleId='dev.diskcollie.smoke.'+crypto.randomUUID().replaceAll('-',''),ownedAppRoot=process.platform==='darwin'?path.join(homedir(),'Applications',ownedAppName):null,ownedApp=ownedAppRoot?path.join(ownedAppRoot,ownedAppName+'.app'):null
+let ownedApplicationTrash=null
 const ownedSupport=ownedApp?path.join(homedir(),'Library/Application Support',ownedBundleId):null,ownedPreferences=ownedApp?path.join(homedir(),'Library/Preferences',ownedBundleId+'.plist'):null
 if(ownedApp){mkdirSync(path.join(ownedApp,'Contents'),{recursive:true});writeFileSync(path.join(ownedApp,'Contents/Info.plist'),`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleName</key><string>${ownedAppName}</string><key>CFBundleIdentifier</key><string>${ownedBundleId}</string><key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>`)}
 const first=path.join(fixture,'diskcollie-smoke-copy-a.bin'), second=path.join(fixture,'diskcollie-smoke-copy-b.bin'), third=path.join(fixture,'diskcollie-smoke-copy-c.bin'), fourth=path.join(fixture,'diskcollie-smoke-copy-d.bin'), unique=path.join(fixture,'diskcollie-smoke-unique.bin')
@@ -199,10 +200,15 @@ try{
     // Hold a different owned mutation so the uninstall really enters the queue.
     const queuedIndex=await p.evaluate(()=>window.diskCollie.storageScan({mode:'large'})),queuedFiles=await p.evaluate(generation=>window.diskCollie.storageLarge({generation,minimum:1,search:'',offset:0}),queuedIndex.generation),queuedFile=queuedFiles.items[0]
     assert(queuedFile&&queuedFile.path.startsWith(fixture+path.sep))
-    await electronApp.evaluate(({shell},target)=>{
-      globalThis.__ownedOriginalTrash=shell.trashItem;globalThis.__ownedTrashWaiting=false
-      shell.trashItem=async location=>{if(location===target){globalThis.__ownedTrashWaiting=true;await new Promise(resolve=>{globalThis.__releaseOwnedTrash=resolve})}return globalThis.__ownedOriginalTrash(location)}
-    },queuedFile.path)
+    const originalApplicationInode=lstatSync(ownedApp).ino
+    await electronApp.evaluate(({shell},{target,application})=>{
+      globalThis.__ownedOriginalTrash=shell.trashItem;globalThis.__ownedTrashWaiting=false;globalThis.__ownedApplicationTrashFailures=0
+      shell.trashItem=async location=>{
+        if(location===application){globalThis.__ownedApplicationTrashFailures++;throw new Error('未能将应用移到废纸篓，因为您没有权限来访问该诊断报告。')}
+        if(location===target){globalThis.__ownedTrashWaiting=true;await new Promise(resolve=>{globalThis.__releaseOwnedTrash=resolve})}
+        return globalThis.__ownedOriginalTrash(location)
+      }
+    },{target:queuedFile.path,application:ownedApp})
     await p.evaluate(input=>{window.__ownedMutation=window.diskCollie.storageTrash(input)},{generation:queuedIndex.generation,ids:[queuedFile.id],kind:'large'})
     for(let attempt=0;attempt<100&&!await electronApp.evaluate(()=>globalThis.__ownedTrashWaiting);attempt++)await p.waitForTimeout(20)
     assert(await electronApp.evaluate(()=>globalThis.__ownedTrashWaiting))
@@ -216,11 +222,16 @@ try{
     await p.evaluate(async()=>{await window.__ownedMutation;delete window.__ownedMutation})
     await p.getByRole('dialog').getByRole('button',{name:'完成',exact:true}).click()
     assert(!existsSync(ownedApp)&&!existsSync(ownedSupport)&&!existsSync(ownedPreferences),'Only owned app/config fixtures must move to Trash')
+    assert.equal(await electronApp.evaluate(()=>globalThis.__ownedApplicationTrashFailures),1,'The real IPC path must recover from the native diagnostic-report error')
+    const trash=path.join(homedir(),'.Trash'),reserved=readdirSync(trash).filter(name=>name.startsWith('DiskCollie-'+path.basename(ownedApp)+'-'))
+    assert.equal(reserved.length,1)
+    ownedApplicationTrash=path.join(trash,reserved[0])
+    assert.equal(lstatSync(path.join(ownedApplicationTrash,path.basename(ownedApp))).ino,originalApplicationInode,'Fallback must move the exact registered bundle without copying')
     await p.locator('.nav-button[title="空间分析"]').click()
     await p.waitForFunction(root=>document.querySelector('.space-breadcrumbs')?.textContent.includes(root)&&!document.querySelector('.space-breadcrumbs')?.textContent.includes('.app'),ownedAppName)
     assert.equal(await p.getByRole('alertdialog').count(),0,'Reconciliation must not request a removed bundle or descendant from the hidden explorer')
     assert.equal(await p.locator('.tree-folder-name').filter({hasText:ownedAppName+'.app'}).count(),0)
-    await electronApp.evaluate(({shell})=>{shell.trashItem=globalThis.__ownedOriginalTrash;delete globalThis.__ownedOriginalTrash;delete globalThis.__ownedTrashWaiting;delete globalThis.__releaseOwnedTrash})
+    await electronApp.evaluate(({shell})=>{shell.trashItem=globalThis.__ownedOriginalTrash;delete globalThis.__ownedOriginalTrash;delete globalThis.__ownedTrashWaiting;delete globalThis.__releaseOwnedTrash;delete globalThis.__ownedApplicationTrashFailures})
   }
   // Real privacy discovery is read-only. Do not preview user records or clean any real source.
   await p.locator('.nav-button[title="隐私清理"]').click();await waitPrivacy(p);assert.equal(await p.locator('.privacy-categories button').count(),4);assert.equal(await p.locator('.privacy-record-row input:checked').count(),0)
@@ -246,5 +257,6 @@ try{
   try{ownedStartup.cleanup()}catch(error){console.error('Startup fixture cleanup failed',error);process.exitCode=1}
   if(ownedWorker?.exitCode===null&&!ownedWorker.signalCode)ownedWorker.kill('SIGKILL')
   await electronApp?.close().catch(()=>undefined)
+  if(ownedApplicationTrash)rmSync(ownedApplicationTrash,{recursive:true,force:true})
   rmSync(profile,{recursive:true,force:true});rmSync(fixture,{recursive:true,force:true});rmSync(smokePrivacyRoot,{recursive:true,force:true});if(ownedAppRoot)rmSync(ownedAppRoot,{recursive:true,force:true});if(ownedSupport)rmSync(ownedSupport,{recursive:true,force:true});if(ownedPreferences)rmSync(ownedPreferences,{force:true})
 }

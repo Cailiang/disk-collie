@@ -9,6 +9,7 @@ import { StorageService } from './storage-service'
 import { runPortableScan } from './portable-scan'
 import {
   app,
+  autoUpdater as nativeAppUpdater,
   BrowserWindow,
   clipboard,
   dialog,
@@ -100,6 +101,8 @@ import {
 } from './disk-usage-scanner'
 import {
   createUpdateState,
+  BackgroundUpdateCheck,
+  AppUpdateReadyGate,
   checkAndDownloadAppUpdate,
   isMissingUpdateManifestError,
   reduceUpdateState
@@ -137,7 +140,11 @@ let tray: Tray | null = null
 let isQuitting = false
 let updateTimer: NodeJS.Timeout | null = null
 let updateState: AppUpdateState | null = null
-let updateCheckPromise: Promise<AppUpdateState> | null = null
+const updateReadyGate=new AppUpdateReadyGate(process.platform)
+const backgroundUpdateCheck=new BackgroundUpdateCheck({
+  state:()=>updateState??emptyUpdateState(),publish:nextUpdateState,error:updaterErrorMessage,
+  download:()=>checkAndDownloadAppUpdate({currentVersion:app.getVersion(),updater:autoUpdater,onCurrent:version=>nextUpdateState({type:'not-available',version})})
+})
 
 function mainText(chinese: string, english: string): string {
   return appSettings.language === 'en-US' ? english : chinese
@@ -648,7 +655,7 @@ function configureAppUpdater(): void {
   }
 
   autoUpdater.autoDownload = false
-  autoUpdater.autoInstallOnAppQuit = false
+  autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.allowPrerelease = false
   autoUpdater.on('checking-for-update', () => nextUpdateState({ type: 'checking' }))
   autoUpdater.on('update-available', (info: UpdateInfo) => {
@@ -661,37 +668,21 @@ function configureAppUpdater(): void {
     nextUpdateState({ type: 'progress', percent: progress.percent })
   })
   autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
-    nextUpdateState({ type: 'downloaded', version: info.version })
+    nextUpdateState(updateReadyGate.downloaded(info.version))
+  })
+  if(process.platform==='darwin')nativeAppUpdater.on('update-downloaded',()=>{
+    const event=updateReadyGate.nativeDownloaded()
+    if(event)nextUpdateState(event)
   })
   autoUpdater.on('error', (error: Error) => {
-    if(!updateCheckPromise)nextUpdateState({ type: 'error', message: updaterErrorMessage(error) })
+    updateReadyGate.reset()
+    if(!backgroundUpdateCheck.running)nextUpdateState({ type: 'error', message: updaterErrorMessage(error) })
   })
 }
 
-async function checkForAppUpdate(): Promise<AppUpdateState> {
+function checkForAppUpdate(): AppUpdateState {
   if (!updaterSupported()) return nextUpdateState({ type: 'unsupported' })
-  if (updateState?.phase === 'downloaded' || updateState?.phase === 'installing') {
-    return updateState
-  }
-  if (updateCheckPromise) return updateCheckPromise
-
-  updateCheckPromise = (async () => {
-    nextUpdateState({ type: 'checking' })
-    try {
-      await checkAndDownloadAppUpdate({currentVersion:app.getVersion(),updater:autoUpdater,onCurrent:version=>nextUpdateState({type:'not-available',version})})
-    } catch (error) {
-      if (updateState?.phase !== 'error') {
-        nextUpdateState({ type: 'error', message: updaterErrorMessage(error) })
-      }
-    }
-    return updateState ?? emptyUpdateState()
-  })()
-
-  try {
-    return await updateCheckPromise
-  } finally {
-    updateCheckPromise = null
-  }
+  return backgroundUpdateCheck.start()
 }
 
 function installAppUpdate(): void {
@@ -705,7 +696,7 @@ function installAppUpdate(): void {
   nextUpdateState({ type: 'installing' })
   setImmediate(() => {
     try {
-      autoUpdater.quitAndInstall(false, true)
+      autoUpdater.quitAndInstall(true, true)
     } catch (error) {
       isQuitting = false
       nextUpdateState({ type: 'error', message: updaterErrorMessage(error) })

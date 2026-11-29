@@ -354,6 +354,7 @@ export type AppUpdatePhase =
   | 'checking'
   | 'available'
   | 'downloading'
+  | 'preparing'
   | 'downloaded'
   | 'installing'
   | 'up-to-date'

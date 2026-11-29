@@ -4,6 +4,22 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.46 - 2026-11-29
+
+### English
+
+- Keep the restart update entry compact and on one line. Return manual checks immediately, download and prepare updates in the background, and offer restart only after macOS confirms native readiness. Prepared updates install on quit or silent restart.
+- Recover from misleading macOS diagnostic-report Trash errors when uninstalling registered apps. Move the complete physical bundle without traversing private contents, request explained authorization only for actual permission failures and verify the resulting identity.
+- Preserve selected related data if the app move fails or authorization is cancelled, and show an error icon for incomplete cleanup outcomes.
+- Cover native readiness, background navigation, permission failures, cancellation, replacement/collision guards and real Electron uninstall recovery, with four-viewport UI checks.
+
+### 简体中文
+
+- 重启更新入口改为紧凑单行图标；手动检查立即返回，下载与系统准备在后台完成，macOS 确认可安装后才提示重启，准备好的更新在退出或静默重启时安装。
+- 修复卸载应用时系统废纸篓误报诊断报告权限的问题；不遍历私有内容，整体移动所选应用，确有权限不足才请求说明用途的授权，并核验目标身份。
+- 应用移动失败或取消授权时，保留所选关联数据；未完成的清理结果改用错误图标。
+- 增加系统准备状态、后台页面切换、权限与取消、路径替换／重名保护和真实 Electron 卸载恢复测试，并覆盖四种窗口尺寸。
+
 ## 1.0.45 - 2026-11-29
 
 ### English

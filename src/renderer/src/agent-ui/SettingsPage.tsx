@@ -332,10 +332,11 @@ export function SettingsPage({
     : connectionOk === false || (!connectionMessage && savedConnectionState === 'failed')
       ? 'review'
       : ''
-  const updateDescription = updateBusy || updateState?.phase === 'checking'
+  const updateDescription = updateState?.phase==='preparing'?text('settings.updatePreparing')
+    : updateState?.phase==='downloading'?text('settings.updateDownloading',{percent:Math.round(updateState.downloadPercent||0)})
+    : updateBusy || updateState?.phase === 'checking'
     ? text('legacy.checking_for_updates.f66330')
     : updateState?.phase==='available'&&updateState.latestVersion?text('settings.updateAvailable',{version:updateState.latestVersion})
-    : updateState?.phase==='downloading'?text('settings.updateDownloading',{percent:Math.round(updateState.downloadPercent||0)})
     : updateState?.phase==='downloaded'?text('settings.updateReady')
     : updateState?.phase==='installing'?text('settings.updateInstalling')
     : updateState?.phase==='error'?updateState.error||text('legacy.could_not_check_for_updates_try_again_late.7be665')
@@ -346,6 +347,7 @@ export function SettingsPage({
     'available',
     'downloading',
     'downloaded',
+    'preparing',
     'installing'
   ].includes(updateState.phase))
   const selectableModels = [...new Set([draft.model, ...availableModels])].filter(Boolean)

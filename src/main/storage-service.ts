@@ -34,6 +34,7 @@ import type {StorageDirectoryPlan} from '../shared/storage-directory-types'
 import {assertStorageDirectoryCandidate,isStorageDirectoryCandidate,prepareStorageDirectoryTrash,StorageDirectoryProtectionError,type DirectoryTrashSnapshot} from './storage-directory-trash'
 import {applicationDataRoot} from './storage-application-data-policy'
 import {trashApplicationDataDirectory} from './storage-application-data-trash'
+import {trashRegisteredApplication} from './storage-application-trash'
 import type {PrivacyItem,PrivacyTimeRange} from '../shared/privacy-types'
 import {PrivacyCleanupError,type PrivacyOutcome} from './privacy-resource'
 
@@ -583,7 +584,16 @@ export class StorageService {
       if (!values.some((v)=>v.file.kind==='application'&&v.file.path===application.location)) throw new Error('Select the application to uninstall')
       await this.requireBrowserClosed(application.location)
       for (const value of values) {if(scanPathsOverlap(value.file.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await unchanged(value.snapshot)}
-      const result=await this.activity('uninstall',values.map((v)=>({path:v.file.path,size:v.file.size,run:async()=>{if(scanPathsOverlap(v.file.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await unchanged(v.snapshot); await shell.trashItem(v.file.path)}})))
+      values.sort((first,second)=>Number(second.file.kind==='application')-Number(first.file.kind==='application'))
+      let applicationRemoved=false
+      const result=await this.activity('uninstall',values.map((v)=>({path:v.file.path,size:v.file.size,run:async()=>{
+        const validate=async():Promise<void>=>{if(scanPathsOverlap(v.file.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await unchanged(v.snapshot)}
+        if(v.file.kind!=='application'&&!applicationRemoved)throw new Error('storage.applicationUninstallIncomplete')
+        await validate()
+        if(v.file.kind==='application'&&process.platform==='darwin')await trashRegisteredApplication(v.file.path,validate,this.language(),{trash:target=>shell.trashItem(target)})
+        else await shell.trashItem(v.file.path)
+        if(v.file.kind==='application')applicationRemoved=true
+      }})))
       for(const [id,value] of this.related)if(result.locations.includes(value.file.path))this.related.delete(id)
       if(result.locations.includes(application.location)){this.applications.delete(application.id);this.metadata.delete(application.id);this.applicationFingerprints.delete(application.id);this.measuredApplicationFingerprints.delete(application.id);this.updates.delete(application.id);this.publishApplications();await this.persistApplications().catch(()=>undefined)}
       return result

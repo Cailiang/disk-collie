@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   createUpdateState,
+  BackgroundUpdateCheck,
+  AppUpdateReadyGate,
   fetchLatestReleaseVersion,
   isMissingUpdateManifestError,
   isNewerVersion,
@@ -9,6 +11,39 @@ import {
 import {checkAndDownloadAppUpdate,WEBSITE_RELEASE_ENDPOINT,WEBSITE_UPDATE_FEED} from './update-checker'
 
 describe('update checker', () => {
+  it('acknowledges immediately while one background download runs, and keeps native preparation from starting another check',async()=>{
+    let state=createUpdateState('1.0.45'),finish!:()=>void
+    const waiting=new Promise<void>(resolve=>{finish=resolve}),download=vi.fn(async()=>{await waiting})
+    const background=new BackgroundUpdateCheck({state:()=>state,publish:event=>(state=reduceUpdateState(state,event)),download,error:()=> 'owned failure'})
+    expect(background.start().phase).toBe('checking')
+    expect(background.running).toBe(true)
+    await Promise.resolve();expect(download).toHaveBeenCalledOnce()
+    state=reduceUpdateState(state,{type:'progress',percent:42})
+    expect(background.start()).toBe(state);expect(download).toHaveBeenCalledOnce()
+    state=reduceUpdateState(state,{type:'preparing',version:'1.0.46'})
+    finish();await vi.waitFor(()=>expect(background.running).toBe(false))
+    expect(background.start().phase).toBe('preparing');expect(download).toHaveBeenCalledOnce()
+    state=reduceUpdateState(state,{type:'downloaded',version:'1.0.46'})
+    expect(background.start().phase).toBe('downloaded');expect(download).toHaveBeenCalledOnce()
+  })
+  it('reports background errors without an unhandled rejection and allows retry',async()=>{
+    let state=createUpdateState('1.0.45')
+    const download=vi.fn(async()=>{throw new Error('Owned network error')})
+    const background=new BackgroundUpdateCheck({state:()=>state,publish:event=>(state=reduceUpdateState(state,event)),download,error:error=>(error as Error).message})
+    expect(background.start().phase).toBe('checking')
+    await vi.waitFor(()=>expect(state).toMatchObject({phase:'error',error:'Owned network error'}))
+    expect(background.running).toBe(false)
+    background.start();await vi.waitFor(()=>expect(download).toHaveBeenCalledTimes(2))
+  })
+  it('offers a macOS restart only after native preparation completes, and drops failed preparations',()=>{
+    const gate=new AppUpdateReadyGate('darwin')
+    expect(gate.nativeDownloaded()).toBeNull()
+    expect(gate.downloaded('1.0.46')).toEqual({type:'preparing',version:'1.0.46'})
+    expect(gate.nativeDownloaded()).toEqual({type:'downloaded',version:'1.0.46'})
+    expect(gate.nativeDownloaded()).toBeNull()
+    gate.downloaded('1.0.47');gate.reset();expect(gate.nativeDownloaded()).toBeNull()
+    for(const platform of ['win32','linux'] as const)expect(new AppUpdateReadyGate(platform).downloaded('1.0.46')).toEqual({type:'downloaded',version:'1.0.46'})
+  })
   it('compares normalized release versions', () => {
     expect(isNewerVersion('v0.6.57', '0.6.56')).toBe(true)
     expect(isNewerVersion('0.6.56', '0.6.56')).toBe(false)

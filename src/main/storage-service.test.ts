@@ -8,7 +8,7 @@ vi.mock('electron',()=>({
   app:{getPath:()=>state.profile,on:(name:string,listener:()=>void)=>{if(name==='before-quit')state.shutdown.push(listener)}},
   BrowserWindow:{getAllWindows:()=>[{webContents:{send:(_channel:string,p:unknown)=>state.progress.push(p)}}]},
   ipcMain:{handle:(name:string,fn:any)=>state.handlers.set(name,fn)},
-  shell:{trashItem:vi.fn(async(location:string)=>{if(location===state.fail)throw new Error('Fixture failure')}),showItemInFolder:vi.fn()}
+  shell:{trashItem:vi.fn(async(location:string)=>{if(location===state.fail)throw new Error('Fixture failure');if(location.endsWith('.app'))await rm(location,{recursive:true})}),showItemInFolder:vi.fn()}
 }))
 vi.mock('./native-engine',()=>({NativeEngine:class {
   index:StorageIndex|null=null
@@ -245,6 +245,20 @@ describe('storage scan sessions and partial cleanup',()=>{
       application.system=false;expect(await service.uninstall({applicationId:id,ids:[files[0].id]})).toMatchObject({items:1,failures:0})
       expect(await readFile(path.join(cache,'fixture.log'),'utf8')).toBe('fixture')
     }finally{await rm(cache,{recursive:true,force:true})}
+  })
+  it('moves the app first and preserves selected settings if the app cannot be removed',async()=>{
+    const service=new StorageService(()=>'en-US'),target=path.join(state.root,'Keep.app'),config=path.join(state.root,'keep-settings.plist'),id=crypto.randomUUID()
+    await mkdir(target);await writeFile(config,'keep selected settings')
+    ;(service as any).applications.set(id,{id,name:'Keep',version:'1',location:target,bundleId:null,size:100,protected:false,method:'trash'})
+    const [application]=await service.inspectApplication(id),stat=await lstat(config),configurationId=crypto.randomUUID()
+    ;(service as any).related.set(configurationId,{applicationId:id,file:{id:configurationId,path:config,kind:'preferences',size:stat.size,directory:false},snapshot:{path:config,dev:stat.dev,ino:stat.ino,modified:stat.mtimeMs,size:stat.size,directory:false}})
+    state.fail=target
+    const result=await service.uninstall({applicationId:id,ids:[configurationId,application.id]})
+    expect(result).toMatchObject({items:0,failures:2,locations:[]})
+    expect(result!.errors!.find(error=>error.path===config)!.message).toMatch(/related files were preserved/)
+    expect(await readFile(config,'utf8')).toBe('keep selected settings')
+    expect((await lstat(target)).isDirectory()).toBe(true)
+    expect(service.applicationState().applications.some(application=>application.id===id)).toBe(true)
   })
 
 })

@@ -20,9 +20,9 @@ button { transition:background-color .16s,color .16s,border-color .16s; }
 .brand-copy>strong { font-size:20px; letter-spacing:-.7px; font-weight:650; white-space:nowrap; }
 .brand-copy { display:block; min-width:0; }
 .brand-copy>strong { display:block; }
-.brand-meta { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.brand-meta { display:flex; align-items:center; flex-wrap:nowrap; gap:5px; }
 .brand-mark { display:grid; place-items:center; flex-shrink:0; color:var(--accent-contrast); }
-.brand-update-button { display:inline-flex; align-items:center; justify-content:center; max-width:100%; min-height:24px; gap:4px; padding:4px 6px; border:0; border-radius:5px; color:var(--accent); background:var(--accent-soft); font-size:10px; line-height:1.35; text-align:left; }
+.brand-update-button { display:inline-flex; flex:0 0 22px; width:22px; height:22px; align-items:center; justify-content:center; padding:0; border:0; border-radius:5px; color:var(--accent); background:var(--accent-soft); white-space:nowrap; }
 .brand-update-button>svg,.brand-update-progress>svg { flex-shrink:0; }
 .brand-update-button:hover { background:var(--surface-strong); }
 .brand-update-progress { display:inline-flex; align-items:center; color:var(--accent); }
@@ -30,7 +30,7 @@ button { transition:background-color .16s,color .16s,border-color .16s; }
 .app-update-progress>svg { flex-shrink:0; margin-top:3px; color:var(--accent); }
 .app-update-progress>p { margin:0; }
 .brand-copy>strong>span { font-size:11px; vertical-align:super; margin-left:3px; }
-.brand-version { font-size:11px; font-weight:450; color:var(--text-secondary); }
+.brand-version { flex-shrink:0; white-space:nowrap; font-size:11px; font-weight:450; color:var(--text-secondary); }
 .brand-meta { min-height:15px; margin-top:1px; }
 .nav-list { margin:0; gap:3px; }
 .nav-button { display:grid; width:100%; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; text-align:left; background:transparent; min-height:41px; border:0; padding:0 12px; border-radius:7px; gap:10px; color:var(--text-secondary); font-size:13px; }
@@ -280,6 +280,7 @@ button { transition:background-color .16s,color .16s,border-color .16s; }
 .space-dialog-consequence p { margin:0; color:var(--text); font-size:11px; }
 .space-dialog footer { display:flex; justify-content:flex-end; gap:10px; margin-top:25px; }
 .space-dialog-success { display:block; color:var(--success); margin:23px 0 10px; }
+.space-dialog-success.is-failed { color:var(--danger,#a24638); }
 .space-skip { position:fixed; top:-100px; left:240px; z-index:999; padding:12px; color:var(--accent-contrast); background:var(--accent); border-radius:5px; }
 .space-skip:focus { top:10px; }
 /* Preserve the local Agent and provider capabilities in the same visual system. */

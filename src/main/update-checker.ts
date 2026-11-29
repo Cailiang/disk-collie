@@ -22,6 +22,7 @@ export type AppUpdateEvent =
   | { type: 'not-available'; version: string; checkedAt?: string }
   | { type: 'progress'; percent: number }
   | { type: 'downloaded'; version: string }
+  | { type: 'preparing'; version: string }
   | { type: 'installing' }
   | { type: 'error'; message: string; checkedAt?: string }
   | { type: 'unsupported' }
@@ -36,6 +37,39 @@ export function createUpdateState(currentVersion: string): AppUpdateState {
     checkedAt: null,
     error: null
   }
+}
+
+/** A check acknowledges immediately; download and native preparation never hold the IPC call. */
+export class BackgroundUpdateCheck {
+  private pending=false
+  get running():boolean{return this.pending}
+  constructor(private readonly options:{state:()=>AppUpdateState;publish:(event:AppUpdateEvent)=>AppUpdateState;download:()=>Promise<void>;error:(error:unknown)=>string}){}
+  start():AppUpdateState {
+    const state=this.options.state()
+    if(this.pending||['preparing','downloaded','installing'].includes(state.phase))return state
+    this.pending=true
+    const checking=this.options.publish({type:'checking'})
+    void Promise.resolve().then(()=>this.options.download()).catch(error=>{
+      this.options.publish({type:'error',message:this.options.error(error)})
+    }).finally(()=>{this.pending=false})
+    return checking
+  }
+}
+
+/** On macOS the wrapper's downloaded event precedes Squirrel's actual installation readiness. */
+export class AppUpdateReadyGate {
+  private version:string|null=null
+  constructor(private readonly platform:NodeJS.Platform){}
+  downloaded(version:string):AppUpdateEvent {
+    if(this.platform!=='darwin')return {type:'downloaded',version}
+    this.version=version
+    return {type:'preparing',version}
+  }
+  nativeDownloaded():AppUpdateEvent|null {
+    const version=this.version;this.version=null
+    return version?{type:'downloaded',version}:null
+  }
+  reset():void{this.version=null}
 }
 
 function boundedPercent(percent: number): number {
@@ -191,6 +225,8 @@ export function reduceUpdateState(
         downloadPercent: boundedPercent(event.percent),
         error: null
       }
+    case 'preparing':
+      return {...state,latestVersion:event.version,updateAvailable:true,phase:'preparing',downloadPercent:100,error:null}
     case 'downloaded':
       return {
         ...state,
