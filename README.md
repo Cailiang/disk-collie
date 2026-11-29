@@ -2,7 +2,7 @@
 
 See what uses your disk. Review what to clean.
 
-[简体中文](README_ZH.md) · [Latest release](https://github.com/Cailiang/disk-collie/releases/latest)
+[Website](https://diskcollie.app) · [简体中文](README_ZH.md) · [Latest release](https://github.com/Cailiang/disk-collie/releases/latest)
 
 ## Download
 

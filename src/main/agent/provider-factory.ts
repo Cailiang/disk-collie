@@ -32,6 +32,24 @@ export function providerTestReasoning(
     : undefined
 }
 
+const fetchStatelessResponses: typeof fetch = async (input, init) => {
+  if (typeof init?.body === 'string') {
+    const payload = JSON.parse(init.body) as Record<string, unknown>
+    if (payload.store === false && Array.isArray(payload.input)) {
+      // The SDK still serializes message/reasoning IDs with store:false. Strip
+      // them after conversion so grouped reasoning stays intact; call_id links
+      // and nested content (including file IDs and tool arguments) are retained.
+      const items = payload.input.map((item: unknown) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return item
+        const { id: _serverItemId, ...content } = item as Record<string, unknown>
+        return content
+      })
+      init = { ...init, body: JSON.stringify({ ...payload, input: items }) }
+    }
+  }
+  return globalThis.fetch(input, init)
+}
+
 export function createProviderModel(provider: PrivateAgentProvider): LanguageModel {
   const baseURL = normalizeProviderBaseUrl(provider.type, provider.baseUrl)
   switch (provider.type) {
@@ -39,7 +57,7 @@ export function createProviderModel(provider: PrivateAgentProvider): LanguageMod
       // Keep tool/reasoning history in each request. Imported Responses gateways
       // cannot necessarily resolve the SDK's default server-side item references.
       return wrapLanguageModel({
-        model: createOpenAI({ apiKey: provider.apiKey, baseURL })(provider.model),
+        model: createOpenAI({ apiKey: provider.apiKey, baseURL, fetch: fetchStatelessResponses })(provider.model),
         middleware: defaultSettingsMiddleware({
           settings: { providerOptions: { openai: { store: false } } }
         })

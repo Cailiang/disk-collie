@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.44 - 2026-11-29
+
+### English
+
+- Fix du-dp-openai and other stateless Responses gateways reporting missing message items after tool calls. Remove server-side item IDs from replayed input after SDK conversion, preserving complete messages, encrypted reasoning and tool call associations.
+- Cover repeated tool steps and real Electron provider requests with gateway checks that reject persisted item IDs.
+- Add the official website, https://diskcollie.app, to the GitHub repository introduction and both READMEs.
+
+### 简体中文
+
+- 修复 du-dp-openai 等无状态 Responses 网关在工具调用后提示消息条目不存在的问题：在 SDK 转换后移除回传输入中的服务端条目 ID，保留完整消息、加密推理与工具调用关联。
+- 增加连续工具调用与真实 Electron 供应商请求验证，模拟网关拒绝未保存的条目 ID。
+- 在 GitHub 仓库简介和中英文 README 中加入官网 https://diskcollie.app。
+
 ## 1.0.43 - 2026-11-29
 
 ### English

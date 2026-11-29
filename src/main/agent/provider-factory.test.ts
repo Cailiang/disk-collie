@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { APICallError, RetryError } from 'ai'
+import { APICallError, RetryError, stepCountIs, tool, ToolLoopAgent } from 'ai'
+import { z } from 'zod'
 import type { PrivateAgentProvider } from './agent-store'
 import {
   createProviderModel,
@@ -90,11 +91,12 @@ describe('Agent provider factory', () => {
         const body = JSON.parse(init?.body as string)
         requests.push(body)
         // A stateless gateway cannot resolve previous-response IDs or item references.
-        if (body.store !== false || body.previous_response_id || body.input.some((item: any) => item.type === 'item_reference')) {
+        if (body.store !== false || body.previous_response_id || body.input.some((item: any) => item.type === 'item_reference' || item.id != null)) {
           return new Response(JSON.stringify({ error: { message: 'Upstream request failed' } }), {status: 502})
         }
         const output = requests.length === 1 ? [
           {type: 'reasoning', id: 'rs_probe', summary: [], encrypted_content: 'opaque-reasoning'},
+          {type: 'message', id: 'msg_probe', role: 'assistant', phase: 'commentary', content: [{type: 'output_text', text: 'Checking the connection.', annotations: []}]},
           {type: 'function_call', id: 'fc_probe', call_id: 'call_probe', name: 'connection_probe', arguments: '{"acknowledgement":"ready"}'}
         ] : [{type: 'message', id: 'msg_probe', role: 'assistant', content: [{type: 'output_text', text: 'OK', annotations: []}]}]
         return new Response(JSON.stringify({id: `resp_${requests.length}`, output, usage: {input_tokens: 1, output_tokens: 1}}), {headers: {'content-type': 'application/json'}})
@@ -105,6 +107,7 @@ describe('Agent provider factory', () => {
         expect(requests).toHaveLength(2)
         expect(requests[0].include).toContain('reasoning.encrypted_content')
         expect(requests[1].input).toEqual(expect.arrayContaining([
+          expect.objectContaining({role: 'assistant', phase: 'commentary', content: [{type: 'output_text', text: 'Checking the connection.'}]}),
           expect.objectContaining({type: 'reasoning', encrypted_content: 'opaque-reasoning'}),
           expect.objectContaining({type: 'function_call', call_id: 'call_probe', name: 'connection_probe', arguments: '{"acknowledgement":"ready"}'}),
           expect.objectContaining({type: 'function_call_output', call_id: 'call_probe', output: '{"ok":true,"acknowledgement":"ready"}'})
@@ -114,6 +117,45 @@ describe('Agent provider factory', () => {
       }
     }
   )
+
+  it('replays multiple tool steps with full messages and reasoning but no persisted item IDs', async () => {
+    const requests: Array<Record<string, any>> = []
+    const fetchProvider = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(init?.body as string)
+      requests.push(body)
+      expect(body.store).toBe(false)
+      expect(body.input.every((item: any) => item.id == null && item.type !== 'item_reference')).toBe(true)
+      const step = requests.length
+      const output = step < 3 ? [
+        {type: 'reasoning', id: `rs_${step}`, summary: [{type: 'summary_text', text: `Reasoning ${step}`}], encrypted_content: `opaque-${step}`},
+        {type: 'message', id: `msg_${step}`, role: 'assistant', phase: 'commentary', content: [{type: 'output_text', text: `Checking step ${step}`, annotations: []}]},
+        {type: 'function_call', id: `fc_${step}`, call_id: `call_${step}`, name: 'inspect', arguments: JSON.stringify({id: `owned-${step}`})}
+      ] : [{type: 'message', id: 'msg_final', role: 'assistant', content: [{type: 'output_text', text: 'Done', annotations: []}]}]
+      return new Response(JSON.stringify({id: `resp_${step}`, output, usage: {input_tokens: 1, output_tokens: 1}}), {headers: {'content-type': 'application/json'}})
+    })
+    try {
+      const inspected: string[] = []
+      const agent = new ToolLoopAgent({
+        model: createProviderModel({...provider('openai'), model: 'gpt-6.1-sol'}),
+        tools: {inspect: tool({inputSchema: z.object({id: z.string()}), execute: async ({id}) => {inspected.push(id);return {id, ok: true}}})},
+        stopWhen: stepCountIs(3), maxRetries: 0
+      })
+      const result = await agent.generate({prompt: 'Inspect two owned fixtures.'})
+      expect(result.text).toBe('Done')
+      expect(requests).toHaveLength(3)
+      expect(inspected).toEqual(['owned-1', 'owned-2'])
+      for (const step of [1, 2]) {
+        expect(requests[2].input).toEqual(expect.arrayContaining([
+          expect.objectContaining({role: 'assistant', content: [{type: 'output_text', text: `Checking step ${step}`}]}),
+          expect.objectContaining({type: 'reasoning', encrypted_content: `opaque-${step}`}),
+          expect.objectContaining({type: 'function_call', call_id: `call_${step}`, arguments: JSON.stringify({id: `owned-${step}`})}),
+          expect.objectContaining({type: 'function_call_output', call_id: `call_${step}`, output: JSON.stringify({id: `owned-${step}`, ok: true})})
+        ]))
+      }
+    } finally {
+      fetchProvider.mockRestore()
+    }
+  })
 
   it('allows slower reasoning models to complete a two-step tool probe', () => {
     expect(PROVIDER_TEST_TIMEOUT).toEqual({ totalMs: 60_000, stepMs: 45_000 })

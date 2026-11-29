@@ -2,7 +2,7 @@
 
 看清磁盘占用，核对后再清理。
 
-[English](README.md) · [最新版本](https://github.com/Cailiang/disk-collie/releases/latest)
+[官网](https://diskcollie.app) · [English](README.md) · [最新版本](https://github.com/Cailiang/disk-collie/releases/latest)
 
 ## 下载
 

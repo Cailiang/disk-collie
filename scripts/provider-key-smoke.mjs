@@ -35,7 +35,7 @@ export async function verifyProviderKeyEditing(page) {
       return
     }
     if (request.url === '/v1/responses') {
-      if (body.store !== false || body.previous_response_id || body.input.some((item) => item.type === 'item_reference')) {
+      if (body.store !== false || body.previous_response_id || body.input.some((item) => item.type === 'item_reference' || item.id != null)) {
         response.writeHead(502)
         response.end(JSON.stringify({error:{message:'Upstream request failed'}}))
         return
@@ -43,6 +43,7 @@ export async function verifyProviderKeyEditing(page) {
       const probe = !body.input.some((item) => item.type === 'function_call_output')
       response.end(JSON.stringify({id: probe ? 'resp_probe' : 'resp_followup', output: probe ? [
         {type:'reasoning',id:'rs_probe',summary:[],encrypted_content:'opaque-smoke-reasoning'},
+        {type:'message',id:'msg_probe',role:'assistant',phase:'commentary',content:[{type:'output_text',text:'Checking the connection.',annotations:[]}]},
         {type:'function_call',id:'fc_probe',call_id:'call_probe',name:'connection_probe',arguments:'{"acknowledgement":"ready"}'}
       ] : [{type:'message',id:'msg_followup',role:'assistant',content:[{type:'output_text',text:'OK',annotations:[]}]}],usage:{input_tokens:1,output_tokens:1}}))
       return
@@ -224,6 +225,8 @@ export async function verifyProviderKeyEditing(page) {
     assert(responsesRequests[1].body.input.some((item)=>item.type==='function_call_output'&&item.call_id==='call_probe'))
     assert(responsesRequests[1].body.input.some((item)=>item.type==='reasoning'&&item.encrypted_content==='opaque-smoke-reasoning'))
     assert(!responsesRequests[1].body.input.some((item)=>item.type==='item_reference'))
+    assert(responsesRequests[1].body.input.every((item)=>item.id==null),'Stateless Responses must not resend server item IDs')
+    assert(responsesRequests[1].body.input.some((item)=>item.role==='assistant'&&item.content?.some((part)=>part.text==='Checking the connection.')))
     console.log('Responses gateway passed: encrypted saved key, complete tool history and reasoning, no server-side references')
     // Reproduce the stale Renderer/main scan split that used to reject app explanations.
     const explanationProvider=await page.evaluate(input=>window.diskCollie.saveAgentProvider(input),{name:'Owned item explanation',type:'openai-compatible',baseUrl:`http://127.0.0.1:${server.address().port}/v1`,model:'smoke-model',apiKey:'smoke-explanation-7777'})
