@@ -8,11 +8,11 @@ See what uses your disk. Review what to clean.
 
 | Platform | Download |
 | --- | --- |
-| macOS | [Apple Silicon](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-arm64.dmg) · [Intel](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-x64.dmg) |
-| Windows | [x64](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-x64.exe) · [arm64](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-arm64.exe) |
-| Linux | x64: [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-x86_64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-amd64.deb) / arm64: [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-arm64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/DiskCollie-1.0.51-arm64.deb) |
+| macOS | [Apple Silicon](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-arm64.dmg) · [Intel](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-x64.dmg) |
+| Windows | [x64](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-x64.exe) · [arm64](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-arm64.exe) |
+| Linux | x64: [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-x86_64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-amd64.deb) / arm64: [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-arm64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/DiskCollie-1.0.53-arm64.deb) |
 
-macOS packages are signed and notarized. [SHA-256 checksums](https://github.com/Cailiang/disk-collie/releases/download/v1.0.51/SHA256SUMS.txt).
+macOS packages are signed and notarized. [SHA-256 checksums](https://github.com/Cailiang/disk-collie/releases/download/v1.0.53/SHA256SUMS.txt).
 
 ## Your device at a glance
 
