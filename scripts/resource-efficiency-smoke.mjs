@@ -38,6 +38,7 @@ export async function verifyResourceEfficiency(application, page, profile) {
       }, action)
       await page.waitForFunction(() => window.__sampleProbe.timers.size === 1)
       assert.equal(await page.evaluate(() => window.diskCollie.getWindowVisibility()), true)
+      assert.equal(await page.locator('.space-skip,a[href="#main-content"]').count(), 0, 'Window restore must not expose a floating skip-content link')
       await page.waitForFunction(previous => window.__sampleProbe.ticks > previous, ticks)
     }
     await page.locator('.nav-button[title="设置"]').click()

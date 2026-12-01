@@ -22,6 +22,7 @@ const viewports=[{width:1440,height:900},{width:1024,height:768},{width:820,heig
 async function navigate(page,name){await page.locator('.nav-button').filter({hasText:name}).filter({visible:true}).click();await page.getByRole('status').filter({hasText:/^(正在加载…|Loading…)$/}).waitFor({state:'hidden'});await page.waitForTimeout(170)}
 async function verifyProfileLogo(page,selector='.brand-mascot svg'){
   assert.equal(await page.title(),'DiskCollie')
+  assert.equal(await page.locator('.space-skip,a[href="#main-content"]').count(),0,'The shell must not contain a floating skip-content link')
   assert.equal((await page.locator('.brand-version').innerText()).trim(),`v${expectedVersion}`,'UI smoke must use the current checkout version')
   assert.equal(await page.locator('.brand-copy>strong').innerText(),'DiskCollie')
   assert(await page.locator('.brand').evaluate(element=>element.scrollWidth<=element.clientWidth+1),'DiskCollie branding must fit at every viewport')

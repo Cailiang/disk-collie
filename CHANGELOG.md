@@ -4,6 +4,18 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.50 - 2026-12-01
+
+### English
+
+- Remove the floating “Skip to content” link that could appear after restoring a minimized window, along with its unused styles and translations.
+- Verify the shell at four viewport sizes and after native hide/minimize/restore.
+
+### 简体中文
+
+- 移除最小化后恢复窗口时可能浮出的“跳到主要内容”链接，以及不再使用的样式和翻译。
+- 验证四种窗口尺寸与原生隐藏／最小化／恢复窗口后的界面。
+
 ## 1.0.49 - 2026-12-01
 
 ### English

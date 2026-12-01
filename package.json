@@ -1,12 +1,12 @@
 {
   "name": "disk-collie",
-  "version": "1.0.49",
+  "version": "1.0.50",
   "private": true,
   "author": {
     "name": "Cailiang",
     "email": "1006980793@qq.com"
   },
-  "description": "DiskCollie \u2014 local disk cleanup, app management and optional AI guidance.",
+  "description": "DiskCollie — local disk cleanup, app management and optional AI guidance.",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "npm run native:build && electron-vite dev",
