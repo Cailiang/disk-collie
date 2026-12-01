@@ -32,14 +32,20 @@ export async function verifyElectronSecurity(application,page,profile){
   await page.locator('.nav-button[title="首页"]').waitFor()
 
   // The second launch must exit before opening the shared database or another window.
-  const executable=await application.evaluate(()=>process.execPath)
-  const duplicate=spawn(executable,[...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?[]:['.']),`--user-data-dir=${profile}`],{env:{...process.env,DISKCOLLIE_TEST_RUN:'1'},stdio:'ignore'})
+  const {executable,testFlags}=await application.evaluate(()=>({
+    executable:process.execPath,
+    // Keep the second process consistent with Playwright's Linux CI launch.
+    testFlags:process.platform==='linux'&&process.argv.includes('--no-sandbox')?['--no-sandbox']:[]
+  }))
+  let duplicateErrors=''
+  const duplicate=spawn(executable,[...testFlags,...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?[]:['.']),`--user-data-dir=${profile}`],{env:{...process.env,DISKCOLLIE_TEST_RUN:'1'},stdio:['ignore','ignore','pipe']})
+  duplicate.stderr.on('data',chunk=>{duplicateErrors=(duplicateErrors+chunk.toString()).slice(-8000)})
   const result=await new Promise((resolve,reject)=>{
     const timeout=setTimeout(()=>{duplicate.kill('SIGKILL');reject(new Error('Second instance did not exit'))},15000)
     duplicate.once('error',error=>{clearTimeout(timeout);reject(error)})
     duplicate.once('exit',(code,signal)=>{clearTimeout(timeout);resolve({code,signal})})
   })
-  assert.deepEqual(result,{code:0,signal:null},'Second instance must exit successfully')
+  assert.deepEqual(result,{code:0,signal:null},'Second instance must exit successfully: '+duplicateErrors)
   assert.equal(await application.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().length),1)
   assert(await page.evaluate(()=>window.diskCollie.getVersion()),'The original instance must remain responsive')
 
