@@ -32,8 +32,8 @@ function provider(type: PrivateAgentProvider['type']): PrivateAgentProvider {
 describe('Agent provider factory', () => {
   it.each(['openai-compatible', 'openai', 'anthropic', 'antigravity', 'google'] as const)(
     'creates a %s language model without making a request',
-    (type) => {
-      const model = createProviderModel(provider(type))
+    async (type) => {
+      const model = await createProviderModel(provider(type))
       if (typeof model === 'string') throw new Error('Expected a configured language model')
       expect(model.modelId).toBe('test-model')
     }
@@ -136,7 +136,7 @@ describe('Agent provider factory', () => {
     try {
       const inspected: string[] = []
       const agent = new ToolLoopAgent({
-        model: createProviderModel({...provider('openai'), model: 'gpt-6.1-sol'}),
+        model: await createProviderModel({...provider('openai'), model: 'gpt-6.1-sol'}),
         tools: {inspect: tool({inputSchema: z.object({id: z.string()}), execute: async ({id}) => {inspected.push(id);return {id, ok: true}}})},
         stopWhen: stepCountIs(3), maxRetries: 0
       })

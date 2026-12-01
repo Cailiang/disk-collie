@@ -31,7 +31,7 @@ export function StartupWorkspace({active,onSettings}:{active:boolean;onSettings:
   const [history,setHistory]=useState<MaintenanceRunRecord[]|null>(null)
   const [lastOutcome,setLastOutcome]=useState(''),mounted=useRef(true),scanSequence=useRef(0),started=useRef(false)
   const scannedLanguage=useRef(language)
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;++scanSequence.current}},[])
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;started.current=false;++scanSequence.current}},[])
   const error=(problem:unknown):void=>show({message:readableTaskError(problem),tone:'error'})
   const scan=async():Promise<void>=>{
     const sequence=++scanSequence.current;setScanning(true)

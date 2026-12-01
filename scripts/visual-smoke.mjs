@@ -19,7 +19,7 @@ const failures=[]
 const visible='.space-workspace:visible'
 const pages=['首页','大文件','重复文件','空间分析','隐私清理','应用管理','进程管理','启动项优化','终端优化','清理顾问','设置']
 const viewports=[{width:1440,height:900},{width:1024,height:768},{width:820,height:1180},{width:390,height:844}]
-async function navigate(page,name){await page.locator('.nav-button').filter({hasText:name}).filter({visible:true}).click();await page.waitForTimeout(170)}
+async function navigate(page,name){await page.locator('.nav-button').filter({hasText:name}).filter({visible:true}).click();await page.getByRole('status').filter({hasText:/^(正在加载…|Loading…)$/}).waitFor({state:'hidden'});await page.waitForTimeout(170)}
 async function verifyProfileLogo(page,selector='.brand-mascot svg'){
   assert.equal(await page.title(),'DiskCollie')
   assert.equal((await page.locator('.brand-version').innerText()).trim(),`v${expectedVersion}`,'UI smoke must use the current checkout version')
@@ -122,6 +122,7 @@ try{
       }
       if(name==='设置'){
         const settings=p.locator('.settings-page')
+        const ownStorage=settings.locator('.app-storage-settings');await ownStorage.waitFor();assert.equal(await ownStorage.getByTestId('app-storage-cache').innerText(),'6.0 MB');await ownStorage.getByRole('button',{name:'清理可再生成缓存',exact:true}).click();await acknowledgeMessage(p,/设置与历史记录已保留/);assert.equal(await ownStorage.getByTestId('app-storage-cache').innerText(),'0 B');await ownStorage.getByRole('combobox',{name:'AI 对话保留期限',exact:true}).selectOption('30');assert.equal(await ownStorage.getByRole('combobox').inputValue(),'30');await ownStorage.scrollIntoViewIfNeeded();await overflow(p,`${viewport.width}/app storage`);await p.screenshot({path:`${directory}/${viewport.width}-app-storage.png`});await p.locator('.page-stack').evaluate(element=>{element.scrollTop=0})
         const spacing=await settings.evaluate(page=>{
           const stack=page.closest('.page-stack').getBoundingClientRect(),title=page.querySelector('.settings-section-title').getBoundingClientRect(),manager=page.querySelector('.provider-manager').getBoundingClientRect(),box=page.getBoundingClientRect()
           return {titleTop:title.top-stack.top,managerTop:manager.top-stack.top,leftInset:title.left-box.left,nestedScroll:page.scrollHeight-page.clientHeight}
@@ -242,7 +243,7 @@ try{
   await exclusionSettings.getByRole('button',{name:'添加目录',exact:true}).click();await exclusionSettings.locator('.scan-directory-list code').filter({hasText:'/Users/alex/Private'}).waitFor()
   await navigate(p,'大文件');await navigate(p,'设置');assert.equal(await exclusionSettings.locator('.scan-directory-list code').innerText(),'/Users/alex/Private','Scan exclusions must survive navigation')
   await exclusionSettings.getByRole('button',{name:'从忽略列表移除 /Users/alex/Private',exact:true}).click();await exclusionSettings.locator('.scan-directory-empty').waitFor();assert.equal(await exclusionSettings.locator('.scan-directory-list>li').count(),0)
-  await p.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US');await navigate(p,'Overview');assert.match(await p.locator(visible+' .space-heading').innerText(),/Device overview/)
+  await p.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US');await p.getByRole('combobox',{name:'AI conversation retention',exact:true}).waitFor();assert.match(await p.locator('.app-storage-settings').innerText(),/Clear rebuildable cache/);await navigate(p,'Overview');assert.match(await p.locator(visible+' .space-heading').innerText(),/Device overview/)
   await navigate(p,'Settings');await p.locator('.theme-graphite').click();await navigate(p,'Space explorer');await p.locator(visible+' .space-heading .space-button.primary').click();await p.getByRole('group',{name:'Space map'}).waitFor();await p.screenshot({path:`directory/english-dark.png`.replace('directory',directory)});await overflow(p,'english-dark');assert.equal(await p.locator(visible).evaluate(e=>/[\u4e00-\u9fff]/.test(e.innerText)),false)
   await navigate(p,'Privacy');await p.locator('.privacy-workspace').waitFor();assert.equal(await p.locator('.space-privacy').evaluate(element=>/[\u4e00-\u9fff]/.test(element.innerText)),false);await p.screenshot({path:`${directory}/privacy-english-dark.png`});await p.locator('.privacy-categories button').filter({hasText:'System activity'}).click();const englishClipboard=await privacyPreview(p,'clipboard');assert.equal(await englishClipboard.locator('.privacy-record-item strong').innerText(),'Clipboard contents (not previewed)');assert.equal(await englishClipboard.evaluate(element=>/[\u4e00-\u9fff]/.test(element.innerText)),false);await p.screenshot({path:`${directory}/privacy-clipboard-english-dark.png`});await englishClipboard.getByRole('button',{name:'Close',exact:true}).click();
   await p.close()

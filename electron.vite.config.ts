@@ -7,9 +7,11 @@ const appVersion = (JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as
 
 export default defineConfig({
   main: {
+    build: { minify: 'esbuild' },
     plugins: [externalizeDepsPlugin()]
   },
   preload: {
+    build: { minify: 'esbuild' },
     plugins: [externalizeDepsPlugin()]
   },
   renderer: {

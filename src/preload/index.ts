@@ -24,6 +24,10 @@ if (bootTheme && allowedBootThemes.has(bootTheme)) {
 }
 
 const api: DiskCollieApi = {
+  getAppStorageUsage: () => ipcRenderer.invoke('diskcollie:app-storage:get'),
+  clearAppCache: () => ipcRenderer.invoke('diskcollie:app-storage:clear-cache'),
+  getWindowVisibility: () => ipcRenderer.invoke('diskcollie:window:visible'),
+  onWindowVisibility: callback => { const listener = (_event: Electron.IpcRendererEvent, visible: boolean): void => callback(visible); ipcRenderer.on('diskcollie:window:visibility', listener); return () => ipcRenderer.removeListener('diskcollie:window:visibility', listener) },
   startupScan:()=>ipcRenderer.invoke('diskcollie:startup:scan'),
   startupChange:(input)=>ipcRenderer.invoke('diskcollie:startup:change',input),
   startupIgnore:(input)=>ipcRenderer.invoke('diskcollie:startup:ignore',input),

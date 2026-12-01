@@ -17,6 +17,7 @@ import {
   Menu,
   nativeImage,
   shell,
+  session,
   Tray,
   type MenuItemConstructorOptions
 } from 'electron'
@@ -63,9 +64,8 @@ import { AgentStore } from './agent/agent-store'
 import { findCcSwitchDatabase, readCcSwitchProviders } from './agent/cc-switch-import'
 import { discoverUsableLocalAiProviders } from './agent/local-ai-config-import'
 import { validateImportedProviderCandidates } from './agent/provider-import'
-import { LocalAgentRuntime } from './agent/local-agent-runtime'
+import type { LocalAgentRuntime } from './agent/local-agent-runtime'
 import { selectExecutablePlanItems } from './agent/plan-validation'
-import { providerErrorMessage, testProviderConnection } from './agent/provider-factory'
 import { discoverProviderModels } from './agent/provider-config'
 import {
   applicationTrashDestination,
@@ -113,6 +113,8 @@ import {
   type RegisteredTerminalFix,
   type TerminalFixBackup
 } from './terminal-fixes'
+import { AppStorage } from './app-storage'
+import { APP_CACHE_LIMIT_BYTES } from '../shared/app-storage'
 import { shouldKeepWindowInTray } from './window-lifecycle'
 
 const execFileAsync = promisify(execFile)
@@ -120,6 +122,8 @@ app.setName('DiskCollie')
 app.setAppUserModelId('com.fcl.diskcollie')
 const customProfile=app.commandLine.hasSwitch('user-data-dir')
 if(!customProfile)app.setPath('userData',path.join(app.getPath('appData'),'DiskCollie'))
+app.commandLine.appendSwitch('disk-cache-size', String(APP_CACHE_LIMIT_BYTES))
+const appStorage = new AppStorage(app.getPath('userData'), customProfile ? path.join(app.getPath('userData'), 'logs') : app.getPath('logs'))
 let registeredActions = new Map<string, RegisteredAction>()
 let storageService: StorageService
 let registeredRevealTargets = new Map<string, string>()
@@ -134,6 +138,13 @@ let registeredDiskUsageTargets = new Map<string, string>()
 let registeredDiskUsageNodes = new Map<string, DiskUsageNode>()
 let agentStore: AgentStore | null = null
 let agentRuntime: LocalAgentRuntime | null = null
+let agentRuntimePromise: Promise<LocalAgentRuntime> | null = null
+function getAgentRuntime(): Promise<LocalAgentRuntime> {
+  return agentRuntimePromise ??= import('./agent/local-agent-runtime').then(({ LocalAgentRuntime }) => {
+    agentRuntime = new LocalAgentRuntime(agentStore!)
+    return agentRuntime
+  }).catch(error => { agentRuntimePromise = null; throw error })
+}
 let appSettings: AppSettings = { ...DEFAULT_APP_SETTINGS }
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -1032,6 +1043,13 @@ function createWindow(): void {
     }
   })
   mainWindow = window
+  const notifyVisibility = (): void => {
+    if (!window.webContents.isDestroyed()) window.webContents.send('diskcollie:window:visibility', window.isVisible() && !window.isMinimized())
+  }
+  window.on('show', notifyVisibility)
+  window.on('hide', notifyVisibility)
+  window.on('minimize', notifyVisibility)
+  window.on('restore', notifyVisibility)
 
   window.once('ready-to-show', () => window.show())
   window.on('close', (event) => {
@@ -1554,6 +1572,7 @@ app.whenReady().then(async () => {
   if(!customProfile&&process.env.DISKCOLLIE_TEST_RUN!=='1'){
     migrateLegacyProfile(app.getPath('userData'),['Memento','memento'].map(name=>path.join(app.getPath('appData'),name)))
   }
+  await appStorage.maintain().catch(error => console.error('App cache maintenance failed', error))
   agentStore = new AgentStore(app.getPath('userData'))
   if (!agentStore.hasCompletedLocalAiConfigImport()) {
     try {
@@ -1562,8 +1581,8 @@ app.whenReady().then(async () => {
       agentStore.markLocalAiConfigImportCompleted()
     }
   }
-  agentRuntime = new LocalAgentRuntime(agentStore)
   appSettings = agentStore.getAppSettings()
+  try { agentStore.pruneCompletedHistory(appSettings.aiHistoryRetentionDays) } catch (error) { console.error('History retention failed', error) }
   applyWindowSettings()
   updateState = emptyUpdateState()
   configureAppUpdater()
@@ -1581,6 +1600,7 @@ app.whenReady().then(async () => {
   storageService.startApplicationInventory()
   app.on('before-quit', stopPortableOverview)
 
+  ipcMain.handle('diskcollie:window:visible', () => Boolean(mainWindow?.isVisible() && !mainWindow.isMinimized()))
   ipcMain.handle('diskcollie:get-version', () => app.getVersion())
   ipcMain.handle('diskcollie:update:get', () => updateState ?? emptyUpdateState())
   ipcMain.handle('diskcollie:update:check', () => checkForAppUpdate())
@@ -1745,6 +1765,14 @@ app.whenReady().then(async () => {
     if(typeof directory!=='string'||!appSettings.scanExcludedDirectories.includes(directory))return appSettings
     return saveScanDirectories(appSettings.scanExcludedDirectories.filter((entry)=>entry!==directory))
   })
+  ipcMain.handle('diskcollie:app-storage:get', () => appStorage.usage())
+  let clearCachePromise: Promise<import('../shared/app-storage').AppStorageUsage> | null = null
+  ipcMain.handle('diskcollie:app-storage:clear-cache', () => clearCachePromise ??= (async () => {
+    await session.defaultSession.clearCache()
+    await session.defaultSession.clearCodeCaches({})
+    await appStorage.clearCaches()
+    return appStorage.usage()
+  })().finally(() => { clearCachePromise = null }))
   ipcMain.handle('diskcollie:settings:get', () => appSettings)
   ipcMain.handle('diskcollie:settings:update', (_event, input: UpdateAppSettingsInput) => {
     const previousLanguage = appSettings.language
@@ -1864,7 +1892,7 @@ app.whenReady().then(async () => {
     try {
       return await discoverProviderModels(provider)
     } catch (error) {
-      throw new Error(providerErrorMessage(error, provider.apiKey, appSettings.language))
+      throw new Error((await import('./agent/provider-factory')).providerErrorMessage(error, provider.apiKey, appSettings.language))
     }
   })
   ipcMain.handle('diskcollie:agent:providers:save', (_event, input: SaveAgentProviderInput) =>
@@ -1879,12 +1907,12 @@ app.whenReady().then(async () => {
   ipcMain.handle('diskcollie:agent:providers:test', async (_event, input: SaveAgentProviderInput) => {
     const provider = agentStore!.resolvePrivateProviderInput(input)
     try {
-      const result = await testProviderConnection(provider, undefined, appSettings.language)
+      const result = await (await import('./agent/provider-factory')).testProviderConnection(provider, undefined, appSettings.language)
       if (input.id) agentStore!.markProviderConnection(input.id, 'connected')
       return result
     } catch (error) {
       if (input.id) agentStore!.markProviderConnection(input.id, 'failed')
-      throw new Error(providerErrorMessage(error, provider.apiKey, appSettings.language))
+      throw new Error((await import('./agent/provider-factory')).providerErrorMessage(error, provider.apiKey, appSettings.language))
     }
   })
   ipcMain.handle('diskcollie:agent:runs:list', () => agentStore!.listRuns())
@@ -1933,7 +1961,7 @@ app.whenReady().then(async () => {
     shell.showItemInFolder(recovery.reference)
   })
   ipcMain.handle('diskcollie:agent:runs:start', async (event, input: StartAgentRunInput) => {
-    if(input?.readOnlyExplanation===true)return agentRuntime!.startExplanation(input,appSettings.language,(agentEvent)=>{
+    if(input?.readOnlyExplanation===true)return (await getAgentRuntime()).startExplanation(input,appSettings.language,(agentEvent)=>{
       if(!event.sender.isDestroyed())event.sender.send('diskcollie:agent-run-event',agentEvent)
     })
     if (!currentScanResult) {
@@ -1952,18 +1980,18 @@ app.whenReady().then(async () => {
     const explicitFocusIds = input?.diskUsageNodeId
       ? [await prepareDiskUsageAgentFocus(input.diskUsageNodeId)]
       : []
-    return agentRuntime!.start(agentInput, currentScanResult, appSettings.language, (agentEvent) => {
+    return (await getAgentRuntime()).start(agentInput, currentScanResult, appSettings.language, (agentEvent) => {
       if (!event.sender.isDestroyed()) event.sender.send('diskcollie:agent-run-event', agentEvent)
     }, explicitFocusIds)
   })
   ipcMain.handle('diskcollie:agent:runs:cancel', (_event, runId: string) => {
-    agentRuntime!.cancel(runId)
+    agentRuntime?.cancel(runId)
   })
-  ipcMain.handle('diskcollie:agent:plans:add', (_event, input: AddAgentPlanItemsInput) => {
+  ipcMain.handle('diskcollie:agent:plans:add', async (_event, input: AddAgentPlanItemsInput) => {
     if (!currentScanResult) {
       throw new Error(mainText('请先完成一次电脑体检', 'Complete a computer health scan first.'))
     }
-    return agentRuntime!.addPlanItems(input, currentScanResult)
+    return (await getAgentRuntime()).addPlanItems(input, currentScanResult)
   })
 
   ipcMain.handle('diskcollie:reveal-candidate-location', async (_event, id: string) => {

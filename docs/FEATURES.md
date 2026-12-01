@@ -108,3 +108,11 @@ Scoped application, file/folder, startup and privacy explanations use the select
 ![Provider help and visible import actions](screenshots/settings-model-help-zh.png)
 
 ![Ignored startup items and restore](screenshots/startup-ignored-zh.png)
+
+## Resource usage
+
+Overview/process sampling pauses while the window is hidden, minimized or in the tray, then refreshes on return. AI runtime and the selected provider adapter load on first use. Secondary pages mount on first visit; visited file, startup and process workspaces retain their state and ongoing scans.
+
+Settings → App storage shows profile and log bytes separately from the installed application. Clear rebuildable cache removes only managed Chromium Cache/Code Cache files; settings, encrypted providers, keys and histories remain. Network cache is capped at 128 MiB; startup maintenance clears managed caches above that budget and keeps the newest 16 MiB of owned logs. Symlink targets are not traversed; incomplete statistics are labeled.
+
+AI conversation retention defaults to forever. Optional 30/90/180-day policies apply on the next launch to whole expired, finished conversations only. Recent or active conversations, pending plans, conversations linked to maintenance records, and the cleanup ledger remain. This is separate from cache clearing.

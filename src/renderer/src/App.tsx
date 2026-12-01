@@ -1,11 +1,11 @@
-import {StartupWorkspace} from './StartupWorkspace'
 import {MessageProvider,useMessages} from './Messages'
-import { ProcessWorkspace } from './ProcessWorkspace'
-import { StorageWorkspace, type StorageView } from './StorageWorkspace'
+import type { StorageView } from './StorageWorkspace'
+import { HomeWorkspace } from './HomeWorkspace'
+import { useWindowVisible } from './use-window-visible'
 import { AiTaskProvider, type AiTask, type AiTaskOrigin } from './AiTasks'
 import { GlobalTooltips } from './GlobalTooltips'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentPresentation,
   AgentProcessContext,
@@ -43,7 +43,6 @@ import type {
   ScanResult,
   TerminalFinding
 } from '../../shared/types'
-import { AgentPage } from './agent-ui/AgentPage'
 import { ApplicationsPage, type ApplicationFilter } from './agent-ui/ApplicationsPage'
 import { DiskAnalysisPage } from './agent-ui/DiskAnalysisPage'
 import {
@@ -59,10 +58,8 @@ import {
   IgnoredItemsDialog,
   UninstallDialog
 } from './agent-ui/Dialogs'
-import { HealthPage, type CleanupCategoryFilter, type CleanupSelection, type HealthAgentOrigin, type HealthTab, type PageRestoreTarget, type StorageMode } from './agent-ui/HealthPage'
-import { HistoryPage } from './agent-ui/HistoryPage'
+import type { CleanupCategoryFilter, CleanupSelection, HealthAgentOrigin, HealthTab, PageRestoreTarget, StorageMode } from './agent-ui/HealthPage'
 import { OverviewPage } from './agent-ui/OverviewPage'
-import { SettingsPage } from './agent-ui/SettingsPage'
 import { type AgentViewKey, Shell } from './agent-ui/Shell'
 import {
   localizedDemoDiskUsageResult,
@@ -80,6 +77,19 @@ import {
 import { applyCompletedCandidateActions } from './candidate-actions'
 import { isActionableFinding, isReviewClue, isSafeCleanup } from '../../shared/finding-trust'
 import { formatBytes } from './agent-ui/utils'
+
+const StartupWorkspace = lazy(() => import('./StartupWorkspace').then(module => ({ default: module.StartupWorkspace })))
+const ProcessWorkspace = lazy(() => import('./ProcessWorkspace').then(module => ({ default: module.ProcessWorkspace })))
+const StorageWorkspace = lazy(() => import('./StorageWorkspace').then(module => ({ default: module.StorageWorkspace })))
+const AgentPage = lazy(() => import('./agent-ui/AgentPage').then(module => ({ default: module.AgentPage })))
+const HistoryPage = lazy(() => import('./agent-ui/HistoryPage').then(module => ({ default: module.HistoryPage })))
+const SettingsPage = lazy(() => import('./agent-ui/SettingsPage').then(module => ({ default: module.SettingsPage })))
+const HealthPage = lazy(() => import('./agent-ui/HealthPage').then(module => ({ default: module.HealthPage })))
+
+function DeferredWorkspace({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const { text } = useI18n()
+  return <Suspense fallback={<div className="space-workspace" role="status">{text('common.loadingWorkspace')}</div>}>{children}</Suspense>
+}
 
 const DEMO_PROVIDER: AgentProvider = {
   id: 'demo-provider',
@@ -419,9 +429,11 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const [overviewError, setOverviewError] = useState<string | null>(null)
   const [result, setResult] = useState<ScanResult | null>(null)
   const [view, setViewState] = useState<AgentViewKey>('overview')
+  const [visitedViews, setVisitedViews] = useState(() => new Set<AgentViewKey>(['overview']))
+  const windowVisible = useWindowVisible()
   const viewRef=useRef<AgentViewKey>(view),viewScroll=useRef(new Map<AgentViewKey,number>())
   viewRef.current=view
-  const setView=useCallback((next:AgentViewKey):void=>{if(next===viewRef.current)return;viewScroll.current.set(viewRef.current,document.querySelector('.page-stack')?.scrollTop||0);viewRef.current=next;setViewState(next)},[])
+  const setView=useCallback((next:AgentViewKey):void=>{if(next===viewRef.current)return;viewScroll.current.set(viewRef.current,document.querySelector('.page-stack')?.scrollTop||0);viewRef.current=next;setVisitedViews(previous=>new Set([...previous,next]));setViewState(next)},[])
   useEffect(()=>{const frame=requestAnimationFrame(()=>{const page=document.querySelector('.page-stack');if(page)page.scrollTop=viewScroll.current.get(view)||0});return()=>cancelAnimationFrame(frame)},[view])
   const [advisorDraft,setAdvisorDraft]=useState('')
   const [aiSetupOrigin,setAiSetupOrigin]=useState<AiTaskOrigin|null>(null)
@@ -508,11 +520,11 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   }, [settings.language])
 
   useEffect(() => {
-    if (!['overview', 'processes'].includes(view) || overviewPaused) return
+    if (!['overview', 'processes'].includes(view) || overviewPaused || !windowVisible) return
     void refreshOverview()
     const interval = window.setInterval(() => void refreshOverview(), 2_500)
     return () => window.clearInterval(interval)
-  }, [overviewPaused, refreshOverview, view])
+  }, [overviewPaused, refreshOverview, view, windowVisible])
 
   useEffect(() => {
     activeRunId.current = activeRun?.id ?? null
@@ -1892,10 +1904,11 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       }}
       onInstallUpdate={installUpdate}
     >
-      {<div hidden={view!=='processes'}><ProcessWorkspace entry={processEntry} metrics={overviewMetrics} paused={overviewPaused} error={overviewError} onPause={setOverviewPaused} onAsk={(p) => void askOverviewProcess(p)} onCopyName={(name) => void copyOverviewProcessName(name)} onCopyPid={(pid) => void copyOverviewProcessPid(pid)} onTerminate={terminateOverviewProcess} /></div>}
-      {view === 'agent' && <AgentPage scan={result} run={activeRun} conversationRuns={conversationRuns} workspaceRuns={workspaceRuns} statusMessage={runStatusMessage} selectedPlanIds={selectedPlanIds} providerConfigured={Boolean(defaultProvider)} addingOperationId={addingOperationId} openingApplicationId={openingApplicationId} returnLabel={agentOriginLabel} preparing={scanBusy} draft={advisorDraft} onDraftChange={setAdvisorDraft} onNavigate={setView} onSubmit={submitAdvisor} onSelectWorkspaceRun={selectWorkspaceRun} onCloseWorkspaceRun={closeWorkspaceRun} onNewTask={() => { setActiveRun(null); activeRunId.current = null; setSelectedPlanIds(new Set()); setRunStatusMessage(''); setAgentOrigin(null) }} onOpenHistory={() => setView('history')} onOpenSettings={()=>{setAiSetupOrigin({source:'agent',scrollTop:0});setView('settings')}} onReturn={returnToAgentOrigin} onOpenApplication={openAgentApplication} onAddPlanItem={(id) => void addAgentPlanItem(id)} onTogglePlanItem={(id) => setSelectedPlanIds((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })} onExecutePlan={() => void executePlan()} onDiscardPlan={discardPlan} />}
-      <div hidden={view!=='startup'}><StartupWorkspace active={view==='startup'} onSettings={()=>setView('settings')}/></div>
-      {view === 'terminal' && <HealthPage
+      <div hidden={view!=='overview'}><HomeWorkspace metrics={overviewMetrics} activity={storageActivity} onProcess={(sort)=>{setProcessEntry({sort,token:Date.now()});setView('processes')}} onNavigate={setView}/></div>
+      {visitedViews.has('processes')&&<div hidden={view!=='processes'}><DeferredWorkspace><ProcessWorkspace entry={processEntry} metrics={overviewMetrics} paused={overviewPaused} error={overviewError} onPause={setOverviewPaused} onAsk={(p) => void askOverviewProcess(p)} onCopyName={(name) => void copyOverviewProcessName(name)} onCopyPid={(pid) => void copyOverviewProcessPid(pid)} onTerminate={terminateOverviewProcess} /></DeferredWorkspace></div>}
+      {view === 'agent' && <DeferredWorkspace><AgentPage scan={result} run={activeRun} conversationRuns={conversationRuns} workspaceRuns={workspaceRuns} statusMessage={runStatusMessage} selectedPlanIds={selectedPlanIds} providerConfigured={Boolean(defaultProvider)} addingOperationId={addingOperationId} openingApplicationId={openingApplicationId} returnLabel={agentOriginLabel} preparing={scanBusy} draft={advisorDraft} onDraftChange={setAdvisorDraft} onNavigate={setView} onSubmit={submitAdvisor} onSelectWorkspaceRun={selectWorkspaceRun} onCloseWorkspaceRun={closeWorkspaceRun} onNewTask={() => { setActiveRun(null); activeRunId.current = null; setSelectedPlanIds(new Set()); setRunStatusMessage(''); setAgentOrigin(null) }} onOpenHistory={() => setView('history')} onOpenSettings={()=>{setAiSetupOrigin({source:'agent',scrollTop:0});setView('settings')}} onReturn={returnToAgentOrigin} onOpenApplication={openAgentApplication} onAddPlanItem={(id) => void addAgentPlanItem(id)} onTogglePlanItem={(id) => setSelectedPlanIds((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })} onExecutePlan={() => void executePlan()} onDiscardPlan={discardPlan} /></DeferredWorkspace>}
+      {visitedViews.has('startup')&&<div hidden={view!=='startup'}><DeferredWorkspace><StartupWorkspace active={view==='startup'} onSettings={()=>setView('settings')}/></DeferredWorkspace></div>}
+      {view === 'terminal' && <DeferredWorkspace><HealthPage
         standaloneTerminal
         result={result}
         settings={settings}
@@ -1916,13 +1929,13 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
         onRevealTerminalFinding={(finding) => void revealTerminalFinding(finding)}
         onIgnore={setPendingIgnore}
         onManageIgnored={openIgnoredManager}
-      />}
-      {(['overview','large','duplicates','disk','privacy','apps'] as StorageView[]).map((storageView)=><div key={storageView} hidden={view!==storageView}>
-        <StorageWorkspace view={storageView} active={view===storageView} metrics={overviewMetrics} onProcess={(sort)=>{setProcessEntry({sort,token:Date.now()});setView('processes')}} onNavigate={setView} activity={storageActivity} onActivity={setStorageActivity} />
+      /></DeferredWorkspace>}
+      {(['large','duplicates','disk','privacy','apps'] as StorageView[]).filter(storageView=>visitedViews.has(storageView as AgentViewKey)).map((storageView)=><div key={storageView} hidden={view!==storageView}>
+        <DeferredWorkspace><StorageWorkspace view={storageView} active={view===storageView} metrics={overviewMetrics} onProcess={(sort)=>{setProcessEntry({sort,token:Date.now()});setView('processes')}} onNavigate={setView} activity={storageActivity} onActivity={setStorageActivity} /></DeferredWorkspace>
       </div>)}
       {view==='settings'&&aiSetupOrigin&&<div className="ai-setup-return"><button className="space-button" onClick={()=>{viewScroll.current.set(aiSetupOrigin.source,aiSetupOrigin.scrollTop);setView(aiSetupOrigin.source);setAiSetupOrigin(null)}}><ArrowLeft size={15}/>{appText('tasks.return',{page:appText(`nav.${aiSetupOrigin.source==='overview'?'home':aiSetupOrigin.source==='health'?'cleanup':aiSetupOrigin.source}`)})}</button><span>{appText(aiSetupOrigin.source==='agent'?'advisor.setupReturn':'tasks.resumeAfterSetup')}</span></div>}
-      {view==='history'&&<div className="space-workspace space-agent-history"><header className="space-heading"><h1>{appText('history.ai')}</h1><button className="space-button" onClick={()=>setView('agent')}>{appText('common.back')}</button></header><HistoryPage runs={runs} maintenanceRuns={maintenanceRuns} onOpenRun={(run) => { setActiveRun(run); activeRunId.current = run.id; setSelectedPlanIds(new Set()); setView('agent') }} onDeleteRuns={setPendingHistoryDelete} onDeleteMaintenanceRuns={setPendingMaintenanceDelete} onRevealRecovery={revealMaintenanceRecovery} /></div>}
-      {view === 'settings' && <SettingsPage settings={settings} providers={providers} appVersion={appVersion} updateState={updateState} onUpdateSettings={updateSettings} onDiscoverModels={discoverProviderModels} onSaveProvider={saveProvider} onTestProvider={testProvider} onDeleteProvider={deleteProvider} onSetDefaultProvider={setDefaultProvider} onImportLocalAi={importLocalAiConfigurations} onImportCcSwitch={importCcSwitchProviders} onCheckUpdates={checkForUpdates} onAddScanDirectory={async()=>{if(window.diskCollie)setSettings(await window.diskCollie.addScanExcludedDirectory());else await updateSettings({scanExcludedDirectories:[...new Set([...settings.scanExcludedDirectories,'/Users/alex/Private'])]})}} onRemoveScanDirectory={async(directory)=>{if(window.diskCollie)setSettings(await window.diskCollie.removeScanExcludedDirectory(directory));else await updateSettings({scanExcludedDirectories:settings.scanExcludedDirectories.filter((entry)=>entry!==directory)})}} onToast={setToast} />}
+      {view==='history'&&<div className="space-workspace space-agent-history"><header className="space-heading"><h1>{appText('history.ai')}</h1><button className="space-button" onClick={()=>setView('agent')}>{appText('common.back')}</button></header><DeferredWorkspace><HistoryPage runs={runs} maintenanceRuns={maintenanceRuns} onOpenRun={(run) => { setActiveRun(run); activeRunId.current = run.id; setSelectedPlanIds(new Set()); setView('agent') }} onDeleteRuns={setPendingHistoryDelete} onDeleteMaintenanceRuns={setPendingMaintenanceDelete} onRevealRecovery={revealMaintenanceRecovery} /></DeferredWorkspace></div>}
+      {view === 'settings' && <DeferredWorkspace><SettingsPage settings={settings} providers={providers} appVersion={appVersion} updateState={updateState} onUpdateSettings={updateSettings} onDiscoverModels={discoverProviderModels} onSaveProvider={saveProvider} onTestProvider={testProvider} onDeleteProvider={deleteProvider} onSetDefaultProvider={setDefaultProvider} onImportLocalAi={importLocalAiConfigurations} onImportCcSwitch={importCcSwitchProviders} onCheckUpdates={checkForUpdates} onAddScanDirectory={async()=>{if(window.diskCollie)setSettings(await window.diskCollie.addScanExcludedDirectory());else await updateSettings({scanExcludedDirectories:[...new Set([...settings.scanExcludedDirectories,'/Users/alex/Private'])]})}} onRemoveScanDirectory={async(directory)=>{if(window.diskCollie)setSettings(await window.diskCollie.removeScanExcludedDirectory(directory));else await updateSettings({scanExcludedDirectories:settings.scanExcludedDirectories.filter((entry)=>entry!==directory)})}} onToast={setToast} /></DeferredWorkspace>}
 
       {pendingDirectAction && <DirectActionConfirmDialog action={pendingDirectAction} onClose={() => setPendingDirectAction(null)} onConfirm={() => void executeDirectAction()} />}
       {executionState && <ExecutionProgressDialog phase={executionState.phase} verificationMode={executionState.verificationMode} progress={executionState.progress} itemCount={executionState.itemCount} completedCount={executionState.completedCount} detail={executionState.detail} items={executionState.items} onRetry={executionState.retryAction ? () => void executeDirectAction(executionState.retryAction) : undefined} onClose={() => setExecutionState(null)} />}

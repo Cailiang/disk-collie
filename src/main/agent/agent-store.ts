@@ -231,6 +231,26 @@ export class AgentStore {
     return next
   }
 
+  pruneCompletedHistory(days: AppSettings['aiHistoryRetentionDays'], timestamp = Date.now()): number {
+    if (![30, 90, 180].includes(days)) return 0
+    const cutoff = new Date(timestamp - days * 86_400_000).toISOString()
+    // Keep whole active/recent conversations and every task with maintenance
+    // records, so retention cannot remove recovery context or in-flight work.
+    const removed = this.database.prepare(`
+      DELETE FROM agent_runs WHERE conversation_id IN (
+        SELECT conversation_id FROM agent_runs GROUP BY conversation_id
+        HAVING MAX(updated_at) < ?
+          AND SUM(CASE WHEN status IN ('completed', 'failed', 'cancelled') THEN 0 ELSE 1 END) = 0
+          AND SUM(CASE WHEN EXISTS (SELECT 1 FROM maintenance_runs WHERE agent_run_id = agent_runs.id) THEN 1 ELSE 0 END) = 0
+      )
+    `).run(cutoff)
+    if (removed.changes) {
+      this.database.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+      this.database.exec('VACUUM')
+    }
+    return Number(removed.changes)
+  }
+
   hasCompletedLocalAiConfigImport(): boolean {
     const row = this.database.prepare(`
       SELECT value_json FROM app_settings WHERE key = 'local_ai_config_import_v2'

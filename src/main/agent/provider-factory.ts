@@ -1,7 +1,3 @@
-import { createAnthropic } from '@ai-sdk/anthropic'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { createOpenAI } from '@ai-sdk/openai'
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { APICallError, defaultSettingsMiddleware, RetryError, stepCountIs, tool, ToolLoopAgent, wrapLanguageModel, type LanguageModel } from 'ai'
 import { z } from 'zod'
 import type { AppLanguage } from '../../shared/app-settings'
@@ -50,31 +46,31 @@ const fetchStatelessResponses: typeof fetch = async (input, init) => {
   return globalThis.fetch(input, init)
 }
 
-export function createProviderModel(provider: PrivateAgentProvider): LanguageModel {
+export async function createProviderModel(provider: PrivateAgentProvider): Promise<LanguageModel> {
   const baseURL = normalizeProviderBaseUrl(provider.type, provider.baseUrl)
   switch (provider.type) {
     case 'openai':
       // Keep tool/reasoning history in each request. Imported Responses gateways
       // cannot necessarily resolve the SDK's default server-side item references.
       return wrapLanguageModel({
-        model: createOpenAI({ apiKey: provider.apiKey, baseURL, fetch: fetchStatelessResponses })(provider.model),
+        model: (await import('@ai-sdk/openai')).createOpenAI({ apiKey: provider.apiKey, baseURL, fetch: fetchStatelessResponses })(provider.model),
         middleware: defaultSettingsMiddleware({
           settings: { providerOptions: { openai: { store: false } } }
         })
       })
     case 'anthropic':
-      return createAnthropic({
+      return (await import('@ai-sdk/anthropic')).createAnthropic({
         apiKey: provider.apiKey,
         baseURL
       })(provider.model)
     case 'antigravity':
     case 'google':
-      return createGoogleGenerativeAI({
+      return (await import('@ai-sdk/google')).createGoogleGenerativeAI({
         apiKey: provider.apiKey,
         baseURL
       })(provider.model)
     case 'openai-compatible':
-      return createOpenAICompatible({
+      return (await import('@ai-sdk/openai-compatible')).createOpenAICompatible({
         name: provider.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'custom',
         apiKey: provider.apiKey,
         baseURL
@@ -101,7 +97,7 @@ export async function testProviderConnection(
   })
   const agent = new ToolLoopAgent({
     id: 'diskcollie-provider-test',
-    model: createProviderModel(provider),
+    model: await createProviderModel(provider),
     instructions: 'You are a connection tester. Call connection_probe once, then answer with OK.',
     tools: { connection_probe: probe },
     toolChoice: providerTestToolChoice(provider.type, 0),

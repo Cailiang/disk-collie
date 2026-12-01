@@ -1374,5 +1374,20 @@
   "startup.restored": "The startup item is visible again.",
   "startup.ignoredSelection": "This startup item is ignored. Restore its visibility before making changes.",
   "startup.ignoreUnavailable": "Could not read or save ignored startup items. Try again.",
-  "startup.ignoreLimit": "The startup ignore list has reached 200 items. Restore unused entries first."
+  "startup.ignoreLimit": "The startup ignore list has reached 200 items. Restore unused entries first.",
+  "common.loadingWorkspace": "Loading…",
+  "settings.appStorage": "App storage",
+  "settings.storageTotal": "Local data usage",
+  "settings.storageRefresh": "Refresh app storage",
+  "settings.storageCache": "Clearable cache",
+  "settings.storageLogs": "Logs",
+  "settings.storageData": "Settings, history and other data",
+  "settings.storageLimits": "Excludes the installed app. Network cache is limited to {cache}; oversized caches and logs are trimmed at startup, keeping up to {logs} of logs.",
+  "settings.storagePartial": "Some items could not be measured; the figures include confirmed usage.",
+  "settings.storageClear": "Clear rebuildable cache",
+  "settings.storageCleared": "Freed {size} of cache. Settings and history were preserved.",
+  "settings.historyRetention": "AI conversation retention",
+  "settings.historyRetentionHelp": "Expired, finished conversations are removed on the next launch. Active tasks and conversations linked to cleanup records are kept.",
+  "settings.historyForever": "Keep indefinitely",
+  "settings.historyDays": "Last {days} days"
 }

@@ -4,6 +4,24 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.49 - 2026-12-01
+
+### English
+
+- Pause overview/process sampling when the window is hidden, minimized or in the tray, and resume when visible.
+- Load AI runtime/provider adapters and secondary pages on demand; retain visited workspaces and in-progress scans. Honor cancellation during model loading.
+- Bundle and minify used main-process libraries, removing duplicate SDK distributions, type declarations and dependency documentation from installers.
+- Show DiskCollie’s own profile/log usage and offer rebuildable-cache clearing. Bound network cache to 128 MiB and trim managed caches/logs at launch (16 MiB log budget).
+- Add optional 30/90/180-day AI conversation retention, disabled by default. Keep active conversations, cleanup-linked conversations, settings, keys and cleanup records.
+
+### 简体中文
+
+- 窗口隐藏、最小化或进入托盘时暂停首页／进程采样，重新显示时恢复。
+- AI 运行时、供应商适配器和次要页面按需加载，已访问工作区与进行中的扫描继续保留；加载模型期间也能正确取消任务。
+- 主进程依赖按实际使用代码打包压缩，移除重复 SDK、类型声明与依赖文档，缩小安装后体积。
+- 设置中显示本应用数据／日志占用，可清理可再生成缓存；网络缓存限制为 128 MiB，启动时整理超限缓存与日志，日志预算 16 MiB。
+- 可选保留最近 30／90／180 天的 AI 对话，默认永久保留；保留活动任务、关联清理记录的对话、设置、密钥及清理账本。
+
 ## 1.0.48 - 2026-12-01
 
 ### English

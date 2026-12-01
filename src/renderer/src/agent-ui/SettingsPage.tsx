@@ -31,6 +31,7 @@ import { readableTaskError } from '../AiTasks'
 import { DeleteProviderDialog } from './Dialogs'
 import {WorkspaceHelp} from '../WorkspaceHelp'
 import './SettingsPage.css'
+import { AppStorageSettings } from './AppStorageSettings'
 
 type ProviderPresetId = 'deepseek' | 'openai' | 'anthropic' | 'google' | 'grok' | 'custom'
 
@@ -419,6 +420,8 @@ export function SettingsPage({
             <label className="setting-row"><span><strong>{text("legacy.keep_in_menu_bar.fbbce3")}</strong></span><span className="switch"><input type="checkbox" checked={settings.closeToTray} onChange={(event) => updateSettings({ closeToTray: event.target.checked })} /><span /></span></label>
           </div>
         </section>
+
+        <AppStorageSettings settings={settings} onUpdateSettings={onUpdateSettings} onToast={onToast}/>
 
         <section className="settings-section scan-exclusion-settings">
           <div className="settings-label"><h2>{text('settings.scanDirectories')}</h2></div>

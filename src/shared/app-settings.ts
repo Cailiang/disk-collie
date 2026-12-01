@@ -16,6 +16,7 @@ export interface AppSettings {
   theme: AppTheme
   launchAtLogin: boolean
   closeToTray: boolean
+  aiHistoryRetentionDays: 0 | 30 | 90 | 180
   scanExcludedDirectories: string[]
   serviceWhitelist: string[]
   storageWhitelist: string[]
@@ -25,6 +26,8 @@ export interface AppSettings {
 export type UpdateAppSettingsInput = Partial<AppSettings>
 
 export interface DiskCollieSettingsApi {
+  getWindowVisibility: () => Promise<boolean>
+  onWindowVisibility: (callback: (visible: boolean) => void) => () => void
   addScanExcludedDirectory:()=>Promise<AppSettings>
   removeScanExcludedDirectory:(directory:string)=>Promise<AppSettings>
   getAppSettings: () => Promise<AppSettings>
@@ -36,6 +39,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   theme: 'mars',
   launchAtLogin: false,
   closeToTray: false,
+  aiHistoryRetentionDays: 0,
   scanExcludedDirectories: [],
   serviceWhitelist: [],
   storageWhitelist: [],
@@ -87,6 +91,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       : DEFAULT_APP_SETTINGS.theme,
     launchAtLogin: candidate.launchAtLogin === true,
     closeToTray: candidate.closeToTray === true,
+    aiHistoryRetentionDays: [30, 90, 180].includes(candidate.aiHistoryRetentionDays as number) ? candidate.aiHistoryRetentionDays as 30 | 90 | 180 : 0,
     scanExcludedDirectories: normalizeScanExcludedDirectories(candidate.scanExcludedDirectories),
     serviceWhitelist: normalizeServiceWhitelist(candidate.serviceWhitelist),
     storageWhitelist: normalizeStorageWhitelist(candidate.storageWhitelist),

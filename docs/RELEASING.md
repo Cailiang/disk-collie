@@ -23,9 +23,19 @@ The signer signs executable code, including the native engine. Chromium `.pak` d
 
 ## Package size
 
-Renderer-only dependencies belong in `devDependencies`: Vite already includes
-used code in the renderer assets. Main/preload runtime dependencies stay in
-`dependencies`. Exclude dependency `.map` files from published ASAR archives.
+Bundled renderer and main/preload libraries belong in `devDependencies`: Vite
+includes used code in the output, with AI/provider chunks loaded on demand.
+Only external runtime packages (currently `electron-updater`) stay in
+`dependencies`. Main/preload output is minified. Exclude dependency source maps,
+TypeScript declarations/sources and MDX from published ASAR archives; reject
+unbundled duplicate AI SDK/zod/smol-toml directories in the DMG verifier.
+When moving a library, verify its bundled dynamic imports and run the packaged
+Electron smoke (including a local provider tool-call round trip).
+Keep `bundledRuntimeDependencies` in package.json aligned with the bundled entry
+libraries. `audit:runtime` checks the locked transitive graph of both those
+libraries and external runtime dependencies, regardless of npm's dev flags.
+It does not audit the Electron engine as a library; `npm run audit` reports
+Electron and the full development toolchain as well.
 Keep Electron locales aligned with the supported UI languages (`en-US`, `zh-CN`);
 macOS uses `en.lproj` and `zh_CN.lproj`, so its builder override uses those names.
 The DMG verifier checks the installed ASAR and retained locales before signature

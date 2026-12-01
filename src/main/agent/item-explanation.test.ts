@@ -23,8 +23,16 @@ describe('item explanation without a computer health scan',()=>{
   it('cancels an in-flight explanation and persists a cancelled result without actions',async()=>{
     state.reply=input=>new Promise((_,reject)=>input.abortSignal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true}))
     const initial=runtime.startExplanation({prompt:'Explain the selected app'},'en-US',()=>undefined)
+    await vi.waitFor(()=>expect(state.requests).toHaveLength(1))
     runtime.cancel(initial.id)
     await vi.waitFor(()=>expect(store.getRun(initial.id)?.status).toBe('cancelled'))
+    expect(store.getRun(initial.id)?.plan).toEqual([])
+  })
+  it('honors cancellation while loading the provider before making a request',async()=>{
+    const initial=runtime.startExplanation({prompt:'Explain the selected app'},'en-US',()=>undefined)
+    runtime.cancel(initial.id)
+    await vi.waitFor(()=>expect(store.getRun(initial.id)?.status).toBe('cancelled'))
+    expect(state.requests).toEqual([])
     expect(store.getRun(initial.id)?.plan).toEqual([])
   })
   it('rejects blank prompts and reports an empty model reply as a failure',async()=>{

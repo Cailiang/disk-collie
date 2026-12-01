@@ -46,3 +46,18 @@
 @media(max-width:700px) { .provider-settings-section .settings-section-title { position:relative; width:100%; }.provider-settings-section .workspace-help { position:static; }.settings-page .provider-settings-section .workspace-help-content { left:0; right:auto; width:min(350px,calc(100vw - 64px)); } }
 
 .settings-page .provider-import-actions>.secondary-button,.settings-page .provider-import-actions>.quiet-button { width:auto; max-width:100%; padding:0 12px; }
+
+.app-storage-content { min-width:0; }
+.app-storage-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; }
+.app-storage-toolbar strong { margin-left:8px; font-variant-numeric:tabular-nums; }
+.app-storage-breakdown { display:flex; flex-wrap:wrap; gap:12px 28px; margin:14px 0 10px; }
+.app-storage-breakdown>div { display:flex; gap:10px; font-size:11px; }
+.app-storage-breakdown dt { color:var(--text-secondary); }
+.app-storage-breakdown dd { margin:0; font-variant-numeric:tabular-nums; }
+.app-storage-note { color:var(--text-secondary); font-size:11px; line-height:1.7; margin:8px 0 12px; }
+.app-storage-content>.secondary-button { display:inline-flex; align-items:center; gap:7px; min-height:32px; font-size:11px; }
+.app-history-retention { margin-top:18px; align-items:flex-start; }
+.app-history-retention>span { min-width:0; }
+.app-history-retention small { display:block; max-width:470px; margin-top:5px; color:var(--text-secondary); line-height:1.7; }
+.app-history-retention select { flex-shrink:0; }
+@media(max-width:700px) { .app-history-retention { flex-direction:column; align-items:stretch; }.app-history-retention select { width:100%; } }

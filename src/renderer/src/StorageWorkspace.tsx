@@ -112,6 +112,7 @@ export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren
   },[])
   useEffect(()=>{
     mounted.current=true
+    attempted.current.clear()
     const epoch=scopeEpoch.current
     if(window.diskCollie) void window.diskCollie.storageState().then((s)=>{if(epoch!==scopeEpoch.current)return;const retained=s.indexes[view==='disk'?'analysis':view==='large'||view==='duplicates'?view:'analysis'];setIndex(retained||null);setIncludeHidden(retained?.includeHidden??false);setHistory(s.history)}).catch((e)=>setError(readableTaskError(e)))
     else {setIndex(demoIndex);setHistory(demoHistory)}

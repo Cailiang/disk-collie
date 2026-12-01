@@ -1,0 +1,48 @@
+{
+  "version": "1.0.48",
+  "platform": "darwin",
+  "architecture": "x64",
+  "os": "25.6.0",
+  "note": "Three fresh-profile launches with warm OS caches, 5 s settling, then 8 s visible and hidden samples. CPU and memory cover Electron processes; CPU percent uses one CPU core as 100%. Not a cold-disk benchmark.",
+  "samples": [
+    {
+      "version": "1.0.48",
+      "windowReadyMs": 4351.260576000001,
+      "homeReadyMs": 4419.519633,
+      "visibleCpuPercent": 22.324017652374597,
+      "hiddenCpuPercent": 7.897777878808353,
+      "visibleRssMiB": 458.98828125,
+      "hiddenRssMiB": 471.48046875,
+      "peakRssMiB": 471.6015625
+    },
+    {
+      "version": "1.0.48",
+      "windowReadyMs": 3166.204528000002,
+      "homeReadyMs": 3276.5576089999995,
+      "visibleCpuPercent": 19.611964568415893,
+      "hiddenCpuPercent": 9.606969474668137,
+      "visibleRssMiB": 452.23046875,
+      "hiddenRssMiB": 468.21875,
+      "peakRssMiB": 468.28515625
+    },
+    {
+      "version": "1.0.48",
+      "windowReadyMs": 2992.626199999999,
+      "homeReadyMs": 3237.325315000002,
+      "visibleCpuPercent": 21.979570043376427,
+      "hiddenCpuPercent": 7.413047817511755,
+      "visibleRssMiB": 459.74609375,
+      "hiddenRssMiB": 469.8125,
+      "peakRssMiB": 469.9609375
+    }
+  ],
+  "median": {
+    "windowReadyMs": 3166.204528000002,
+    "homeReadyMs": 3276.5576089999995,
+    "visibleCpuPercent": 21.979570043376427,
+    "hiddenCpuPercent": 7.897777878808353,
+    "visibleRssMiB": 458.98828125,
+    "hiddenRssMiB": 469.8125,
+    "peakRssMiB": 469.9609375
+  }
+}

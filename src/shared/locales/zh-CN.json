@@ -1374,5 +1374,20 @@
   "startup.restored": "已恢复显示此启动项。",
   "startup.ignoredSelection": "此启动项已被忽略，请先恢复显示后再操作。",
   "startup.ignoreUnavailable": "无法读写启动项忽略列表，请重试。",
-  "startup.ignoreLimit": "启动项忽略列表已达 200 项，请先恢复不需要忽略的项目。"
+  "startup.ignoreLimit": "启动项忽略列表已达 200 项，请先恢复不需要忽略的项目。",
+  "common.loadingWorkspace": "正在加载…",
+  "settings.appStorage": "应用自身空间",
+  "settings.storageTotal": "本地数据占用",
+  "settings.storageRefresh": "刷新应用占用",
+  "settings.storageCache": "可清理缓存",
+  "settings.storageLogs": "日志",
+  "settings.storageData": "设置与历史等数据",
+  "settings.storageLimits": "不含安装后的应用。网络缓存上限 {cache}；启动时整理超限缓存和日志，日志最多保留 {logs}。",
+  "settings.storagePartial": "部分项目无法统计，当前显示已确认的占用。",
+  "settings.storageClear": "清理可再生成缓存",
+  "settings.storageCleared": "已释放 {size} 缓存，设置与历史记录已保留",
+  "settings.historyRetention": "AI 对话保留期限",
+  "settings.historyRetentionHelp": "下次启动时清理过期且已结束的对话。正在进行的任务和有关联清理记录的对话会保留。",
+  "settings.historyForever": "一直保留",
+  "settings.historyDays": "最近 {days} 天"
 }

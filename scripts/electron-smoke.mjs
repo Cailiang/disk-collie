@@ -1,4 +1,5 @@
 import {verifyProjectDirectoryElectron} from './project-directory-smoke.mjs'
+import {verifyResourceEfficiency} from './resource-efficiency-smoke.mjs'
 import {verifyRestartUpdateElectron} from './update-smoke.mjs'
 import {verifyFileActionsElectron} from './file-actions-smoke.mjs'
 import {verifyApplicationDataElectron} from './application-data-smoke.mjs'
@@ -103,6 +104,7 @@ try{
   assert.equal(await p.locator('.brand-copy>strong').innerText(),'DiskCollie')
   assert.equal(await p.evaluate(()=>typeof window.memento),'undefined','Only the DiskCollie preload bridge should be exposed')
   const providers=await p.evaluate(()=>window.diskCollie.listAgentProviders());assert(!providers.some(p=>'apiKey'in p))
+  await verifyResourceEfficiency(electronApp,p,profile)
   await p.evaluate(()=>{window.__advisorScanEvents=0;window.__stopAdvisorScan=window.diskCollie.onScanProgress(()=>{window.__advisorScanEvents++})})
   await p.locator('.nav-button[title="清理顾问"]').click();await p.locator('.advisor-start').waitFor();await p.waitForTimeout(350);assert.equal(await p.evaluate(()=>window.__advisorScanEvents),0,'Visiting Cleanup advisor must not silently start evidence discovery');assert.equal(await p.locator('.agent-rail').count(),0);assert.equal(await p.locator('.brand-mascot svg').getAttribute('data-facing'),'left');await p.waitForFunction(()=>{const svg=document.querySelector('.brand-mascot svg'),owner=svg?.closest('.collie-mark');return Boolean(svg?.querySelector('path')&&owner&&getComputedStyle(svg).fill===getComputedStyle(owner).color)},undefined,{timeout:10000});await p.evaluate(()=>{window.__stopAdvisorScan();delete window.__stopAdvisorScan;delete window.__advisorScanEvents})
 
@@ -119,7 +121,7 @@ try{
   await p.locator('.space-disk .space-heading .space-button.primary').click();await p.locator('.space-disk .space-progress').waitFor({state:'hidden'});await p.locator('.space-treemap-cell').filter({hasText:'diskcollie-smoke-analysis-only.bin'}).click();await treeActions.getByRole('button',{name:'移到废纸篓 diskcollie-smoke-analysis-only.bin',exact:true}).click();await p.getByRole('dialog').getByRole('button',{name:'移到废纸篓',exact:true}).click();await p.getByRole('dialog').getByRole('button',{name:'完成',exact:true}).click();assert(!existsSync(analysisOnly));await p.waitForFunction(()=>document.querySelectorAll('.space-folder-row').length===6);assert.equal(await p.locator('.space-folder-row .file-trash').count(),5);assert.equal(await p.locator('.space-file-details').count(),0)
   const state=await p.evaluate(()=>window.diskCollie.storageState());assert.equal(state.index.entries,7);assert.equal(state.index.root.size,60*1024**2);assert.equal(state.index.errors,0)
   const large=await p.evaluate(generation=>window.diskCollie.storageLarge({generation,minimum:1,search:'',offset:0}),state.index.generation);assert.equal(large.count,5)
-  await p.locator('.nav-button[title="大文件"]').click();await p.getByRole('button',{name:'开始扫描',exact:true}).click();await p.getByRole('combobox',{name:'最小文件大小'}).selectOption(String(10*1024**2));await p.locator('.space-file-row').first().waitFor();assert.equal(await p.locator('.space-file-row input:checked').count(),0)
+  await p.locator('.nav-button[title="大文件"]').click();await p.locator('.space-large .space-heading .space-button.primary').click();await p.getByRole('combobox',{name:'最小文件大小'}).selectOption(String(10*1024**2));await p.locator('.space-file-row').first().waitFor();assert.equal(await p.locator('.space-file-row input:checked').count(),0)
   await p.getByRole('searchbox',{name:'搜索文件'}).fill('unique');await p.waitForFunction(()=>document.querySelectorAll('.space-file-row').length===1)
   await p.locator('.space-file-row input').check();await p.getByRole('button',{name:'删除所选项目',exact:true}).click();await p.getByRole('dialog').getByRole('button',{name:'移到废纸篓',exact:true}).click();await p.locator('.space-cleaning-animation').waitFor();await p.getByRole('dialog').getByRole('button',{name:'完成',exact:true}).click();assert(!existsSync(unique));assert.equal(await p.getByRole('button',{name:'开始扫描',exact:true}).count(),0)
   await p.getByRole('searchbox',{name:'搜索文件'}).fill('');await p.waitForFunction(()=>document.querySelectorAll('.space-file-row').length===4)
