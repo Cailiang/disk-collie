@@ -32,10 +32,10 @@ export async function verifyElectronSecurity(application,page,profile){
   await page.locator('.nav-button[title="首页"]').waitFor()
 
   // The second launch must exit before opening the shared database or another window.
-  const {executable,testFlags}=await application.evaluate(()=>({
+  const {executable,testFlags}=await application.evaluate(({app})=>({
     executable:process.execPath,
     // Keep the second process consistent with Playwright's Linux CI launch.
-    testFlags:process.platform==='linux'&&process.argv.includes('--no-sandbox')?['--no-sandbox']:[]
+    testFlags:process.platform==='linux'&&app.commandLine.hasSwitch('no-sandbox')?['--no-sandbox']:[]
   }))
   let duplicateErrors=''
   const duplicate=spawn(executable,[...testFlags,...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?[]:['.']),`--user-data-dir=${profile}`],{env:{...process.env,DISKCOLLIE_TEST_RUN:'1'},stdio:['ignore','ignore','pipe']})
