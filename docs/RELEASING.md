@@ -128,7 +128,7 @@ Commit the verified source, rebuild so `source-revision.json` records a clean co
 
 Keep both READMEs brief and lead with direct installer downloads and current screenshots. `RELEASE_NOTES.md` contains only the current version: put the eight installer links first, followed by a short bilingual change list. Historical notes belong in `CHANGELOG.md`.
 
-Before publishing, update the versioned download URLs in both READMEs and `RELEASE_NOTES.md`. After the new release has passed the complete asset and checksum verification below, retain only that latest public GitHub Release and delete older release entries and their assets. Preserve source tags and the changelog. Do not remove the previous working release before its replacement is verified.
+Before publishing, update the versioned download URLs in both READMEs and `RELEASE_NOTES.md`. Preserve every existing GitHub Release, its assets, source tag, and changelog entry. Publishing a new version must never delete older release entries or assets. Present release history in descending publication-time (`published_at`) order, newest first, and mark the current stable release as latest. Do not recreate older releases or change their publication dates to reorder them.
 
 Editing screenshots, README copy or the presentation of an existing release is documentation maintenance; update the published release body from `RELEASE_NOTES.md` without rebuilding or replacing verified installers.
 
@@ -139,6 +139,7 @@ Editing screenshots, README copy or the presentation of an existing release is d
 5. Confirm that `SHA256SUMS.txt` has exactly eight installer entries and does not include itself.
 6. Confirm that both macOS DMGs pass Gatekeeper and contain valid stapled notarization tickets.
 7. Confirm that `latest-mac.yml` contains both architecture-specific ZIPs and validate the Windows/Linux manifests and matching architecture packages.
+8. Confirm that all previously published releases and assets remain intact and the release history lists the newest publication first.
 
 ```bash
 git switch main
