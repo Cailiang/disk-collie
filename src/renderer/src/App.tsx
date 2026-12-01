@@ -483,7 +483,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const diskUsageCancelRequested = useRef(false)
   const overviewRequestInFlight = useRef(false)
   const resultRef = useRef<ScanResult | null>(null)
-  const automaticScanStarted = useRef(false)
+  const scanAttempted = useRef(false)
   const evidenceInFlight=useRef<Promise<ScanResult|null>|null>(null)
   const { text: appText } = useI18n()
   useEffect(()=>{
@@ -555,6 +555,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
 
   const scanNow=useCallback((languageOverride?:AppSettings['language']):Promise<ScanResult|null>=>{
     if(evidenceInFlight.current)return evidenceInFlight.current
+    scanAttempted.current = true
     const work=(async()=>{
     setScanBusy(true)
     setProgress(null)
@@ -779,10 +780,9 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     if (
       !result &&
       !scanBusy &&
-      !automaticScanStarted.current &&
+      !scanAttempted.current &&
       view === 'terminal'
     ) {
-      automaticScanStarted.current = true
       void scanNow()
     }
   }, [result, scanBusy, scanNow, view])
@@ -801,10 +801,10 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     onLanguageChange(next.language)
     document.documentElement.dataset.theme = next.theme
     if (next.language !== previousLanguage) {
+      const hadResult = Boolean(resultRef.current)
       resultRef.current = null
       setResult(null)
-      automaticScanStarted.current = true
-      if(resultRef.current || result)await scanNow(next.language)
+      if (hadResult) await scanNow(next.language)
     }
   }
 
@@ -1894,6 +1894,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
         result={result}
         settings={settings}
         scanBusy={scanBusy}
+        scanError={scanError}
         progress={progress}
         storageMode={storageMode}
         restoreTarget={restoreTarget?.view === 'terminal' ? restoreTarget : null}

@@ -1,4 +1,5 @@
 import {verifySettingsAndStartupIgnore} from './settings-startup-smoke.mjs'
+import {verifyTerminalFirstScanUi} from './terminal-scan-smoke.mjs'
 import {verifyRestartUpdateUi} from './update-smoke.mjs'
 import {verifyProjectDirectoryUi} from './project-directory-smoke.mjs'
 import {verifyFileActionsUi} from './file-actions-smoke.mjs'
@@ -75,6 +76,7 @@ async function verifyPrivacyAppSorting(page){
 async function overflow(page,label){const amount=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);if(amount>1)failures.push(`${label}: document overflow ${amount}`);const stack=await page.locator('.page-stack').evaluate(e=>e.scrollWidth-e.clientWidth);if(stack>1)failures.push(`${label}: content overflow ${stack}`)}
 try{
   for(const viewport of viewports){
+    await verifyTerminalFirstScanUi(browser,baseUrl,viewport,directory)
     const p=await browser.newPage({viewport});p.on('pageerror',e=>failures.push(`${viewport.width}: ${e.message}`))
     await p.goto(baseUrl);await p.locator('.device-health').waitFor();const navIcons=await p.locator('.nav-button [data-nav-icon]').evaluateAll(icons=>icons.map(icon=>icon.innerHTML));assert.equal(new Set(navIcons).size,11);assert.equal(await p.locator('.nav-button').filter({hasText:'深度清理'}).count(),0);assert.equal(await p.locator('.deep-clean-page').count(),0);await verifyProfileLogo(p)
     for(const [i,name]of pages.entries()){

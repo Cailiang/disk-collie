@@ -2,6 +2,25 @@ import {describe, expect, it} from 'vitest'
 import {applicationProcessMatcher} from './application-process-match'
 
 describe('application process identities', () => {
+  it.each([
+    ['Safari', '/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app', 'Contents/Extensions/SafariLinkExtension.appex/Contents/MacOS/SafariLinkExtension'],
+    ['Fixture', '/Applications/Fixture.app', 'Contents/PlugIns/Fixture.appex/Contents/MacOS/Fixture'],
+    ['Fixture', '/Applications/Fixture.app', 'Contents/XPCServices/Fixture.xpc/Contents/MacOS/Fixture'],
+    ['Yandex Browser', '/Applications/Yandex.app', 'Contents/Frameworks/Updater.app/Contents/MacOS/Updater']
+  ])('does not treat an independent extension or updater as %s running', (name, root, executable) => {
+    const running = applicationProcessMatcher([`${root}/${executable}`])
+    expect(running(name)).toBe(false)
+    expect(running(root)).toBe(false)
+  })
+  it.each([
+    ['Google Chrome', '/Applications/Google Chrome.app', 'Contents/Frameworks/Google Chrome Framework.framework/Versions/130.0.0/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)'],
+    ['Visual Studio Code', '/Applications/Visual Studio Code.app', 'Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)'],
+    ['Yandex Browser', '/Applications/Yandex.app', 'Contents/MacOS/Yandex']
+  ])('retains protection for real %s processes', (name, root, executable) => {
+    const running = applicationProcessMatcher([`${root}/${executable}`])
+    expect(running(name)).toBe(true)
+    expect(running(root)).toBe(true)
+  })
   it('ignores unrelated daemons and matches actual browser bundles', () => {
     const background = applicationProcessMatcher(['/usr/libexec/searchpartyd', '/usr/libexec/SafariBookmarksSyncAgent', 'com.apple.Safari.SafeBrowsing.Service'])
     expect(background('Arc')).toBe(false)

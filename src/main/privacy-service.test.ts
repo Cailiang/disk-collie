@@ -1,5 +1,6 @@
 import {describe,expect,it,vi} from 'vitest'
 import {PrivacyService} from './privacy-service'
+import {applicationProcessMatcher} from './application-process-match'
 import type {PrivacyContext,PrivacyResource,PrivacySnapshot} from './privacy-resource'
 import type {PrivacyRecord} from '../shared/privacy-types'
 
@@ -13,6 +14,16 @@ function resource(key:string,value=snapshot(),browser?:string):PrivacyResource{
 }
 
 describe('registered privacy plans',()=>{
+  it('allows Safari privacy plans with only its link extension but blocks an actual browser at cleanup',async()=>{
+    const value=snapshot(),service=new PrivacyService(async()=>[resource('safari',value,'Safari')])
+    const root='/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app'
+    const extension=applicationProcessMatcher([`${root}/Contents/Extensions/SafariLinkExtension.appex/Contents/MacOS/SafariLinkExtension`])
+    const [item]=await service.scan({...context,platform:'darwin'},'all',extension)
+    expect(item.browserRunning).toBe(false)
+    expect((await service.prepare([item.id],extension)).entries).toHaveLength(1)
+    await expect(service.prepare([item.id],applicationProcessMatcher([`${root}/Contents/MacOS/Safari`]))).rejects.toThrow('privacy.browserMustClose')
+    expect(value.clean).not.toHaveBeenCalled()
+  })
   it('does not scan or register excluded resources',async()=>{
     const blocked=resource('private'),allowed=resource('public'),service=new PrivacyService(async()=>[blocked,allowed])
     const items=await service.scan({...context,excludedPaths:blocked.paths},'all')

@@ -175,6 +175,7 @@ export function HealthPage({
   result,
   settings,
   scanBusy,
+  scanError = null,
   progress,
   storageMode,
   restoreTarget,
@@ -196,6 +197,7 @@ export function HealthPage({
   result: ScanResult | null
   settings: AppSettings
   scanBusy: boolean
+  scanError?: string | null
   progress: ScanProgress | null
   storageMode: StorageMode
   restoreTarget: PageRestoreTarget | null
@@ -351,11 +353,11 @@ export function HealthPage({
         </div>
         <button type="button" className="secondary-button cleanup-scan-button" onClick={onScan} disabled={scanBusy}>
           {scanBusy ? <LoaderCircle className="spinner" size={16} /> : <RefreshCw size={16} />}
-          {scanBusy ? text("legacy.scanning.12a218") : text("legacy.scan_again.bc5e14")}
+          {scanBusy ? text("legacy.scanning.12a218") : text(scanError ? 'common.retry' : result ? 'legacy.scan_again.bc5e14' : 'common.scan')}
         </button>
       </div>
 
-      {(!standaloneTerminal || result || !scanBusy) && <div className="cleanup-summary-band">
+      {(!standaloneTerminal || result) && <div className="cleanup-summary-band">
         {standaloneTerminal ? <>
           <div className="cleanup-reclaimable"><span>{text("legacy.optimizable_startup_items.b3e86a")}</span><strong>{terminalSelectable.length}</strong></div>
           <div className="cleanup-summary-stat"><span>{text("legacy.selected.ad1734")}</span><strong>{selectedCount}</strong></div>
@@ -376,7 +378,13 @@ export function HealthPage({
         <ScanGame/>
       </section>}
 
-      {(!standaloneTerminal || result || !scanBusy) && <><div className={`cleanup-workspace ${standaloneTerminal ? 'is-standalone' : ''}`}>
+      {standaloneTerminal && !scanBusy && (scanError || !result) && <div className="cleanup-empty terminal-scan-empty" role={scanError ? 'alert' : 'status'} data-scan-state={scanError ? 'failed' : 'idle'}>
+        {scanError ? <FileWarning size={24}/> : <SquareTerminal size={24}/>}
+        <strong>{text(scanError ? 'terminal.scanFailed' : 'terminal.notScanned')}</strong>
+        <span>{scanError || text('terminal.scanFirst')}</span>
+      </div>}
+
+      {(!standaloneTerminal || result) && <><div className={`cleanup-workspace ${standaloneTerminal ? 'is-standalone' : ''}`}>
         {!standaloneTerminal && <aside className="cleanup-categories" aria-label={text("legacy.cleanup_categories.16c483")}>
           {categories.map((item) => {
             const Icon = item.icon

@@ -1,4 +1,7 @@
 {
+  "terminal.notScanned": "尚未扫描终端启动项",
+  "terminal.scanFirst": "开始扫描后，才能判断 shell 启动配置和 PATH 是否需要优化。",
+  "terminal.scanFailed": "终端扫描未完成，请重试",
   "nav.home": "首页",
   "nav.cleanup": "深度清理",
   "nav.large": "大文件",

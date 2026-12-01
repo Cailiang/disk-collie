@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.53 - 2026-12-01
+
+### English
+
+- Ignore independently running macOS app extensions and XPC services when checking whether an application is open; retain protection for main executables and Chromium/Electron workers.
+- Preserve the first terminal scan after changing language. Show explicit unscanned and failed states, with scan/retry actions, instead of claiming an empty scan result.
+- Add process-matching, privacy-plan and language/terminal interaction regressions.
+
+### 简体中文
+
+- 判断应用是否运行时，排除 macOS 独立后台扩展和 XPC 服务；保留主程序及 Chromium／Electron 工作进程的保护。
+- 切换语言后首次进入终端优化仍会自动扫描；未扫描和失败时显示明确状态及扫描／重试操作，不再展示虚假的空结果。
+- 增加进程匹配、隐私清理计划和语言切换／终端扫描交互回归验证。
+
 ## 1.0.52 - 2026-12-01
 
 ### English

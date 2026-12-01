@@ -1,4 +1,7 @@
 {
+  "terminal.notScanned": "Terminal startup has not been scanned",
+  "terminal.scanFirst": "Run a scan to check whether shell startup configuration and PATH need optimization.",
+  "terminal.scanFailed": "Terminal scan did not complete. Please retry.",
   "nav.home": "Overview",
   "nav.cleanup": "Deep cleanup",
   "nav.large": "Large files",

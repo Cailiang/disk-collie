@@ -7,13 +7,28 @@ export function applicationProcessMatcher(values: string[]): (identity: string) 
     if (!expected) return false
     return executables.some((value) => {
       if (value === expected) return true
-      if (expected.endsWith('.app')) return value.startsWith(expected + '/')
+      const bundle = /^(.*?\.app)\/(.+)$/.exec(value)
+      if (bundle) {
+        const [, root, executable] = bundle
+        // OS-launched app extensions and XPC services can outlive the application.
+        // Attribute only its main executable and Chromium/Electron worker apps.
+        const main = /^contents\/macos\/[^/]+$/.test(executable)
+        const worker = /^contents\/frameworks\/(?:[^/]+\/)*[^/]+ helper(?: \([^)]+\))?\.app\/contents\/macos\/[^/]+$/.test(executable) &&
+          !/\.(?:appex|xpc)\//.test(executable)
+        if (!main && !worker) return false
+        if (expected.endsWith('.app')) return root === expected
+        if (!expected.includes('/')) {
+          const appName = root.split('/').at(-1)
+          if (appName === `${expected}.app` || (expected === 'yandex browser' && appName === 'yandex.app')) return true
+        }
+      }
+      if (expected.endsWith('.app')) return false
       if (expected.includes('/')) return value.endsWith('/' + expected)
       if (expected === 'yandex browser') {
         return /\/yandex(?:\/yandexbrowser)?\/application\/(?:[\d.]+\/)?browser\.exe$/.test(value) ||
-          /(?:^|\/)(?:yandex_browser|yandex-browser)$/.test(value) || value.includes('/yandex.app/')
+          /(?:^|\/)(?:yandex_browser|yandex-browser)$/.test(value)
       }
-      return value.includes('/' + expected + '.app/') || value.split('/').at(-1)?.replace(/\.exe$/, '') === expected
+      return value.split('/').at(-1)?.replace(/\.exe$/, '') === expected
     })
   }
 }
