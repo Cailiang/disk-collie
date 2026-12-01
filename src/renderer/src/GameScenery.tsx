@@ -19,7 +19,9 @@ export function GameScenery({state,reduced,environment}:{state:GameState;reduced
   const id=useId().replace(/:/g,'_'),distance=reduced?0:state.distance,width=state.viewportWidth
   const blend=reduced?0:environment.blend,night=environment.night
   const cloudsOffset=distance*.12%1100,farOffset=distance*.18%1200,nearOffset=distance*.43%1200
-  return <g className="game-scenery" data-region={environment.region} data-light={environment.light}>
+  // Only scenery fades. Gameplay and its contrasting outline retain their theme
+  // colors, including at the midpoint where the sky and scenery ink converge.
+  return <g className="game-scenery" data-region={environment.region} data-light={environment.light} style={{color:'var(--scenery-ink)','--game-paper':'var(--scenery-paper)','--game-soft':'var(--scenery-soft)'} as React.CSSProperties}>
     <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop stopColor="var(--game-soft)" stopOpacity={.28+night*.32}/><stop offset="1" stopColor="var(--game-paper)"/></linearGradient></defs>
     <rect width={width} height={GROUND} fill="var(--game-paper)" stroke="none"/>
     <rect width={width} height={GROUND} fill={`url(#${id})`} stroke="none"/>

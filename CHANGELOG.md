@@ -4,6 +4,20 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.47 - 2026-12-01
+
+### English
+
+- Keep frisbees, the collie and gameplay colors separate from landscape/day-night crossfades. Add a contrasting outline and opaque HUD surfaces so intermediate lighting cannot hide catches or streaks.
+- Remove duplicate renderer dependencies and dependency source maps from installers. Keep English and Simplified Chinese Electron locales, including the macOS locale naming convention.
+- Verify sprite contrast across all eight themes and interpolated dusk/dawn gameplay, plus the actual packaged dependency and locale contents.
+
+### 简体中文
+
+- 飞盘、角色和玩法配色与场景／昼夜渐变分离，增加对比轮廓与不透明 HUD 背景，避免过场中看不清飞盘而意外断连。
+- 安装包移除重复的前端依赖和依赖源码映射文件，仅保留中英文 Electron 语言资源，并适配 macOS 的语言目录命名。
+- 增加八种主题、黄昏／黎明连续渐变下的可见性验证，以及真实安装包依赖与语言资源检查。
+
 ## 1.0.46 - 2026-11-29
 
 ### English

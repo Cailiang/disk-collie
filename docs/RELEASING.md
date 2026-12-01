@@ -21,6 +21,16 @@ Public macOS packages must be Developer ID signed, notarized and stapled. A comp
 
 The signer signs executable code, including the native engine. Chromium `.pak` data resources are covered by the enclosing bundle's resource seal and skipped as individual code-signing targets, avoiding hundreds of unnecessary timestamp requests. Strict verification of the complete bundle remains required.
 
+## Package size
+
+Renderer-only dependencies belong in `devDependencies`: Vite already includes
+used code in the renderer assets. Main/preload runtime dependencies stay in
+`dependencies`. Exclude dependency `.map` files from published ASAR archives.
+Keep Electron locales aligned with the supported UI languages (`en-US`, `zh-CN`);
+macOS uses `en.lproj` and `zh_CN.lproj`, so its builder override uses those names.
+The DMG verifier checks the installed ASAR and retained locales before signature
+verification. New UI languages must also update these packaging settings/checks.
+
 ## Change Checklist
 
 For every user-requested code or UI change:

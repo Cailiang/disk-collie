@@ -73,6 +73,22 @@ fi
 codesign --verify --strict --verbose=2 "${native_path}"
 test -f "${app_path}/Contents/Resources/native/source-revision.json"
 
+# Check the installed payload, not just builder configuration: renderer-only
+# dependencies and debugging maps must not creep back into the app archive.
+node - "${app_path}" <<'NODE'
+const assert = require('node:assert/strict')
+const { readdirSync } = require('node:fs')
+const path = require('node:path')
+const { listPackage } = require('@electron/asar')
+const app = process.argv[2]
+const entries = listPackage(path.join(app, 'Contents/Resources/app.asar'))
+assert(!entries.some(entry => /\/node_modules\/.*\.map$/.test(entry)), 'Published dependencies must exclude source maps')
+assert(!entries.some(entry => /\/node_modules\/(lucide-react|react|react-dom|react-markdown|remark-breaks|remark-gfm)\//.test(entry)), 'Renderer dependencies must only ship in compiled assets')
+const locales = readdirSync(path.join(app, 'Contents/Frameworks/Electron Framework.framework/Versions/A/Resources')).filter(name => name.endsWith('.lproj')).sort()
+assert.deepEqual(locales, ['en.lproj', 'zh_CN.lproj'], 'Keep working English and Simplified Chinese runtime locales')
+console.log('Verified lean application payload and runtime locales')
+NODE
+
 codesign --verify --deep --strict --verbose=4 "${app_path}"
 signature="$(codesign -d --verbose=4 "${app_path}" 2>&1)"
 if [[ "${signature}" != *"Identifier=com.fcl.diskcollie"* ]]; then

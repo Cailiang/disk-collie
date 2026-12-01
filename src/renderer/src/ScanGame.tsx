@@ -55,11 +55,21 @@ function previewObjects(mode:GameMode):GameObject[] {
 function Drawing({state,reduced,environment}:{state:GameState;reduced:boolean;environment:GameEnvironment}):React.JSX.Element {
   const objects=state.phase==='ready'?previewObjects(state.mode):state.objects,clip=useId().replace(/:/g,'_')
   return <svg className="scan-game-stage" viewBox={`0 0 ${state.viewportWidth} 290`} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <defs><clipPath id={clip}><rect width={state.viewportWidth} height="290"/></clipPath></defs><g clipPath={`url(#${clip})`}><GameScenery state={state} reduced={reduced} environment={environment}/>
+    <defs>
+      <clipPath id={clip}><rect width={state.viewportWidth} height="290"/></clipPath>
+      <filter id={`${clip}-outline`} x="-4" y="-40" width={state.viewportWidth+8} height="334" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.5" result="result-outline"/>
+        <feFlood floodColor="var(--game-paper)"/>
+        <feComposite in2="result-outline" operator="in"/>
+        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs><g clipPath={`url(#${clip})`}><GameScenery state={state} reduced={reduced} environment={environment}/>
     <path d={`M0 245H${state.viewportWidth}V290H0Z`} fill="var(--game-paper)" stroke="none"/>
     <g opacity=".22" strokeWidth="1.7">{Array.from({length:Math.ceil(state.viewportWidth/240)+1},(_,index)=>index).map(index=><path key={index} d={`M${index*240-(reduced?0:state.distance%240)-80} 263h22m15 0h6`}/>)}</g>
-    {objects.map(object=><ObjectDrawing key={object.id} object={object} time={state.time} reduced={reduced}/>)}
-    <Player state={state} reduced={reduced}/></g>
+    <g className="game-play-layer" filter={`url(#${clip}-outline)`}>
+      {objects.map(object=><ObjectDrawing key={object.id} object={object} time={state.time} reduced={reduced}/>)}
+      <Player state={state} reduced={reduced}/>
+    </g></g>
   </svg>
 }
 function freshSeed():number {return crypto.getRandomValues(new Uint32Array(1))[0]}
@@ -132,9 +142,9 @@ export function ScanGame({initialMode='runner'}:{initialMode?:GameMode}):React.J
   return <section ref={root} className={`scan-game ${reduced?'is-motion-reduced':''}`} aria-label={t('game.label')} data-game-mode={frame.mode} data-game-phase={frame.phase} data-game-time={frame.time.toFixed(3)} data-game-y={frame.y.toFixed(1)} data-game-score={frame.score} data-game-missed={frame.missed} data-game-distance={frame.distance.toFixed(1)} data-game-level={environment.level} data-game-region={environment.blend>.5?environment.next:environment.region} data-game-light={environment.light} data-game-viewport={frame.viewportWidth.toFixed(1)}>
     <header className="scan-game-header"><div className="scan-game-modes" role="group" aria-label={t('game.choose')}>{gameModes.map(mode=><button type="button" key={mode} className={frame.mode===mode?'is-active':''} aria-pressed={frame.mode===mode} onClick={()=>choose(mode)}>{t(`game.${mode}`)}</button>)}</div><div className="scan-game-stats"><span>{t('game.score')} <b>{String(frame.score).padStart(3,'0')}</b></span><span>{t('game.best')} <b>{String(Math.max(best[frame.mode]||0,frame.score)).padStart(3,'0')}</b></span><button type="button" className="icon-button game-pause" disabled={frame.phase==='ready'||frame.phase==='over'} aria-label={t(frame.phase==='paused'?'game.resumeButton':'game.pause')} data-tooltip={t(frame.phase==='paused'?'game.resumeButton':'game.pause')} onClick={()=>frame.phase==='paused'?act():pause()}>{frame.phase==='paused'?<Play size={14}/>:<Pause size={14}/>}</button></div></header>
     <div ref={canvas} className="scan-game-canvas" style={{minHeight:viewport.width>0?Math.min(190,viewport.width*290/480):190,maxHeight:viewport.width>0?viewport.width*290/480:undefined,...{
-      '--game-paper':`color-mix(in srgb, var(--surface) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 32%, #14221c) ${environment.night*100}%)`,
-      '--game-ink':`color-mix(in srgb, var(--accent) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 12%, #f4f7f0) ${environment.night*100}%)`,
-      '--game-soft':`color-mix(in srgb, var(--accent-soft) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 48%, #172a20) ${environment.night*100}%)`
+      '--scenery-paper':`color-mix(in srgb, var(--surface) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 32%, #14221c) ${environment.night*100}%)`,
+      '--scenery-ink':`color-mix(in srgb, var(--accent) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 12%, #f4f7f0) ${environment.night*100}%)`,
+      '--scenery-soft':`color-mix(in srgb, var(--accent-soft) ${(1-environment.night)*100}%, color-mix(in srgb, var(--accent) 48%, #172a20) ${environment.night*100}%)`
     } as React.CSSProperties}}>
       <div ref={field} className="scan-game-field" role="button" tabIndex={0} aria-label={t('game.control',{name:t(`game.${frame.mode}`)})} aria-describedby={`${id}-hint`} onClick={event=>{event.currentTarget.focus({preventScroll:true});act()}} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();act()}}}>
         <Drawing state={frame} reduced={reduced} environment={environment}/>

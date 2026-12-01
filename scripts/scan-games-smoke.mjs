@@ -8,10 +8,10 @@ async function verifySceneryControls(page,game,directory){
     assert.equal(await game.getAttribute('data-game-region'),region)
     assert.deepEqual(await game.locator('[data-panorama]').evaluateAll(items=>[...new Set(items.map(item=>item.dataset.panorama))]),[region],'Scene selection must change the panorama itself')
   }
-  await light.selectOption('day');const day=await game.locator('.scan-game-canvas').evaluate(element=>getComputedStyle(element).backgroundColor)
+  await light.selectOption('day');const day=await game.locator('.game-scenery>rect').first().evaluate(element=>getComputedStyle(element).fill)
   for(const value of ['dusk','night','dawn']){
     await light.selectOption(value);assert.equal(await game.getAttribute('data-game-light'),value)
-    assert.notEqual(await game.locator('.scan-game-canvas').evaluate(element=>getComputedStyle(element).backgroundColor),day,'Lighting must change the canvas palette')
+    assert.notEqual(await game.locator('.game-scenery>rect').first().evaluate(element=>getComputedStyle(element).fill),day,'Lighting must change the scenery palette')
   }
   await scene.selectOption('village');await light.selectOption('night');await page.screenshot({path:`${directory}/game-manual-night.png`})
   const after=await readGame(game)
@@ -165,10 +165,59 @@ export async function verifyScanGames(browser,baseUrl,directory){
   assert.deepEqual(errors,[]);await page.close()
   const finished=await browser.newPage({viewport:{width:1440,height:900}});await finished.clock.install();await finished.goto(baseUrl+'?demoScanMs=1600');await finished.locator('.nav-button[title="大文件"]').click();await finished.locator('.space-large .space-heading .space-button.primary').click();await finished.locator('.scan-game-field').focus();await finished.keyboard.press('Space');await finished.clock.runFor(2200);assert.equal(await finished.locator('.scan-game').count(),0,'Scan completion must not wait for the game');assert(await finished.locator('.space-file-row').count()>0);assert(JSON.parse(await finished.evaluate(()=>localStorage.getItem('diskcollie.scan-games.best.v1'))).runner>0,'Completed scans save the local best score');await finished.close()
   await verifyFullscreenGameLayout(browser,baseUrl,directory)
+  await verifyGameContrast(browser,baseUrl,directory)
   await verifyFrisbeeMisses(browser,baseUrl,directory)
   await verifyGameJourney(browser,baseUrl,directory)
   await verifyTerminalGameLayout(browser,baseUrl,directory)
   console.log('Scan games passed: Space/tap, collisions/scoring, scenery/light controls, continuous resize and pause, 1080p/1440p fullscreen layouts, shared Terminal layout at four viewports, theme, input isolation and scan completion')
+}
+
+async function verifyGameContrast(browser,baseUrl,directory){
+  const page=await browser.newPage({viewport:{width:1440,height:900}})
+  try{
+    await page.clock.install();await page.goto(baseUrl+'?demoScanMs=90000')
+    await page.locator('.nav-button[title="大文件"]').click();await page.locator('.space-large .space-heading .space-button.primary').click()
+    const game=page.locator('.space-large .scan-game');await game.waitFor()
+    await page.clock.pauseAt(await page.evaluate(()=>Date.now())+100);await settleGameViewport(page,game)
+    await game.getByRole('button',{name:'接飞盘',exact:true}).click()
+    const lighting=game.getByRole('combobox',{name:'游戏光照',exact:true})
+    const palette=()=>game.evaluate(element=>{
+      const style=selector=>getComputedStyle(element.querySelector(selector))
+      const disc=style('.game-disc ellipse'),player=style('.scan-game-player svg')
+      return {discFill:disc.fill,discStroke:disc.stroke,player:player.fill,outline:style('feFlood').floodColor,sky:style('.game-scenery>rect').fill}
+    })
+    const luminance=color=>{
+      const channels=color.match(/[\d.]+/g).slice(0,3).map(value=>Number(value)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4)
+      return channels.reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0)
+    }
+    for(const theme of ['mars','porcelain','graphite','tiffany','klein','burgundy','prussian','midnight']){
+      await page.evaluate(value=>{document.documentElement.dataset.theme=value},theme)
+      await lighting.selectOption('day');const day=await palette()
+      const levels=[luminance(day.discStroke),luminance(day.outline)].sort((a,b)=>a-b)
+      assert((levels[1]+.05)/(levels[0]+.05)>=3,`${theme}: gameplay outline must contrast with the sprite`)
+      for(const light of ['dusk','night','dawn']){
+        await lighting.selectOption(light);const current=await palette()
+        assert.notEqual(current.sky,day.sky,`${theme}/${light}: scenery must still change`)
+        for(const key of ['discFill','discStroke','player','outline'])assert.equal(current[key],day[key],`${theme}/${light}: ${key} must not fade with the scenery`)
+      }
+      if(theme==='mars'){
+        await lighting.selectOption('dusk');await page.screenshot({path:`${directory}/game-transition-contrast.png`})
+      }
+    }
+    await page.evaluate(()=>{document.documentElement.dataset.theme='mars'})
+    await lighting.selectOption('auto')
+    const day=await palette(),samples=new Set()
+    // Exercise the actual interpolated colors during play, including both dusk
+    // and dawn, rather than just the named manual-light presets.
+    await playVisibleGame(page,game,45,async state=>{
+      if(!['dusk','dawn'].includes(state.light)||samples.has(Math.floor(state.time)))return
+      if(!state.objects.some(object=>object.kind==='disc'))return
+      samples.add(Math.floor(state.time));const current=await palette()
+      for(const key of ['discFill','discStroke','player','outline'])assert.equal(current[key],day[key],`${state.light} at ${state.time}s: gameplay must remain visible`)
+    })
+    assert(samples.size>=8,'Cover intermediate colors throughout both lighting transitions')
+    console.log(`Game contrast passed: 8 themes, day/dusk/night/dawn and ${samples.size} interpolated play frames`)
+  }finally{await page.close()}
 }
 
 async function verifyFrisbeeMisses(browser,baseUrl,directory){

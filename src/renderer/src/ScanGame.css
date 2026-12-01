@@ -53,17 +53,18 @@
 }
 
 /* The measured canvas defines the camera; its controls sit outside the play button. */
-.scan-game-canvas { position:relative; width:100%; height:190px; flex:1 1 auto; border-radius:9px; overflow:hidden; background:var(--game-paper); color:var(--game-ink); }
+.scan-game-canvas { --game-paper:var(--surface); --game-ink:var(--accent); --game-soft:var(--accent-soft); position:relative; width:100%; height:190px; flex:1 1 auto; border-radius:9px; overflow:hidden; background:var(--game-paper); color:var(--game-ink); }
 .scan-game-canvas:has(.scan-game-field:focus-visible) { outline:2px solid var(--accent); outline-offset:3px; }
 .scan-game-canvas .scan-game-field:focus-visible { outline:0; }
 .scan-game-field { height:100%; color:inherit; }
 .scan-game-stage { height:100%; max-height:none; }
-.scan-game-overlay { color:var(--game-ink); }
+.scan-game-overlay { color:var(--game-ink); padding:10px; border-radius:6px; background:var(--game-paper); }
 .scan-game-overlay>span { color:inherit; opacity:.78; }
 .game-route { color:var(--game-ink); pointer-events:auto; gap:6px; }
 .game-route select { max-width:145px; min-width:0; padding:3px 19px 3px 6px; border:1px solid color-mix(in srgb,var(--game-ink) 25%,transparent); border-radius:4px; background-color:var(--game-paper); color:var(--game-ink); font:inherit; font-size:10px; cursor:pointer; }
 .game-route select:focus-visible { outline:2px solid var(--game-ink); outline-offset:2px; }
 .game-route option { color:var(--text); background:var(--surface); }
+.game-route b,.game-route em,.game-catches { padding:3px 6px; border-radius:4px; background:var(--game-paper); opacity:1; }
 @media(max-width:700px) {
   .game-route { left:7px; top:7px; gap:4px; }
   .game-route select { max-width:108px; font-size:9px; padding-left:4px; padding-right:13px; }

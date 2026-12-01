@@ -1,6 +1,6 @@
 {
   "name": "disk-collie",
-  "version": "1.0.46",
+  "version": "1.0.47",
   "private": true,
   "author": {
     "name": "Cailiang",
@@ -36,12 +36,6 @@
     "@ai-sdk/openai-compatible": "^3.0.16",
     "ai": "^7.0.41",
     "electron-updater": "^6.8.9",
-    "lucide-react": "^0.468.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-markdown": "^10.1.0",
-    "remark-breaks": "^4.0.0",
-    "remark-gfm": "^4.0.1",
     "smol-toml": "^1.9.1",
     "zod": "^4.6.7"
   },
@@ -55,7 +49,13 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "js-yaml": "^5.2.2",
+    "lucide-react": "^0.468.0",
     "playwright-core": "^1.61.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-breaks": "^4.0.0",
+    "remark-gfm": "^4.0.1",
     "typescript": "^5.7.2",
     "vite": "^7.3.6",
     "vitest": "^3.2.7"
@@ -86,7 +86,8 @@
     },
     "files": [
       "out/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/**/*.map"
     ],
     "extraResources": [
       {
@@ -99,6 +100,10 @@
       }
     ],
     "mac": {
+      "electronLanguages": [
+        "en",
+        "zh_CN"
+      ],
       "category": "public.app-category.utilities",
       "icon": "build/icon.icns",
       "forceCodeSigning": true,
@@ -136,7 +141,11 @@
     "deb": {
       "artifactName": "${productName}-${version}-${arch}.deb"
     },
-    "beforePack": "scripts/prepare-native.cjs"
+    "beforePack": "scripts/prepare-native.cjs",
+    "electronLanguages": [
+      "en-US",
+      "zh-CN"
+    ]
   },
   "productName": "DiskCollie",
   "repository": {
