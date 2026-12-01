@@ -25,6 +25,7 @@ export async function verifyResourceEfficiency(application, page, profile) {
     await page.waitForFunction(() => window.__sampleProbe.timers.size === 1)
     await page.waitForFunction(() => window.__sampleProbe.ticks > 0)
     for (const action of ['hide', 'minimize']) {
+      console.log(`Resource efficiency: ${action} must stop sampling`)
       await application.evaluate(({ BrowserWindow }, action) => BrowserWindow.getAllWindows()[0][action](), action)
       // A truly hidden window may stop requestAnimationFrame entirely.
       await page.waitForFunction(() => window.__sampleProbe.timers.size === 0, undefined, { polling: 100 })

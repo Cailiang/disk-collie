@@ -27,9 +27,14 @@ jobs:
         run: npx vite-node scripts/startup-windows-native-smoke.ts
       - run: npm run build
       - run: node scripts/native-smoke.mjs
+      - name: Install Linux window manager
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends openbox x11-utils
       - name: Real Electron smoke
         if: runner.os != 'Linux'
         run: npm run electron:smoke
       - name: Real Electron smoke (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum npm run electron:smoke
+        run: xvfb-run --auto-servernum bash scripts/electron-linux-smoke.sh
