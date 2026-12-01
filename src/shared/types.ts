@@ -257,6 +257,8 @@ export interface OverviewMetrics {
   diagnostics: string[]
 }
 
+export type ProcessMetrics = Pick<OverviewMetrics, 'collectedAt' | 'cpu' | 'memory' | 'processes' | 'diagnostics'>
+
 export interface ScanResult {
   scanId: string
   startedAt: string
@@ -378,6 +380,7 @@ export interface DiskCollieApi extends DiskCollieAgentApi, DiskCollieSettingsApi
   checkForUpdates: () => Promise<AppUpdateState>
   installUpdate: () => Promise<void>
   getOverviewMetrics: () => Promise<OverviewMetrics>
+  getProcessMetrics: () => Promise<ProcessMetrics>
   copyOverviewProcessName: (name: string) => Promise<void>
   copyOverviewProcessPid: (pid: number) => Promise<void>
   terminateOverviewProcess: (input: { pid: number; force: boolean }) => Promise<void>

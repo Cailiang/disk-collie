@@ -1,5 +1,5 @@
 import {ArrowLeft,ArrowUpRight,Check,CheckCircle2,ChevronDown,Clock3,LoaderCircle,RotateCcw,Settings2,Sparkles,X} from 'lucide-react'
-import {createContext,useCallback,useContext,useEffect,useRef,useState} from 'react'
+import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react'
 import type {AgentProcessContext,AgentRunRecord} from '../../shared/agent-types'
 import type {AgentViewKey} from './agent-ui/Shell'
 import {useI18n} from './i18n'
@@ -51,20 +51,24 @@ export function AiTaskProvider({configured,visibleRunId,origin,start,onRun,onOpe
     document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape)
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}
   },[open])
-  const viewTask=(task:AiTask):void=>{if(!task.run)return;update((items)=>items.map((item)=>item.id===task.id?{...item,read:true}:item));setOpen(false);latest.current.onOpen(task.run,task.origin)}
-  const request=(input:AiRequest):void=>{
+  const viewTask=useCallback((task:AiTask):void=>{if(!task.run)return;update((items)=>items.map((item)=>item.id===task.id?{...item,read:true}:item));setOpen(false);latest.current.onOpen(task.run,task.origin)},[update])
+  const request=useCallback((input:AiRequest):void=>{
     const existing=current.current.find((task)=>task.key===input.key&&task.phase!=='cancelled')
     if(existing){const changed={...existing,origin:latest.current.origin()};update((items)=>items.map((task)=>task.id===existing.id?changed:task));if(existing.phase==='ready')viewTask(changed);else setOpen(true);return}
     const task:AiTask={...input,id:crypto.randomUUID(),origin:latest.current.origin(),phase:latest.current.configured?'queued':'needs-provider',run:null,message:'',read:false}
     update((items)=>[...items,task]);setOpen(true)
-  }
+  },[update,viewTask])
+  const toggle=useCallback(()=>setOpen(previous=>!previous),[])
+  const show=useCallback(()=>setOpen(true),[])
+  const find=useCallback((key:string)=>tasks.find(task=>task.key===key&&task.phase!=='cancelled'),[tasks])
+  const context=useMemo(()=>({tasks,open,toggle,request,find,show}),[tasks,open,toggle,request,find,show])
   const cancel=(task:AiTask):void=>{controllers.current.get(task.id)?.abort();if(task.run&&window.diskCollie)void window.diskCollie.cancelAgentRun(task.run.id).catch(()=>undefined);update((items)=>items.map((item)=>item.id===task.id?{...item,phase:'cancelled',read:true}:item))}
   const retry=(task:AiTask):void=>{update((items)=>items.map((item)=>item.id===task.id?{...item,phase:configured?'queued':'needs-provider',message:'',run:null,read:false}:item));setOpen(true)}
   const pending=tasks.filter((task)=>['queued','preparing','running'].includes(task.phase)).length,unread=tasks.filter((task)=>task.phase==='ready'&&!task.read).length
   const originName=(value:AgentViewKey):string=>t(`nav.${value==='overview'?'home':value==='health'?'cleanup':value}`)
-  return <Context.Provider value={{tasks,open,toggle:()=>setOpen(!open),request,find:(key)=>tasks.find((task)=>task.key===key&&task.phase!=='cancelled'),show:()=>setOpen(true)}}>{children}
+  return <Context.Provider value={context}>{children}
     {open&&tasks.length>0&&<aside ref={panel} className="ai-task-hub" aria-label={t('tasks.title')}>
-      {open&&<section className="ai-task-panel"><header><div><Sparkles size={16}/><strong>{t('tasks.title')}</strong></div><button className="icon-button" aria-label={t('tasks.minimize')} onClick={()=>setOpen(false)}><ChevronDown size={17}/></button></header><div className="ai-task-list">{[...tasks].reverse().map((task)=><article key={task.id} className={`ai-task-row phase-${task.phase}`} data-task-key={task.key}><span className="ai-task-status">{['preparing','running'].includes(task.phase)?<LoaderCircle className="spinner" size={17}/>:task.phase==='ready'?<CheckCircle2 size={17}/>:task.phase==='needs-provider'?<Settings2 size={17}/>:<Clock3 size={17}/>}</span><div className="ai-task-copy"><strong title={task.title}>{task.title}</strong><small>{originName(task.origin.source)} · {t(`tasks.${task.phase}`)}{task.phase==='ready'&&!task.read&&<i>{t('tasks.new')}</i>}</small>{task.message&&<p>{task.message}</p>}<div className="ai-task-actions">{task.phase==='needs-provider'?<button onClick={()=>{setOpen(false);latest.current.onConfigure(task.origin)}}>{t('tasks.configure')}<Settings2 size={12}/></button>:task.run&&task.phase!=='cancelled'?<button onClick={()=>viewTask(task)}>{t(task.phase==='ready'?'tasks.view':'tasks.progress')}<ArrowUpRight size={12}/></button>:null}{['failed','cancelled'].includes(task.phase)&&<button onClick={()=>retry(task)}><RotateCcw size={12}/>{t('common.retry')}</button>}</div></div><button className="icon-button" aria-label={t(['ready','failed','cancelled'].includes(task.phase)?'tasks.dismiss':'tasks.cancel')} onClick={()=>['ready','failed','cancelled'].includes(task.phase)?update((items)=>items.filter((item)=>item.id!==task.id)):cancel(task)}><X size={14}/></button></article>)}</div><footer>{t('tasks.stay')}</footer></section>}
+      {open&&<section className="ai-task-panel"><header><div><Sparkles size={16}/><strong>{t('tasks.title')}</strong></div><button className="icon-button" aria-label={t('tasks.minimize')} onClick={()=>setOpen(false)}><ChevronDown size={17}/></button></header><div className="ai-task-list">{[...tasks].reverse().map((task)=><article key={task.id} className={`ai-task-row phase-${task.phase}`} data-task-key={task.key}><span className="ai-task-status">{['preparing','running'].includes(task.phase)?<Clock3 size={17}/>:task.phase==='ready'?<CheckCircle2 size={17}/>:task.phase==='needs-provider'?<Settings2 size={17}/>:<Clock3 size={17}/>}</span><div className="ai-task-copy"><strong title={task.title}>{task.title}</strong><small>{originName(task.origin.source)} · {t(`tasks.${task.phase}`)}{task.phase==='ready'&&!task.read&&<i>{t('tasks.new')}</i>}</small>{task.message&&<p>{task.message}</p>}<div className="ai-task-actions">{task.phase==='needs-provider'?<button onClick={()=>{setOpen(false);latest.current.onConfigure(task.origin)}}>{t('tasks.configure')}<Settings2 size={12}/></button>:task.run&&task.phase!=='cancelled'?<button onClick={()=>viewTask(task)}>{t(task.phase==='ready'?'tasks.view':'tasks.progress')}<ArrowUpRight size={12}/></button>:null}{['failed','cancelled'].includes(task.phase)&&<button onClick={()=>retry(task)}><RotateCcw size={12}/>{t('common.retry')}</button>}</div></div><button className="icon-button" aria-label={t(['ready','failed','cancelled'].includes(task.phase)?'tasks.dismiss':'tasks.cancel')} onClick={()=>['ready','failed','cancelled'].includes(task.phase)?update((items)=>items.filter((item)=>item.id!==task.id)):cancel(task)}><X size={14}/></button></article>)}</div><footer>{t('tasks.stay')}</footer></section>}
 
     </aside>}
       <span className="sr-only" role="status" aria-live="polite">{unread?t('tasks.unread',{count:unread}):pending?t('tasks.active',{count:pending}):''}</span>
@@ -74,10 +78,10 @@ export function AiTaskToolbar():React.JSX.Element|null {
   const {t}=useI18n(),{tasks,open,toggle}=useAiTasks()
   if(!tasks.length)return null
   const pending=tasks.filter((task)=>['queued','preparing','running'].includes(task.phase)).length,unread=tasks.filter((task)=>task.phase==='ready'&&!task.read).length
-  return <button className={`ai-task-launcher ${unread?'has-unread':''}`} aria-expanded={open} aria-label={t('tasks.open')} onClick={toggle}>{pending?<LoaderCircle className="spinner" size={15}/>:unread?<CheckCircle2 size={15}/>:<Sparkles size={15}/>}<span>{t('tasks.title')}</span>{pending>0&&<b>{pending}</b>}{unread>0&&<b className="ai-task-unread">{t('tasks.unread',{count:unread})}</b>}</button>
+  return <button className={`ai-task-launcher ${unread?'has-unread':''}`} aria-expanded={open} aria-label={t('tasks.open')} onClick={toggle}>{pending?<Clock3 size={15}/>:unread?<CheckCircle2 size={15}/>:<Sparkles size={15}/>}<span>{t('tasks.title')}</span>{pending>0&&<b>{pending}</b>}{unread>0&&<b className="ai-task-unread">{t('tasks.unread',{count:unread})}</b>}</button>
 }
 export function AiActionButton({request,label,size=15}:{request:AiRequest;label?:string;size?:number}):React.JSX.Element {
   const {t}=useI18n(),queue=useAiTasks(),task=queue.find(request.key)
   const busy=task&&['queued','preparing','running'].includes(task.phase)
-  return <button className={`icon-button ai-action ${task?'is-'+task.phase:''}`} data-ai-key={request.key} data-ai-state={task?.phase||'idle'} data-tooltip={t(task?`tasks.tip.${task.phase}`:'file.ask')} aria-label={`${label||t('file.ask')} ${request.title}`} aria-busy={Boolean(busy)} onClick={()=>queue.request(request)}>{busy?<LoaderCircle className="spinner" size={size}/>:task?.phase==='ready'?<Check size={size}/>:task?.phase==='needs-provider'?<Settings2 size={size}/>:<Sparkles size={size}/>}</button>
+  return <button className={`icon-button ai-action ${task?'is-'+task.phase:''}`} data-ai-key={request.key} data-ai-state={task?.phase||'idle'} data-tooltip={t(task?`tasks.tip.${task.phase}`:'file.ask')} aria-label={`${label||t('file.ask')} ${request.title}`} aria-busy={Boolean(busy)} onClick={()=>queue.request(request)}>{busy?<Clock3 size={size}/>:task?.phase==='ready'?<Check size={size}/>:task?.phase==='needs-provider'?<Settings2 size={size}/>:<Sparkles size={size}/>}</button>
 }

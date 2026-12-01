@@ -5,7 +5,8 @@ import { promisify } from 'node:util'
 import type {
   OverviewHealthIssue,
   OverviewMetrics,
-  OverviewProcess
+  OverviewProcess,
+  ProcessMetrics
 } from '../shared/types'
 import { parseDiskFree, parseMacVolumeCapacity } from './parsers'
 
@@ -311,6 +312,42 @@ export class OverviewMonitor {
   private batteryDetails: TimedCache<BatteryDetails> | null = null
   private osVersionValue: string | null = null
   private inFlight: Promise<OverviewMetrics> | null = null
+  private processesInFlight: Promise<ProcessMetrics> | null = null
+
+  async collectProcesses(): Promise<ProcessMetrics> {
+    if (this.processesInFlight) return this.processesInFlight
+    const request = this.collectProcessSnapshot()
+    this.processesInFlight = request
+    try {
+      return await request
+    } finally {
+      if (this.processesInFlight === request) this.processesInFlight = null
+    }
+  }
+
+  private async collectProcessSnapshot(): Promise<ProcessMetrics> {
+    const diagnostics: string[] = []
+    const now = Date.now()
+    const currentCpu = cpuTicks(os.cpus())
+    const usagePercent = calculateCpuUsage(this.previousCpu, currentCpu)
+    this.previousCpu = currentCpu
+    const totalBytes = os.totalmem()
+    const [memoryOutput, processOutput] = await Promise.all([
+      optionalCommand(diagnostics, 'overview.memory.unavailable', '/usr/bin/vm_stat', [], 3_000),
+      optionalCommand(diagnostics, 'overview.processes.unavailable', '/bin/ps', ['-axo', 'pid=,user=,%cpu=,%mem=,rss=,comm='], 3_000)
+    ])
+    const parsedMemory = parseVmStat(memoryOutput, totalBytes)
+    if (!parsedMemory && !diagnostics.includes('overview.memory.unavailable')) diagnostics.push('overview.memory.invalid')
+    const availableBytes = os.freemem()
+    const load = os.loadavg()
+    return {
+      collectedAt: new Date(now).toISOString(),
+      cpu: { usagePercent, loadAverage: [load[0] ?? 0, load[1] ?? 0, load[2] ?? 0] },
+      memory: parsedMemory ?? { totalBytes, usedBytes: Math.max(0, totalBytes - availableBytes), availableBytes, usedPercent: totalBytes ? round((totalBytes - availableBytes) / totalBytes * 100) : 0 },
+      processes: parseProcesses(processOutput),
+      diagnostics
+    }
+  }
 
   async collect(): Promise<OverviewMetrics> {
     if (this.inFlight) return this.inFlight
@@ -326,23 +363,18 @@ export class OverviewMonitor {
   private async collectSnapshot(): Promise<OverviewMetrics> {
     const diagnostics: string[] = []
     const now = Date.now()
-    const currentCpu = cpuTicks(os.cpus())
-    const cpuUsage = calculateCpuUsage(this.previousCpu, currentCpu)
-    this.previousCpu = currentCpu
-    const memoryTotal = os.totalmem()
-    const [diskOutput, diskCapacityOutput, memoryOutput, interfaceName, networkOutput, batteryOutput, batteryDetails, gpuOutput, thermalOutput, processOutput] = await Promise.all([
+    const [diskOutput, diskCapacityOutput, live, interfaceName, networkOutput, batteryOutput, batteryDetails, gpuOutput, thermalOutput] = await Promise.all([
       optionalCommand(diagnostics, 'overview.disk.unavailable', '/bin/df', ['-k', '/']),
       process.platform === 'darwin'
         ? optionalCommand(diagnostics, 'overview.disk.capacity-unavailable', '/usr/bin/osascript', ['-l', 'JavaScript', '-e', MAC_VOLUME_CAPACITY_SCRIPT], undefined, 'stderr')
         : Promise.resolve(''),
-      optionalCommand(diagnostics, 'overview.memory.unavailable', '/usr/bin/vm_stat', []),
+      this.collectProcesses(),
       this.collectDefaultInterface(diagnostics, now),
       optionalCommand(diagnostics, 'overview.network.counters-unavailable', '/usr/sbin/netstat', ['-ibn']),
       optionalCommand(diagnostics, 'overview.battery.unavailable', '/usr/bin/pmset', ['-g', 'batt']),
       this.collectBatteryDetails(diagnostics, now),
       optionalCommand(diagnostics, 'overview.gpu.unavailable', '/usr/sbin/ioreg', ['-r', '-d', '1', '-w', '0', '-c', 'IOAccelerator']),
-      optionalCommand(diagnostics, 'overview.thermal.unavailable', '/usr/bin/pmset', ['-g', 'therm']),
-      optionalCommand(diagnostics, 'overview.processes.unavailable', '/bin/ps', ['-axo', 'pid=,user=,%cpu=,%mem=,rss=,comm='])
+      optionalCommand(diagnostics, 'overview.thermal.unavailable', '/usr/bin/pmset', ['-g', 'therm'])
     ])
 
     if (!this.hardware) this.hardware = await this.collectHardware(diagnostics)
@@ -378,25 +410,15 @@ export class OverviewMonitor {
     this.previousNetwork = networkCounter
     this.previousNetworkAt = now
 
-    const parsedMemory = parseVmStat(memoryOutput, memoryTotal)
-    if (!parsedMemory && !diagnostics.includes('overview.memory.unavailable')) {
-      diagnostics.push('overview.memory.invalid')
-    }
-    const fallbackAvailable = os.freemem()
-    const memory = parsedMemory ?? {
-      totalBytes: memoryTotal,
-      usedBytes: Math.max(0, memoryTotal - fallbackAvailable),
-      availableBytes: fallbackAvailable,
-      usedPercent: memoryTotal ? round((memoryTotal - fallbackAvailable) / memoryTotal * 100) : 0
-    }
+    const { cpu, memory, processes } = live
+    diagnostics.push(...live.diagnostics)
     const battery = parseBattery(batteryOutput)
     battery.cycleCount = batteryDetails.cycleCount
     battery.healthPercent = batteryDetails.healthPercent
     const thermal = parseThermal(thermalOutput)
     const uptimeSeconds = os.uptime()
-    const loadAverage = os.loadavg()
     const health = calculateOverviewHealth({
-      cpuPercent: cpuUsage,
+      cpuPercent: cpu.usagePercent,
       memoryPercent: memory.usedPercent,
       diskUsedPercent: disk.usedPercent,
       thermalLimited: thermal.state === 'limited',
@@ -415,10 +437,7 @@ export class OverviewMonitor {
         logicalCores: os.cpus().length
       },
       health,
-      cpu: {
-        usagePercent: cpuUsage,
-        loadAverage: [loadAverage[0] ?? 0, loadAverage[1] ?? 0, loadAverage[2] ?? 0]
-      },
+      cpu,
       gpu: parseGpu(gpuOutput),
       memory,
       disk,
@@ -429,7 +448,7 @@ export class OverviewMonitor {
       },
       battery,
       thermal,
-      processes: parseProcesses(processOutput),
+      processes,
       diagnostics: [...new Set(diagnostics)]
     }
   }

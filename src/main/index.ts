@@ -115,7 +115,7 @@ import {
 } from './terminal-fixes'
 import { AppStorage } from './app-storage'
 import { APP_CACHE_LIMIT_BYTES } from '../shared/app-storage'
-import { shouldKeepWindowInTray } from './window-lifecycle'
+import { observeWindowVisibility, shouldKeepWindowInTray } from './window-lifecycle'
 
 const execFileAsync = promisify(execFile)
 app.setName('DiskCollie')
@@ -1043,13 +1043,9 @@ function createWindow(): void {
     }
   })
   mainWindow = window
-  const notifyVisibility = (): void => {
-    if (!window.webContents.isDestroyed()) window.webContents.send('diskcollie:window:visibility', window.isVisible() && !window.isMinimized())
-  }
-  window.on('show', notifyVisibility)
-  window.on('hide', notifyVisibility)
-  window.on('minimize', notifyVisibility)
-  window.on('restore', notifyVisibility)
+  const stopVisibility = observeWindowVisibility(window, visible => {
+    if (!window.webContents.isDestroyed()) window.webContents.send('diskcollie:window:visibility', visible)
+  })
 
   window.once('ready-to-show', () => window.show())
   window.on('close', (event) => {
@@ -1060,6 +1056,7 @@ function createWindow(): void {
     }
   })
   window.on('closed', () => {
+    stopVisibility()
     if (mainWindow === window) mainWindow = null
   })
 
@@ -1606,6 +1603,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('diskcollie:update:check', () => checkForAppUpdate())
   ipcMain.handle('diskcollie:update:install', () => installAppUpdate())
   ipcMain.handle('diskcollie:overview:get', () => process.platform === 'darwin' ? overviewMonitor.collect() : collectPortableOverview())
+  ipcMain.handle('diskcollie:processes:get', () => process.platform === 'darwin' ? overviewMonitor.collectProcesses() : collectPortableOverview())
   ipcMain.handle('diskcollie:overview:process-copy-name', (_event, name: unknown) => {
     clipboard.writeText(validateOverviewProcessName(name))
   })

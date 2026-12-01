@@ -1,13 +1,13 @@
 import {useMessages} from './Messages'
 import { LoaderCircle, Activity, ArrowDown, ArrowUp, Copy, MoreHorizontal, Pause, Play, Search, Sparkles, Square } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { OverviewMetrics, OverviewProcess } from '../../shared/types'
+import type { ProcessMetrics, OverviewProcess } from '../../shared/types'
 import {AiActionButton} from './AiTasks'
 import {usageSeverity} from '../../shared/device-health'
 import { StorageDialog } from './StorageWorkspace'
 import { useI18n } from './i18n'
 
-type Sort='name'|'pid'|'cpuPercent'|'memoryBytes'
+import {processRows,type ProcessSort as Sort} from './process-list'
 const iconCache=new Map<string,string|null>()
 function ProcessLogo({process}:{process:OverviewProcess}):React.JSX.Element {
   const ref=useRef<HTMLSpanElement>(null),[icon,setIcon]=useState<string|null>(iconCache.get(process.command)||null)
@@ -20,7 +20,7 @@ function ProcessLogo({process}:{process:OverviewProcess}):React.JSX.Element {
   },[process.command])
   return <span ref={ref} className="process-logo">{icon?<img src={icon} alt=""/>:<Activity size={18}/>}</span>
 }
-export function ProcessWorkspace({metrics,paused,error,onPause,onAsk,onCopyName,onCopyPid,onTerminate,entry}:{metrics:OverviewMetrics|null;paused:boolean;error:string|null;onPause:(paused:boolean)=>void;onAsk:(p:OverviewProcess)=>void;onCopyName:(name:string)=>void;onCopyPid:(pid:number)=>void;onTerminate:(p:OverviewProcess,force:boolean)=>Promise<boolean>;entry?:{sort:'cpuPercent'|'memoryBytes';token:number}|null}):React.JSX.Element {
+export function ProcessWorkspace({metrics,paused,error,onPause,onCopyName,onCopyPid,onTerminate,entry}:{metrics:ProcessMetrics|null;paused:boolean;error:string|null;onPause:(paused:boolean)=>void;onCopyName:(name:string)=>void;onCopyPid:(pid:number)=>void;onTerminate:(p:OverviewProcess,force:boolean)=>Promise<boolean>;entry?:{sort:'cpuPercent'|'memoryBytes';token:number}|null}):React.JSX.Element {
   const {t,locale}=useI18n(),{show}=useMessages()
   useEffect(()=>{if(error)show({message:error,tone:'error'})},[error,show])
   const [query,setQuery]=useState(''),[sort,setSort]=useState<Sort>('cpuPercent'),[ascending,setAscending]=useState(false)
@@ -37,9 +37,10 @@ export function ProcessWorkspace({metrics,paused,error,onPause,onAsk,onCopyName,
     document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape)
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}
   },[menu])
-  const processes=useMemo(()=>(frozen||metrics?.processes||[]).filter((p)=>(scope==='all'||(scope==='system')===p.isSystem)&&`${p.name} ${p.pid} ${p.command}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>{const value=sort==='name'?a.name.localeCompare(b.name):a[sort]-b[sort];return ascending?value:-value}),[frozen,metrics,query,sort,ascending,scope])
-  const percent=(n:number):string=>`${new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(n)}%`
-  const memory=(n:number):string=>`${new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(n/1024**(n>=1024**3?3:2))} ${n>=1024**3?'GB':'MB'}`
+  const processes=useMemo(()=>processRows(metrics?.processes||[],frozen,query,scope,sort,ascending),[frozen,metrics?.processes,query,sort,ascending,scope])
+  const number = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits:1}), [locale])
+  const percent=(n:number):string=>`${number.format(n)}%`
+  const memory=(n:number):string=>`${number.format(n/1024**(n>=1024**3?3:2))} ${n>=1024**3?'GB':'MB'}`
   const sortHeader=(key:Sort,label:string):React.ReactNode=><th scope="col" aria-sort={sort===key?ascending?'ascending':'descending':'none'}><button onClick={()=>{if(sort===key)setAscending(!ascending);else{setSort(key);setAscending(key==='name')}}}>{label}{sort===key&&(ascending?<ArrowUp size={12}/>:<ArrowDown size={12}/>)}</button></th>
   return <div className="space-workspace space-processes"><header className="space-heading"><div><h1>{t('process.title')}</h1></div><div className="space-process-metrics"><span>CPU <b>{percent(metrics?.cpu.usagePercent||0)}</b></span><span>{t('process.memory')} <b>{memory(metrics?.memory.usedBytes||0)}</b></span><button className="space-button" onClick={()=>onPause(!paused)}>{paused?<Play size={15}/>:<Pause size={15}/>} {t(paused?'process.resume':'process.pause')}</button></div></header>
     <div className="space-toolbar"><label className="space-search"><Search size={16}/><input type="search" placeholder={t('process.search')} aria-label={t('process.search')} value={query} onChange={(e)=>setQuery(e.target.value)}/></label><div className="space-segmented" role="group" aria-label={t('compact.processScope')}>{['all','user','system'].map((s)=><button className={scope===s?'is-active':''} key={s} onClick={()=>setScope(s)}>{t(`compact.${s}`)}</button>)}</div><span>{processes.length} · {t(paused?'process.paused':'process.live')}</span></div>

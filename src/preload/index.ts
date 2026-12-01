@@ -81,6 +81,7 @@ const api: DiskCollieApi = {
   checkForUpdates: () => ipcRenderer.invoke('diskcollie:update:check'),
   installUpdate: () => ipcRenderer.invoke('diskcollie:update:install'),
   getOverviewMetrics: () => ipcRenderer.invoke('diskcollie:overview:get'),
+  getProcessMetrics: () => ipcRenderer.invoke('diskcollie:processes:get'),
   copyOverviewProcessName: (name) => ipcRenderer.invoke('diskcollie:overview:process-copy-name', name),
   copyOverviewProcessPid: (pid) => ipcRenderer.invoke('diskcollie:overview:process-copy-pid', pid),
   terminateOverviewProcess: (input) => ipcRenderer.invoke('diskcollie:overview:process-terminate', input),

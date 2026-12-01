@@ -1,0 +1,720 @@
+{
+  "platform": "darwin",
+  "architecture": "x64",
+  "os": "25.6.0",
+  "liveHoverVerified": true,
+  "durationMs": 10000,
+  "note": "Fresh profiles, live host processes, local mock AI (one HTTP response; no model computation). Each phase settles 3s then measures durationMs. Hidden phase follows paused refresh. CPU sums Electron processes (one core = 100%); native and command subprocesses excluded. Renderer profiling only when DISKCOLLIE_PERF_PROFILE is set. No performance thresholds; compare on same host without concurrent builds.",
+  "samples": [
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "processes",
+      "cpuPercent": 13.00373774212277,
+      "rssMiB": 413.859375,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 8.985605585785777,
+          "rssMiB": 168.484375
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 1.6840110436350828,
+          "rssMiB": 60.73046875
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.015503277024934358,
+          "rssMiB": 20.90234375
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 2.3186178356769767,
+          "rssMiB": 163.7421875
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.169835,
+        "ScriptDuration": 0.04034499999999999,
+        "LayoutDuration": 0.029627999999999998,
+        "RecalcStyleDuration": 0.013706,
+        "LayoutCount": 9,
+        "RecalcStyleCount": 9
+      },
+      "animations": []
+    },
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "filtered",
+      "cpuPercent": 1.654928706470239,
+      "rssMiB": 417.5078125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.6072818420935058,
+          "rssMiB": 169.984375
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.628286341329687,
+          "rssMiB": 60.60546875
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.90234375
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.4193605230470461,
+          "rssMiB": 166.015625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.02002100000000001,
+        "ScriptDuration": 0.005475000000000008,
+        "LayoutDuration": 0.002373,
+        "RecalcStyleDuration": 0.0007600000000000003,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "ai-running",
+      "cpuPercent": 2.0146779344324965,
+      "rssMiB": 403.1640625,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.7212637340608138,
+          "rssMiB": 149.9296875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.5334881400191843,
+          "rssMiB": 69.56640625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.91015625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.7599260603524985,
+          "rssMiB": 162.7578125
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.037833000000000006,
+        "ScriptDuration": 0.004919999999999994,
+        "LayoutDuration": 0.002113999999999991,
+        "RecalcStyleDuration": 0.0009320000000000023,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "ai-unread",
+      "cpuPercent": 1.0591802816103353,
+      "rssMiB": 408.0859375,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.30611245626520567,
+          "rssMiB": 152.21484375
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.4239779452535673,
+          "rssMiB": 69.5625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.91015625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.3290898800915623,
+          "rssMiB": 165.3984375
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.017101000000000033,
+        "ScriptDuration": 0.004677000000000001,
+        "LayoutDuration": 0.0018869999999999998,
+        "RecalcStyleDuration": 0.0007660000000000028,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "paused",
+      "cpuPercent": 0.19769679314039038,
+      "rssMiB": 407.46875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.11255124305126164,
+          "rssMiB": 151.3046875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.04838474092986051,
+          "rssMiB": 69.53125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.012333561311184875,
+          "rssMiB": 20.94140625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.02442724784808335,
+          "rssMiB": 165.69140625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0007369999999999877,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    },
+    {
+      "iteration": 1,
+      "version": "1.0.51",
+      "phase": "hidden",
+      "cpuPercent": 0.11678776331147717,
+      "rssMiB": 407.54296875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.07446394184783542,
+          "rssMiB": 151.328125
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.021566660382181524,
+          "rssMiB": 69.5078125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.0031280651990837154,
+          "rssMiB": 20.94140625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.017629095882376506,
+          "rssMiB": 165.765625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0006890000000000507,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "processes",
+      "cpuPercent": 8.902674957393003,
+      "rssMiB": 417.0703125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 5.905262482559825,
+          "rssMiB": 168.8671875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 1.048562741916345,
+          "rssMiB": 60.39453125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.02006694447487708,
+          "rssMiB": 20.875
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 1.9287827884419555,
+          "rssMiB": 166.93359375
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.142922,
+        "ScriptDuration": 0.030857,
+        "LayoutDuration": 0.029420999999999996,
+        "RecalcStyleDuration": 0.014233,
+        "LayoutCount": 8,
+        "RecalcStyleCount": 8
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "filtered",
+      "cpuPercent": 1.4338437802864197,
+      "rssMiB": 422.328125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.4092684009803392,
+          "rssMiB": 170.03515625
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.5081545236057732,
+          "rssMiB": 60.00390625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.875
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.5164208557003074,
+          "rssMiB": 171.4140625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.018342999999999998,
+        "ScriptDuration": 0.004854000000000004,
+        "LayoutDuration": 0.0018460000000000004,
+        "RecalcStyleDuration": 0.0006090000000000019,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "ai-running",
+      "cpuPercent": 1.3998005614411384,
+      "rssMiB": 408.125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.4172616981305724,
+          "rssMiB": 152.78515625
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.4612665665585647,
+          "rssMiB": 68.53515625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.8828125
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.5212722967520014,
+          "rssMiB": 165.921875
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.025017999999999985,
+        "ScriptDuration": 0.004935000000000009,
+        "LayoutDuration": 0.0016209999999999974,
+        "RecalcStyleDuration": 0.0006180000000000005,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "ai-unread",
+      "cpuPercent": 1.1666039793999383,
+      "rssMiB": 410.78515625,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.3803900086341569,
+          "rssMiB": 152.91796875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.468134649776684,
+          "rssMiB": 68.55859375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.8828125
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.3180793209890975,
+          "rssMiB": 168.42578125
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.015801999999999927,
+        "ScriptDuration": 0.004947000000000007,
+        "LayoutDuration": 0.0017279999999999934,
+        "RecalcStyleDuration": 0.0005940000000000042,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "paused",
+      "cpuPercent": 0.19548543030952448,
+      "rssMiB": 409.5234375,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.11013545204554788,
+          "rssMiB": 152.921875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.046842546618648256,
+          "rssMiB": 68.50390625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.009714306659553038,
+          "rssMiB": 20.91015625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.028793124985775288,
+          "rssMiB": 167.1875
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0008630000000000582,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    },
+    {
+      "iteration": 2,
+      "version": "1.0.51",
+      "phase": "hidden",
+      "cpuPercent": 0.12608050857161643,
+      "rssMiB": 409.5859375,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.08277094430644957,
+          "rssMiB": 152.94921875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.020260440056656108,
+          "rssMiB": 68.5234375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.004178028585931072,
+          "rssMiB": 20.91015625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.018871095622579662,
+          "rssMiB": 167.203125
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0007030000000000092,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "processes",
+      "cpuPercent": 9.274443658770815,
+      "rssMiB": 415.35546875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 6.145399220451249,
+          "rssMiB": 168.37890625
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 1.112394327632396,
+          "rssMiB": 60.11328125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.019859365573864612,
+          "rssMiB": 20.97265625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 1.9967907451133056,
+          "rssMiB": 165.890625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.141823,
+        "ScriptDuration": 0.031213000000000005,
+        "LayoutDuration": 0.025058,
+        "RecalcStyleDuration": 0.011444,
+        "LayoutCount": 10,
+        "RecalcStyleCount": 10
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "filtered",
+      "cpuPercent": 1.4223537063713012,
+      "rssMiB": 420.5859375,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.41582690226673974,
+          "rssMiB": 169.5546875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.5270079468068457,
+          "rssMiB": 59.83203125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.97265625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.47951885729771593,
+          "rssMiB": 170.2265625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.019022999999999984,
+        "ScriptDuration": 0.005132999999999999,
+        "LayoutDuration": 0.002447999999999999,
+        "RecalcStyleDuration": 0.0009410000000000009,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "ai-running",
+      "cpuPercent": 1.5631114059920435,
+      "rssMiB": 408.10546875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.4279924097710717,
+          "rssMiB": 153.1015625
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.43985748650223877,
+          "rssMiB": 68.5234375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.98046875
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.6952615097187329,
+          "rssMiB": 165.5
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.03422400000000003,
+        "ScriptDuration": 0.004627000000000006,
+        "LayoutDuration": 0.0017140000000000002,
+        "RecalcStyleDuration": 0.0007530000000000002,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "ai-unread",
+      "cpuPercent": 0.9670806403641978,
+      "rssMiB": 412.05078125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.3253718048829816,
+          "rssMiB": 154.23046875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.3499975613405216,
+          "rssMiB": 68.5703125
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "rssMiB": 20.98046875
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.29171127414069464,
+          "rssMiB": 168.26953125
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.014828999999999981,
+        "ScriptDuration": 0.004715999999999998,
+        "LayoutDuration": 0.0011909999999999976,
+        "RecalcStyleDuration": 0.000337999999999998,
+        "LayoutCount": 4,
+        "RecalcStyleCount": 4
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "paused",
+      "cpuPercent": 0.20084675821984244,
+      "rssMiB": 410.078125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.12123560849703575,
+          "rssMiB": 152.26171875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.04450269265825571,
+          "rssMiB": 68.5234375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.010193745005933381,
+          "rssMiB": 21.00390625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.02491471205861758,
+          "rssMiB": 168.2890625
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0008939999999999504,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    },
+    {
+      "iteration": 3,
+      "version": "1.0.51",
+      "phase": "hidden",
+      "cpuPercent": 0.13454024704385523,
+      "rssMiB": 410.125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.08975346693810346,
+          "rssMiB": 152.26953125
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.022078553281322646,
+          "rssMiB": 68.54296875
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.0038879842582317894,
+          "rssMiB": 21.00390625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.018820242566197323,
+          "rssMiB": 168.30859375
+        }
+      ],
+      "renderer": {
+        "TaskDuration": 0.0007350000000000412,
+        "ScriptDuration": 0,
+        "LayoutDuration": 0,
+        "RecalcStyleDuration": 0,
+        "LayoutCount": 0,
+        "RecalcStyleCount": 0
+      },
+      "animations": []
+    }
+  ],
+  "median": {
+    "processes": {
+      "cpuPercent": 9.274443658770815,
+      "rssMiB": 415.35546875
+    },
+    "filtered": {
+      "cpuPercent": 1.4338437802864197,
+      "rssMiB": 420.5859375
+    },
+    "ai-running": {
+      "cpuPercent": 1.5631114059920435,
+      "rssMiB": 408.10546875
+    },
+    "ai-unread": {
+      "cpuPercent": 1.0591802816103353,
+      "rssMiB": 410.78515625
+    },
+    "paused": {
+      "cpuPercent": 0.19769679314039038,
+      "rssMiB": 409.5234375
+    },
+    "hidden": {
+      "cpuPercent": 0.12608050857161643,
+      "rssMiB": 409.5859375
+    }
+  }
+}

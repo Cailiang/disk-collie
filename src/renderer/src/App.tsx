@@ -1,11 +1,11 @@
 import {MessageProvider,useMessages} from './Messages'
 import type { StorageView } from './StorageWorkspace'
-import { HomeWorkspace } from './HomeWorkspace'
+import { HomeWorkspace as HomeWorkspaceContent } from './HomeWorkspace'
 import { useWindowVisible } from './use-window-visible'
 import { AiTaskProvider, type AiTask, type AiTaskOrigin } from './AiTasks'
 import { GlobalTooltips } from './GlobalTooltips'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentPresentation,
   AgentProcessContext,
@@ -38,6 +38,7 @@ import type {
   InstalledApplication,
   OverviewMetrics,
   OverviewProcess,
+  ProcessMetrics,
   ScanCandidate,
   ScanProgress,
   ScanResult,
@@ -79,8 +80,9 @@ import { isActionableFinding, isReviewClue, isSafeCleanup } from '../../shared/f
 import { formatBytes } from './agent-ui/utils'
 
 const StartupWorkspace = lazy(() => import('./StartupWorkspace').then(module => ({ default: module.StartupWorkspace })))
-const ProcessWorkspace = lazy(() => import('./ProcessWorkspace').then(module => ({ default: module.ProcessWorkspace })))
-const StorageWorkspace = lazy(() => import('./StorageWorkspace').then(module => ({ default: module.StorageWorkspace })))
+const HomeWorkspace = memo(HomeWorkspaceContent)
+const ProcessWorkspace = lazy(() => import('./ProcessWorkspace').then(module => ({ default: memo(module.ProcessWorkspace) })))
+const StorageWorkspace = lazy(() => import('./StorageWorkspace').then(module => ({ default: memo(module.StorageWorkspace) })))
 const AgentPage = lazy(() => import('./agent-ui/AgentPage').then(module => ({ default: module.AgentPage })))
 const HistoryPage = lazy(() => import('./agent-ui/HistoryPage').then(module => ({ default: module.HistoryPage })))
 const SettingsPage = lazy(() => import('./agent-ui/SettingsPage').then(module => ({ default: module.SettingsPage })))
@@ -424,7 +426,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
   const [maintenanceRuns, setMaintenanceRuns] = useState<MaintenanceRunRecord[]>([])
   const [overviewMetrics, setOverviewMetrics] = useState<OverviewMetrics | null>(null)
-  const [overviewBusy, setOverviewBusy] = useState(false)
+  const [processMetrics, setProcessMetrics] = useState<ProcessMetrics | null>(null)
   const [overviewPaused, setOverviewPaused] = useState(false)
   const [overviewError, setOverviewError] = useState<string | null>(null)
   const [result, setResult] = useState<ScanResult | null>(null)
@@ -438,6 +440,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const [advisorDraft,setAdvisorDraft]=useState('')
   const [aiSetupOrigin,setAiSetupOrigin]=useState<AiTaskOrigin|null>(null)
   const [processEntry,setProcessEntry]=useState<{sort:'cpuPercent'|'memoryBytes';token:number}|null>(null)
+  const openProcesses = useCallback((sort: 'cpuPercent' | 'memoryBytes') => { setProcessEntry({sort,token:Date.now()}); setView('processes') }, [setView])
   const [applicationEntryFilter, setApplicationEntryFilter] = useState<ApplicationFilter>('all')
   const [scanBusy, setScanBusy] = useState(false)
   const [progress, setProgress] = useState<ScanProgress | null>(null)
@@ -481,7 +484,6 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const latestAgentStartToken = useRef(0)
   const diskUsageCancelRequested = useRef(false)
   const overviewRequestInFlight = useRef(false)
-  const overviewMetricsRef = useRef<OverviewMetrics | null>(null)
   const resultRef = useRef<ScanResult | null>(null)
   const automaticScanStarted = useRef(false)
   const evidenceInFlight=useRef<Promise<ScanResult|null>|null>(null)
@@ -498,16 +500,18 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     [providers]
   )
 
-  const refreshOverview = useCallback(async (showBusy = false): Promise<void> => {
+  const refreshOverview = useCallback(async (): Promise<void> => {
     if (overviewRequestInFlight.current) return
     overviewRequestInFlight.current = true
-    if (showBusy || !overviewMetricsRef.current) setOverviewBusy(true)
+    const processesOnly = viewRef.current === 'processes'
     try {
-      const next = window.diskCollie
-        ? await window.diskCollie.getOverviewMetrics()
-        : localizedDemoOverviewMetrics()
-      overviewMetricsRef.current = next
-      setOverviewMetrics(next)
+      // Keep each workspace's last snapshot independent. Hidden workspaces retain
+      // scans and selections without reconciling on unrelated live samples.
+      if (processesOnly) {
+        setProcessMetrics(window.diskCollie ? await window.diskCollie.getProcessMetrics() : localizedDemoOverviewMetrics())
+      } else {
+        setOverviewMetrics(window.diskCollie ? await window.diskCollie.getOverviewMetrics() : localizedDemoOverviewMetrics())
+      }
       setOverviewError(null)
     } catch (error) {
       setOverviewError(error instanceof Error
@@ -515,7 +519,6 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
         : settings.language === 'en-US' ? 'Could not refresh system status.' : '无法刷新系统状态')
     } finally {
       overviewRequestInFlight.current = false
-      setOverviewBusy(false)
     }
   }, [settings.language])
 
@@ -928,27 +931,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     )
   }
 
-  const askOverviewProcess = async (process: OverviewProcess): Promise<void> => {
-    if (!resultRef.current && !await scanNow()) return
-    startAgentRun(
-      appText("legacy.analyze_the_live_process_pid_cpu_memory_ex.12b26e", { p0: process.name, p1: process.pid, p2: process.cpuPercent.toFixed(1), p3: formatBytes(process.memoryBytes) }),
-      {
-        isolated: true,
-        origin: { view: 'overview' },
-        process: {
-          pid: process.pid,
-          name: process.name,
-          command: process.command,
-          cpuPercent: process.cpuPercent,
-          memoryPercent: process.memoryPercent,
-          memoryBytes: process.memoryBytes,
-          isSystem: process.isSystem
-        }
-      }
-    )
-  }
-
-  const copyOverviewProcessName = async (name: string): Promise<void> => {
+  const copyOverviewProcessName = useCallback(async (name: string): Promise<void> => {
     try {
       if (window.diskCollie) await window.diskCollie.copyOverviewProcessName(name)
       else await navigator.clipboard?.writeText(name)
@@ -956,9 +939,9 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     } catch (error) {
       setToast(error instanceof Error ? error.message : appText("legacy.copy_failed.4fa5d3"))
     }
-  }
+  }, [appText, setToast])
 
-  const copyOverviewProcessPid = async (pid: number): Promise<void> => {
+  const copyOverviewProcessPid = useCallback(async (pid: number): Promise<void> => {
     try {
       if (window.diskCollie) await window.diskCollie.copyOverviewProcessPid(pid)
       else await navigator.clipboard?.writeText(String(pid))
@@ -966,23 +949,23 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     } catch (error) {
       setToast(error instanceof Error ? error.message : appText("legacy.copy_failed.4fa5d3"))
     }
-  }
+  }, [appText, setToast])
 
-  const terminateOverviewProcess = async (process: OverviewProcess, force: boolean): Promise<boolean> => {
+  const terminateOverviewProcess = useCallback(async (process: OverviewProcess, force: boolean): Promise<boolean> => {
     try {
       if (window.diskCollie) await window.diskCollie.terminateOverviewProcess({ pid: process.pid, force })
       setToast(appText(
         force ? `已强制退出 ${process.name}` : `已请求退出 ${process.name}`,
         force ? `${process.name} was force quit` : `Quit requested for ${process.name}`
       ))
-      await refreshOverview(true)
+      await refreshOverview()
       return true
     } catch (error) {
       setToast(error instanceof Error ? error.message : appText("legacy.process_action_failed.0c4ce8"))
-      await refreshOverview(true)
+      await refreshOverview()
       return false
     }
-  }
+  }, [appText, setToast, refreshOverview])
 
   const executePlan = async (): Promise<void> => {
     if (!activeRun || !selectedPlanIds.size) return
@@ -1904,8 +1887,8 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       }}
       onInstallUpdate={installUpdate}
     >
-      <div hidden={view!=='overview'}><HomeWorkspace metrics={overviewMetrics} activity={storageActivity} onProcess={(sort)=>{setProcessEntry({sort,token:Date.now()});setView('processes')}} onNavigate={setView}/></div>
-      {visitedViews.has('processes')&&<div hidden={view!=='processes'}><DeferredWorkspace><ProcessWorkspace entry={processEntry} metrics={overviewMetrics} paused={overviewPaused} error={overviewError} onPause={setOverviewPaused} onAsk={(p) => void askOverviewProcess(p)} onCopyName={(name) => void copyOverviewProcessName(name)} onCopyPid={(pid) => void copyOverviewProcessPid(pid)} onTerminate={terminateOverviewProcess} /></DeferredWorkspace></div>}
+      <div hidden={view!=='overview'}><HomeWorkspace metrics={overviewMetrics} activity={storageActivity} onProcess={openProcesses} onNavigate={setView}/></div>
+      {visitedViews.has('processes')&&<div hidden={view!=='processes'}><DeferredWorkspace><ProcessWorkspace entry={processEntry} metrics={processMetrics || overviewMetrics} paused={overviewPaused} error={overviewError} onPause={setOverviewPaused} onCopyName={copyOverviewProcessName} onCopyPid={copyOverviewProcessPid} onTerminate={terminateOverviewProcess} /></DeferredWorkspace></div>}
       {view === 'agent' && <DeferredWorkspace><AgentPage scan={result} run={activeRun} conversationRuns={conversationRuns} workspaceRuns={workspaceRuns} statusMessage={runStatusMessage} selectedPlanIds={selectedPlanIds} providerConfigured={Boolean(defaultProvider)} addingOperationId={addingOperationId} openingApplicationId={openingApplicationId} returnLabel={agentOriginLabel} preparing={scanBusy} draft={advisorDraft} onDraftChange={setAdvisorDraft} onNavigate={setView} onSubmit={submitAdvisor} onSelectWorkspaceRun={selectWorkspaceRun} onCloseWorkspaceRun={closeWorkspaceRun} onNewTask={() => { setActiveRun(null); activeRunId.current = null; setSelectedPlanIds(new Set()); setRunStatusMessage(''); setAgentOrigin(null) }} onOpenHistory={() => setView('history')} onOpenSettings={()=>{setAiSetupOrigin({source:'agent',scrollTop:0});setView('settings')}} onReturn={returnToAgentOrigin} onOpenApplication={openAgentApplication} onAddPlanItem={(id) => void addAgentPlanItem(id)} onTogglePlanItem={(id) => setSelectedPlanIds((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next })} onExecutePlan={() => void executePlan()} onDiscardPlan={discardPlan} /></DeferredWorkspace>}
       {visitedViews.has('startup')&&<div hidden={view!=='startup'}><DeferredWorkspace><StartupWorkspace active={view==='startup'} onSettings={()=>setView('settings')}/></DeferredWorkspace></div>}
       {view === 'terminal' && <DeferredWorkspace><HealthPage
@@ -1931,7 +1914,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
         onManageIgnored={openIgnoredManager}
       /></DeferredWorkspace>}
       {(['large','duplicates','disk','privacy','apps'] as StorageView[]).filter(storageView=>visitedViews.has(storageView as AgentViewKey)).map((storageView)=><div key={storageView} hidden={view!==storageView}>
-        <DeferredWorkspace><StorageWorkspace view={storageView} active={view===storageView} metrics={overviewMetrics} onProcess={(sort)=>{setProcessEntry({sort,token:Date.now()});setView('processes')}} onNavigate={setView} activity={storageActivity} onActivity={setStorageActivity} /></DeferredWorkspace>
+        <DeferredWorkspace><StorageWorkspace view={storageView} active={view===storageView} metrics={null} onProcess={openProcesses} onNavigate={setView} activity={storageActivity} onActivity={setStorageActivity} /></DeferredWorkspace>
       </div>)}
       {view==='settings'&&aiSetupOrigin&&<div className="ai-setup-return"><button className="space-button" onClick={()=>{viewScroll.current.set(aiSetupOrigin.source,aiSetupOrigin.scrollTop);setView(aiSetupOrigin.source);setAiSetupOrigin(null)}}><ArrowLeft size={15}/>{appText('tasks.return',{page:appText(`nav.${aiSetupOrigin.source==='overview'?'home':aiSetupOrigin.source==='health'?'cleanup':aiSetupOrigin.source}`)})}</button><span>{appText(aiSetupOrigin.source==='agent'?'advisor.setupReturn':'tasks.resumeAfterSetup')}</span></div>}
       {view==='history'&&<div className="space-workspace space-agent-history"><header className="space-heading"><h1>{appText('history.ai')}</h1><button className="space-button" onClick={()=>setView('agent')}>{appText('common.back')}</button></header><DeferredWorkspace><HistoryPage runs={runs} maintenanceRuns={maintenanceRuns} onOpenRun={(run) => { setActiveRun(run); activeRunId.current = run.id; setSelectedPlanIds(new Set()); setView('agent') }} onDeleteRuns={setPendingHistoryDelete} onDeleteMaintenanceRuns={setPendingMaintenanceDelete} onRevealRecovery={revealMaintenanceRecovery} /></DeferredWorkspace></div>}

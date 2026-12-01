@@ -1,6 +1,6 @@
 {
   "name": "disk-collie",
-  "version": "1.0.50",
+  "version": "1.0.51",
   "private": true,
   "author": {
     "name": "Cailiang",
@@ -28,7 +28,8 @@
     "native:build": "node scripts/build-native.mjs",
     "native:test": "cargo test --manifest-path native/Cargo.toml",
     "native:smoke": "node scripts/native-smoke.mjs",
-    "perf:desktop": "node scripts/desktop-performance.mjs"
+    "perf:desktop": "node scripts/desktop-performance.mjs",
+    "perf:processes": "node scripts/process-performance.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"

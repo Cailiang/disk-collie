@@ -26,7 +26,8 @@ export async function verifyResourceEfficiency(application, page, profile) {
     await page.waitForFunction(() => window.__sampleProbe.ticks > 0)
     for (const action of ['hide', 'minimize']) {
       await application.evaluate(({ BrowserWindow }, action) => BrowserWindow.getAllWindows()[0][action](), action)
-      await page.waitForFunction(() => window.__sampleProbe.timers.size === 0)
+      // A truly hidden window may stop requestAnimationFrame entirely.
+      await page.waitForFunction(() => window.__sampleProbe.timers.size === 0, undefined, { polling: 100 })
       assert.equal(await page.evaluate(() => window.diskCollie.getWindowVisibility()), false)
       const ticks = await page.evaluate(() => window.__sampleProbe.ticks)
       await page.waitForTimeout(2800)
@@ -41,6 +42,27 @@ export async function verifyResourceEfficiency(application, page, profile) {
       assert.equal(await page.locator('.space-skip,a[href="#main-content"]').count(), 0, 'Window restore must not expose a floating skip-content link')
       await page.waitForFunction(previous => window.__sampleProbe.ticks > previous, ticks)
     }
+    await page.locator('.nav-button[title="进程管理"]').click()
+    await page.locator('.space-process-row').first().waitFor()
+    const live = await page.evaluate(() => window.diskCollie.getProcessMetrics())
+    assert(live.processes.length > 0 && live.memory.totalBytes > 0 && Number.isFinite(live.cpu.usagePercent))
+    await page.waitForTimeout(1000)
+    await page.evaluate(() => {
+      window.__sampleProbe.homeChanges = 0
+      window.__sampleProbe.homeObserver = new MutationObserver(records => { window.__sampleProbe.homeChanges += records.length })
+      window.__sampleProbe.homeObserver.observe(document.querySelector('.space-overview'), { subtree: true, childList: true, attributes: true, characterData: true })
+    })
+    const processTicks = await page.evaluate(() => window.__sampleProbe.ticks)
+    await page.waitForFunction(previous => window.__sampleProbe.ticks >= previous + 2, processTicks)
+    assert.equal(await page.evaluate(() => window.__sampleProbe.homeChanges), 0, 'Live process refresh must not update the hidden home charts')
+    await page.evaluate(() => window.__sampleProbe.homeObserver.disconnect())
+    await page.getByRole('button', { name: '暂停刷新', exact: true }).click()
+    await page.waitForFunction(() => window.__sampleProbe.timers.size === 0)
+    await page.getByRole('button', { name: '继续刷新', exact: true }).click()
+    await page.waitForFunction(() => window.__sampleProbe.timers.size === 1)
+    await page.locator('.nav-button[title="首页"]').click()
+    const chart = await page.locator('.overview-cpu-chart').evaluate(node => node.outerHTML)
+    await page.waitForFunction(previous => document.querySelector('.overview-cpu-chart').outerHTML !== previous, chart)
     await page.locator('.nav-button[title="设置"]').click()
     await page.waitForFunction(() => window.__sampleProbe.timers.size === 0)
   } finally { await page.evaluate(() => { window.__sampleProbe.restore(); delete window.__sampleProbe }) }

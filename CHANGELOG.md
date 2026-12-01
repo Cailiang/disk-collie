@@ -4,6 +4,28 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.51 - 2026-12-01
+
+### English
+
+- Sample only CPU, memory and processes on the macOS process page, avoiding repeated disk, network, GPU, battery and thermal subprocesses while keeping the 2.5-second refresh interval.
+- Isolate home/process snapshots, memoize retained workspaces and stabilize the AI task context so live sampling does not refresh hidden charts or unrelated task controls.
+- Recover sampling pause/resume when macOS omits native show/hide events; check visibility flags without collecting system metrics.
+- Use static waiting indicators for pending AI tasks, updating task state without continuous animation.
+- Keep CPU/memory readings live while the pointer or keyboard focus holds process row positions; remove absent processes instead of retaining stale samples.
+- Reuse date and number formatters, and keep cleanup charts independent of live CPU updates.
+- Add packaged Electron measurements for live processes, one background AI explanation, unread results, paused refresh and hidden windows using a local mock provider.
+
+### 简体中文
+
+- macOS 进程页只采集 CPU、内存和进程，避免反复启动磁盘、网络、GPU、电池与温度采样子进程，保持 2.5 秒刷新间隔。
+- 分离首页与进程数据、复用已访问工作区及 AI 任务上下文，避免实时采样带动隐藏图表和无关任务按钮刷新。
+- macOS 缺失窗口显示／隐藏通知时，通过轻量可见状态检查恢复采样暂停／继续；该检查不采集系统指标。
+- 后台 AI 等待状态改为静态图标，状态持续更新，避免等待模型时不断绘制转圈动画。
+- 鼠标或键盘操作进程列表时只固定行顺序，CPU／内存数值继续刷新；离开当前采样的进程不再保留旧数值。
+- 复用日期与数字格式化器，让清理历史图表不再跟着 CPU 数据更新。
+- 增加真实安装包的进程刷新、单个后台 AI 解读、未读结果、暂停刷新与隐藏窗口测量，使用本机模拟供应商。
+
 ## 1.0.50 - 2026-12-01
 
 ### English
