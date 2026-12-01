@@ -117,7 +117,7 @@ jobs:
       - name: Build ${{ matrix.id }}
         if: ${{ !startsWith(matrix.id, 'macos-') }}
         run: ${{ matrix.command }}
-      - name: Sign, notarize, and verify macOS DMG
+      - name: Sign, notarize, and verify final LZMA DMG
         if: startsWith(matrix.id, 'macos-')
         shell: bash
         env:

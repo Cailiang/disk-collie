@@ -1,6 +1,6 @@
 {
   "name": "disk-collie",
-  "version": "1.0.47",
+  "version": "1.0.48",
   "private": true,
   "author": {
     "name": "Cailiang",
@@ -145,7 +145,11 @@
     "electronLanguages": [
       "en-US",
       "zh-CN"
-    ]
+    ],
+    "dmg": {
+      "writeUpdateInfo": false
+    },
+    "artifactBuildCompleted": "scripts/compress-mac-dmg.mjs"
   },
   "productName": "DiskCollie",
   "repository": {

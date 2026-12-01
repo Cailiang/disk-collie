@@ -4,6 +4,18 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.48 - 2026-12-01
+
+### English
+
+- Compress macOS DMGs with LZMA to reduce download size without changing the installed application or its features.
+- Verify the converted image before replacing the original, then sign and notarize the final DMG. Keep macOS automatic updates on the existing ZIP payload and blockmap.
+
+### 简体中文
+
+- macOS DMG 改用 LZMA 压缩，进一步缩小下载体积，安装后的应用与功能保持一致。
+- 压缩后的镜像通过校验后才替换原文件，再进行最终 DMG 签名与公证；macOS 自动更新继续使用原有 ZIP 包和分块校验文件。
+
 ## 1.0.47 - 2026-12-01
 
 ### English

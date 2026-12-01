@@ -43,6 +43,11 @@ cleanup() {
 trap cleanup EXIT
 
 hdiutil verify "${dmg_path}"
+image_format="$(hdiutil imageinfo -plist "${dmg_path}" | plutil -extract Format raw -o - -)"
+if [[ "${image_format}" != ULMO ]]; then
+  echo "Expected LZMA (ULMO) DMG, found ${image_format}" >&2
+  exit 1
+fi
 hdiutil attach -readonly -nobrowse -mountpoint "${mount_directory}" "${dmg_path}" >/dev/null
 mounted=true
 

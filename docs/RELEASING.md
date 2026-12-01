@@ -31,6 +31,22 @@ macOS uses `en.lproj` and `zh_CN.lproj`, so its builder override uses those name
 The DMG verifier checks the installed ASAR and retained locales before signature
 verification. New UI languages must also update these packaging settings/checks.
 
+macOS DMGs use LZMA (`ULMO`, supported by macOS 10.15 and later). The current
+builder schema does not accept `ULMO`, so `artifactBuildCompleted` runs
+`scripts/compress-mac-dmg.mjs` after DMG creation and before distribution. It
+converts into a temporary directory beside the original, verifies the image
+checksum and format, then atomically replaces the original. A conversion or
+verification failure fails the build and leaves the original intact.
+
+Keep `dmg.writeUpdateInfo` disabled: macOS updates use ZIPs and their blockmaps,
+and DMG metadata calculated before conversion/signing would be stale. The hook
+rejects precomputed DMG update metadata or `dmg.sign` to enforce ordering. App
+signing/notarization happens before packaging; final DMG signing, notarization,
+stapling and release checksums happen after conversion. Never convert an already
+published or notarized DMG in place. The verifier requires `ULMO` in both local
+and public builds. Compression reduces downloads, not installed size; validate
+mounting on the oldest supported macOS before a public release.
+
 ## Change Checklist
 
 For every user-requested code or UI change:
