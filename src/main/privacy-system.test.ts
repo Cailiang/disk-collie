@@ -26,6 +26,7 @@ vi.mock('node:child_process',async(importOriginal)=>{
 import {systemPrivacyResources} from './privacy-system'
 import type {PrivacyContext} from './privacy-resource'
 import {PrivacyCleanupError} from './privacy-resource'
+import {PrivacyService} from './privacy-service'
 
 let home:string
 const context=(platform:NodeJS.Platform='linux'):PrivacyContext=>({home,platform,applications:[],env:{}})
@@ -34,6 +35,18 @@ beforeEach(async()=>{home=await realpath(await mkdtemp(path.join(os.tmpdir(),'di
 afterEach(async()=>{await rm(home,{recursive:true,force:true})})
 
 describe('real shell and desktop activity records',()=>{
+  it('never registers unsaved editor backups and refuses workspace cleanup while the editor runs',async()=>{
+    const backup=await fixture('.config/Code/Backups/unsaved.txt','unsaved draft')
+    await fixture('.config/Code/User/workspaceStorage/workspace/state.vscdb','synthetic state')
+    const resources=await systemPrivacyResources(context())
+    expect(resources.some(resource=>resource.paths.some(target=>target.includes('/Backups')))).toBe(false)
+    const workspaces=resources.filter(resource=>resource.paths.some(target=>target.includes('/workspaceStorage')))
+    const service=new PrivacyService(async()=>workspaces)
+    const items=await service.scan(context(),'all',name=>name==='code')
+    expect(items[0].browserRunning).toBe(true)
+    await expect(service.prepare(items.map(item=>item.id),name=>name==='code')).rejects.toThrow('privacy.browserMustClose')
+    expect(await readFile(backup,'utf8')).toBe('unsaved draft')
+  })
   it('previews actual zsh commands without extended-history metadata and removes only dated records in range',async()=>{
     const now=Date.now(),old=Math.floor((now-8*86400000)/1000),recent=Math.floor((now-10000)/1000)
     const target=await fixture('.zsh_history',`: ${old}:0;echo old\n: ${recent}:2;printf hello\\\nworld\n`)

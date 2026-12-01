@@ -1,12 +1,12 @@
 {
   "name": "disk-collie",
-  "version": "1.0.51",
+  "version": "1.0.52",
   "private": true,
   "author": {
     "name": "Cailiang",
     "email": "1006980793@qq.com"
   },
-  "description": "DiskCollie — local disk cleanup, app management and optional AI guidance.",
+  "description": "DiskCollie \u2014 local disk cleanup, app management and optional AI guidance.",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "npm run native:build && electron-vite dev",
@@ -45,10 +45,10 @@
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^5.2.0",
     "ai": "^7.0.41",
-    "electron": "^43.2.0",
-    "electron-builder": "^26.15.3",
+    "electron": "^43.8.13",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^5.0.0",
-    "js-yaml": "^5.2.2",
+    "js-yaml": "^5.5.0",
     "lucide-react": "^0.468.0",
     "playwright-core": "^1.61.1",
     "react": "^19.0.0",
@@ -58,16 +58,23 @@
     "remark-gfm": "^4.0.1",
     "smol-toml": "^1.9.1",
     "typescript": "^5.7.2",
-    "vite": "^7.3.6",
-    "vitest": "^3.2.7",
-    "zod": "^4.6.7"
+    "vite": "^7.3.8",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7",
+    "vite-node": "^5.3.0"
   },
   "overrides": {
     "electron-updater": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "5.5.0"
     },
     "electron-builder": {
-      "js-yaml": "4.3.2"
+      "js-yaml": "5.5.0"
+    },
+    "app-builder-lib": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.10"
     }
   },
   "engines": {

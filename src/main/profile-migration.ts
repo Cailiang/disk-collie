@@ -1,3 +1,4 @@
+import {isProtectedKey} from './agent/master-key'
 import {chmodSync,copyFileSync,existsSync,linkSync,lstatSync,mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import path from 'node:path'
 
@@ -28,7 +29,7 @@ export function migrateLegacyProfile(directory:string,legacyDirectories:readonly
         database.exec('PRAGMA busy_timeout=5000')
         const providers=database.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_providers'").get()
         if(providers&&(database.prepare('SELECT COUNT(*) AS count FROM ai_providers').get() as {count:number}).count>0&&
-          (!regularFile(path.join(source,'agent-master.key'))||readFileSync(path.join(source,'agent-master.key')).length!==32)){
+          (!regularFile(path.join(source,'agent-master.key'))||(readFileSync(path.join(source,'agent-master.key')).length!==32&&!isProtectedKey(readFileSync(path.join(source,'agent-master.key')))))){
           throw new Error('The legacy provider encryption key is missing or invalid; the original data was preserved')
         }
         // VACUUM INTO includes committed WAL data and avoids copying a live database piecemeal.

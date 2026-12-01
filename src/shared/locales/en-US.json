@@ -1007,10 +1007,10 @@
   "privacy.sourceUnavailable": "This data cannot be cleaned right now. Scan again to check its status.",
   "privacy.sourceChanged": "The data changed after scanning. Scan again before cleaning.",
   "privacy.verificationFailed": "The cleanup result could not be verified. Scan again.",
-  "privacy.browserMustClose": "Quit the related browsers first, or select “Skip running browsers”.",
+  "privacy.browserMustClose": "Quit the related applications first, or select “Skip running applications”.",
   "privacy.permissionsManual": "Allow DiskCollie to access these records in your system file permissions, then scan again.",
   "privacy.confirmTraces": "This removes {count} traces. Source data size is not an estimate of freed space; the result reports measured changes.",
-  "privacy.skipRunning": "Skip running browsers",
+  "privacy.skipRunning": "Skip running applications",
   "privacy.cleanedTraces": "{count} traces cleaned",
   "privacy.skippedItems": "{count} items skipped",
   "privacy.unchangedItems": "{count} items unchanged",
@@ -1022,7 +1022,7 @@
   "cleanup.shellEffect": "Command history in the selected time range will be deleted. No commands are executed.",
   "disk.fileActionsHint": "Select a file to show it in its folder, ask AI or move it to Trash.",
   "cleanup.editHistoryEffect": "Deletes local edit history saved by the application. Earlier versions cannot be recovered; original documents are kept.",
-  "cleanup.appSessionsEffect": "Deletes application workspace and recovery records, which may include unsaved drafts. Save your work and quit the related applications first.",
+  "cleanup.appSessionsEffect": "Deletes workspace state and saved sessions. Unsaved editor backups are excluded. Save your work and quit the related applications first.",
   "apps.updating": "Updating",
   "apps.operationInProgress": "This application is being updated or uninstalled. Wait for it to finish.",
   "deep.title": "Deep cleanup",
@@ -1388,5 +1388,6 @@
   "settings.historyRetention": "AI conversation retention",
   "settings.historyRetentionHelp": "Expired, finished conversations are removed on the next launch. Active tasks and conversations linked to cleanup records are kept.",
   "settings.historyForever": "Keep indefinitely",
-  "settings.historyDays": "Last {days} days"
+  "settings.historyDays": "Last {days} days",
+  "apps.closeBeforeChanging": "Quit {application} before updating or uninstalling it."
 }

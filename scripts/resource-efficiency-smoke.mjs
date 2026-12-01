@@ -71,7 +71,8 @@ export async function verifyResourceEfficiency(application, page, profile) {
   const settings = await page.evaluate(() => window.diskCollie.getAppSettings())
   const history = await page.evaluate(() => window.diskCollie.storageState().then(state => state.history))
   const providers = await page.evaluate(() => window.diskCollie.listAgentProviders())
-  const key = readFileSync(path.join(profile, 'agent-master.key'))
+  const keyPath=path.join(profile,'agent-master.key')
+  const key=existsSync(keyPath)?readFileSync(keyPath):null
   const fixture = path.join(profile, 'Code Cache', 'owned-smoke', 'cache.bin')
   mkdirSync(path.dirname(fixture), { recursive: true }); writeFileSync(fixture, Buffer.alloc(8192, 11))
   assert((await page.evaluate(() => window.diskCollie.getAppStorageUsage())).cacheBytes >= 8192)
@@ -80,7 +81,7 @@ export async function verifyResourceEfficiency(application, page, profile) {
   assert.deepEqual(await page.evaluate(() => window.diskCollie.getAppSettings()), settings)
   assert.deepEqual(await page.evaluate(() => window.diskCollie.storageState().then(state => state.history)), history)
   assert.deepEqual(await page.evaluate(() => window.diskCollie.listAgentProviders()), providers)
-  assert.deepEqual(readFileSync(path.join(profile, 'agent-master.key')), key)
+  assert.deepEqual(existsSync(keyPath)?readFileSync(keyPath):null,key)
   assert(existsSync(path.join(profile, 'disk-collie.sqlite')))
   await page.evaluate(() => window.diskCollie.updateAppSettings({ aiHistoryRetentionDays: 90 }))
   assert.equal((await page.evaluate(() => window.diskCollie.getAppSettings())).aiHistoryRetentionDays, 90)

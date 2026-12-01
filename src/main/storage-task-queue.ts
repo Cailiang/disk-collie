@@ -1,13 +1,13 @@
 import type {StorageTaskScope} from '../shared/storage-types'
 type Job={scope:StorageTaskScope;mutation:boolean;work:()=>Promise<unknown>;resolve:(value:unknown)=>void;reject:(error:Error)=>void}
 const heavy=(scope:StorageTaskScope):boolean=>['analysis','large','duplicates'].includes(scope)
-/** Independent workspaces run concurrently; same-scope work and mutations remain ordered. */
+/** Independent reads run concurrently; mutations wait for every active snapshot reader. */
 export class StorageTaskQueue {
   private pending:Job[]=[]
   private active=new Set<Job>()
   get activeScopes():StorageTaskScope[]{return [...this.active].map((job)=>job.scope)}
   constructor(private readonly notify:(scope:StorageTaskScope,queued:boolean,blockedBy:StorageTaskScope|null)=>void=()=>undefined){}
-  private conflict(a:Job,b:Job):boolean{return a.scope===b.scope||a.mutation&&b.mutation}
+  private conflict(a:Job,b:Job):boolean{return a.scope===b.scope||a.mutation||b.mutation}
   run<T>(scope:StorageTaskScope,work:()=>Promise<T>,mutation=false):Promise<T> {
     return new Promise<T>((resolve,reject)=>{
       const job:Job={scope,work,mutation,resolve:resolve as (value:unknown)=>void,reject}

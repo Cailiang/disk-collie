@@ -1,3 +1,5 @@
+import {ActionExecution} from './action-execution'
+import {protectIpc,protectSession,protectWindow,trustedRendererUrl} from './window-security'
 import {StartupService} from './startup-service'
 import {normalizeScanExcludedDirectories,isScanPathExcluded} from '../shared/scan-exclusions'
 import {migrateLegacyProfile} from './profile-migration'
@@ -18,6 +20,7 @@ import {
   nativeImage,
   shell,
   session,
+  safeStorage,
   Tray,
   type MenuItemConstructorOptions
 } from 'electron'
@@ -96,7 +99,6 @@ import { reconcileScanCapabilities } from './scan-capability-reconciliation'
 import {
   diskUsageScanRoot,
   DiskUsageScanner,
-  validateDiskUsageTrashTarget,
   withoutDiskUsageTargets
 } from './disk-usage-scanner'
 import {
@@ -122,6 +124,8 @@ app.setName('DiskCollie')
 app.setAppUserModelId('com.fcl.diskcollie')
 const customProfile=app.commandLine.hasSwitch('user-data-dir')
 if(!customProfile)app.setPath('userData',path.join(app.getPath('appData'),'DiskCollie'))
+const primaryInstance=app.requestSingleInstanceLock()
+if(!primaryInstance)app.quit()
 app.commandLine.appendSwitch('disk-cache-size', String(APP_CACHE_LIMIT_BYTES))
 const appStorage = new AppStorage(app.getPath('userData'), customProfile ? path.join(app.getPath('userData'), 'logs') : app.getPath('logs'))
 let registeredActions = new Map<string, RegisteredAction>()
@@ -147,6 +151,11 @@ function getAgentRuntime(): Promise<LocalAgentRuntime> {
 }
 let appSettings: AppSettings = { ...DEFAULT_APP_SETTINGS }
 let mainWindow: BrowserWindow | null = null
+const rendererEntry=path.join(__dirname,'../renderer/index.html')
+const trustedRenderer=(url:string):boolean=>trustedRendererUrl(url,rendererEntry,app.isPackaged?undefined:process.env.ELECTRON_RENDERER_URL)
+const maintenanceExecution=new ActionExecution()
+protectIpc(ipcMain,()=>mainWindow,trustedRenderer)
+app.on('second-instance',()=>{if(mainWindow)showMainWindow()})
 let tray: Tray | null = null
 let isQuitting = false
 let updateTimer: NodeJS.Timeout | null = null
@@ -492,28 +501,8 @@ async function prepareDiskUsageAgentFocus(nodeId: string): Promise<string> {
   }
 
   const candidateId = randomUUID()
-  let action: ScanResult['candidates'][number]['action']
-  try {
-    await validateDiskUsageTrashTarget(target, diskUsageScanRoot())
-    action = {
-      kind: 'trash-disk-usage',
-      label: mainText(`将 ${node.name} 移到废纸篓`, `Move ${node.name} to Trash`),
-      consequence: mainText(
-        '整个目录会移到废纸篓。目录内的数据可能属于仍在使用的软件，请先确认 AI 分析结果。',
-        'The entire directory moves to Trash. Its data may belong to software still in use, so review the AI analysis first.'
-      ),
-      reversible: true,
-      estimatedBytes: node.sizeBytes
-    }
-    registeredActions.set(candidateId, {
-      kind: 'trash-disk-usage',
-      target,
-      root: diskUsageScanRoot(),
-      nodeId
-    })
-  } catch {
-    // Protected roots can still be explained, but do not receive a deletion operation.
-  }
+  // Legacy exploration only supplies context; deletion requires the current storage review.
+  const action = undefined
 
   const candidate: ScanResult['candidates'][number] = {
     id: candidateId,
@@ -857,65 +846,6 @@ async function moveApplicationToTrashWithAdmin(
   }
 }
 
-async function moveDiskUsageTargetToTrashWithAdmin(
-  source: string,
-  destination: string
-): Promise<void> {
-  const uid = process.getuid?.()
-  if (uid === undefined) throw new Error(mainText('无法确定当前用户', 'The current user could not be determined.'))
-  try {
-    await execFileAsync(
-      '/usr/bin/osascript',
-      [
-        '-e',
-        PRIVILEGED_STAGE_SCRIPT,
-        '--',
-        ...privilegedMoveArguments(uid, [], [{ source, destination }])
-      ],
-      { timeout: 120_000, maxBuffer: 1024 * 1024 }
-    )
-  } catch (error) {
-    const detail = commandErrorDetail(error)
-    throw new Error(mainText(
-      `macOS 未能将磁盘项目移到废纸篓${detail ? `：${detail}` : '，请重试'}`,
-      `macOS could not move the disk item to Trash${detail ? `: ${detail}` : '. Try again.'}`
-    ))
-  }
-}
-
-async function trashDiskUsageTarget(target: string): Promise<void> {
-  try {
-    await shell.trashItem(target)
-  } catch {
-    // Finder can reject protected report types even when their parent is writable.
-  }
-  if (!existsSync(target)) return
-
-  const trashDirectory = path.join(os.homedir(), '.Trash')
-  if (!existsSync(trashDirectory) || !lstatSync(trashDirectory).isDirectory()) {
-    throw new Error(mainText('无法访问当前用户的废纸篓', 'The current user Trash is unavailable.'))
-  }
-  const destination = trashDestination(target, trashDirectory)
-  try {
-    await rename(target, destination)
-  } catch (error) {
-    if (!isPermissionError(error)) {
-      const detail = commandErrorDetail(error)
-      throw new Error(mainText(
-        `无法将磁盘项目移到废纸篓${detail ? `：${detail}` : ''}`,
-        `The disk item could not be moved to Trash${detail ? `: ${detail}` : ''}`
-      ))
-    }
-    await moveDiskUsageTargetToTrashWithAdmin(target, destination)
-  }
-  if (existsSync(target) || !existsSync(destination)) {
-    throw new Error(mainText(
-      '磁盘项目仍在原位置，移动未完成',
-      'The disk item is still in its original location. The move did not complete.'
-    ))
-  }
-}
-
 async function trashApplication(target: string): Promise<void> {
   const home = os.homedir()
   if (
@@ -1042,6 +972,7 @@ function createWindow(): void {
       sandbox: true
     }
   })
+  protectWindow(window,trustedRenderer)
   mainWindow = window
   const stopVisibility = observeWindowVisibility(window, visible => {
     if (!window.webContents.isDestroyed()) window.webContents.send('diskcollie:window:visibility', visible)
@@ -1060,7 +991,7 @@ function createWindow(): void {
     if (mainWindow === window) mainWindow = null
   })
 
-  if (process.env['ELECTRON_RENDERER_URL']) {
+  if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
     void window.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
     void window.loadFile(path.join(__dirname, '../renderer/index.html'))
@@ -1134,22 +1065,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     return
   }
 
-  if (action.kind === 'trash-disk-usage') {
-    const registeredTarget = registeredDiskUsageTargets.get(action.nodeId)
-    if (!registeredTarget || path.resolve(registeredTarget) !== path.resolve(action.target)) {
-      throw new Error(mainText('磁盘项目已经失效，请重新扫描', 'The disk item is stale. Scan again.'))
-    }
-    let target: string
-    try {
-      target = await validateDiskUsageTrashTarget(action.target, action.root)
-    } catch {
-      throw new Error(mainText('这个磁盘项目不能移除', 'This disk item cannot be removed.'))
-    }
-    await trashDiskUsageTarget(target)
-    discardDiskUsageTarget(target)
-    mainWindow?.webContents.send('diskcollie:disk-usage-node-removed', action.nodeId)
-    return
-  }
+  if (action.kind === 'trash-disk-usage') throw new Error(mainText('请在空间探索中审阅并移除项目。', 'Review and remove this item in Space explorer.'))
 
   if (action.kind === 'trash') {
     if (!existsSync(action.target)) throw new Error(mainText('项目已不存在，可能已经被移动或删除', 'The item no longer exists. It may have been moved or deleted.'))
@@ -1306,7 +1222,14 @@ function updateRegisteredActionsAfterExecution(action: RegisteredAction): void {
   }
 }
 
-async function executeTerminalFixBatch(
+async function executeActionBatch(ids:string[],options?:MaintenanceExecutionOptions):Promise<ActionResult[]> {
+  return maintenanceExecution.run(['maintenance'],()=>executeActionBatchClaimed(ids,options))
+}
+async function executeTerminalFixBatch(ids:string[],options?:MaintenanceExecutionOptions):Promise<TerminalFixRunResult> {
+  return maintenanceExecution.run(['maintenance'],()=>executeTerminalFixBatchClaimed(ids,options))
+}
+
+async function executeTerminalFixBatchClaimed(
   ids: string[],
   options: MaintenanceExecutionOptions = defaultMaintenanceOptions('terminal')
 ): Promise<TerminalFixRunResult> {
@@ -1458,7 +1381,7 @@ async function undoLastTerminalFixes(): Promise<ActionResult[]> {
   return results
 }
 
-async function executeActionBatch(
+async function executeActionBatchClaimed(
   ids: string[],
   options: MaintenanceExecutionOptions = defaultMaintenanceOptions('direct')
 ): Promise<ActionResult[]> {
@@ -1566,18 +1489,13 @@ async function performScan(
 }
 
 app.whenReady().then(async () => {
+  if(!primaryInstance)return
+  protectSession(session.defaultSession)
   if(!customProfile&&process.env.DISKCOLLIE_TEST_RUN!=='1'){
     migrateLegacyProfile(app.getPath('userData'),['Memento','memento'].map(name=>path.join(app.getPath('appData'),name)))
   }
   await appStorage.maintain().catch(error => console.error('App cache maintenance failed', error))
-  agentStore = new AgentStore(app.getPath('userData'))
-  if (!agentStore.hasCompletedLocalAiConfigImport()) {
-    try {
-      await importLocalAiConfigurations()
-    } finally {
-      agentStore.markLocalAiConfigImportCompleted()
-    }
-  }
+  agentStore = new AgentStore(app.getPath('userData'),{available:()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),encrypt:value=>safeStorage.encryptString(value),decrypt:value=>safeStorage.decryptString(value)})
   appSettings = agentStore.getAppSettings()
   try { agentStore.pruneCompletedHistory(appSettings.aiHistoryRetentionDays) } catch (error) { console.error('History retention failed', error) }
   applyWindowSettings()
@@ -1854,34 +1772,6 @@ app.whenReady().then(async () => {
     shell.showItemInFolder(target)
   })
 
-  ipcMain.handle('diskcollie:disk-usage:trash', async (_event, id: string) => {
-    if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('磁盘项目入口无效，请重新扫描', 'The disk item is invalid. Scan again.'))
-    }
-    const target = registeredDiskUsageTargets.get(id)
-    if (!target || !existsSync(target)) {
-      throw new Error(mainText('磁盘项目已经不存在，请重新扫描', 'The disk item no longer exists. Scan again.'))
-    }
-    try {
-      await validateDiskUsageTrashTarget(target, diskUsageScanRoot())
-    } catch {
-      throw new Error(mainText('这个磁盘项目不能从浏览器中移除', 'This disk item cannot be removed from the browser.'))
-    }
-    const operationId = randomUUID()
-    registeredActions.set(operationId, {
-      kind: 'trash-disk-usage',
-      target,
-      root: diskUsageScanRoot(),
-      nodeId: id
-    })
-    const results = await executeActionBatch([operationId], {
-      source: 'disk-browser',
-      title: mainText(`磁盘浏览 · ${path.basename(target)}`, `Disk browser · ${path.basename(target)}`)
-    })
-    const failure = results.find((result) => !result.ok)
-    if (failure) throw new Error(failure.message)
-  })
-
   ipcMain.handle('diskcollie:agent:providers:list', () => agentStore!.listProviders())
   ipcMain.handle('diskcollie:agent:providers:import-local', () => importLocalAiConfigurations())
   ipcMain.handle('diskcollie:agent:providers:import-cc-switch', () => importCcSwitchProviders())
@@ -2000,12 +1890,7 @@ app.whenReady().then(async () => {
     if (!target || !existsSync(target)) {
       throw new Error(mainText('目录已经不存在，请重新扫描', 'The location no longer exists. Scan again.'))
     }
-    if (target.toLowerCase().endsWith('.app') || !lstatSync(target).isDirectory()) {
-      shell.showItemInFolder(target)
-      return
-    }
-    const error = await shell.openPath(target)
-    if (error) throw new Error(error)
+    shell.showItemInFolder(target)
   })
 
   ipcMain.handle('diskcollie:reveal-terminal-finding', async (_event, id: string) => {

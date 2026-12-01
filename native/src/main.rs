@@ -435,6 +435,46 @@ impl Index {
         self.elapsed = started.elapsed().as_millis();
         Ok(self.summary())
     }
+    fn find_path(&self, target: &Path) -> Option<usize> {
+        let root = scan_path_key(Path::new(&self.root));
+        let target = scan_path_key(target);
+        let relative = target.strip_prefix(root).ok()?;
+        let mut id = 0usize;
+        for component in relative.components() {
+            let std::path::Component::Normal(name) = component else { return None; };
+            let mut child = self.entries.get(id)?.first;
+            let mut found = None;
+            while child != NONE {
+                let record = &self.entries[child as usize];
+                if scan_path_key(Path::new(record.name.as_ref())) == scan_path_key(Path::new(name)) {
+                    found = Some(child as usize); break;
+                }
+                child = record.next;
+            }
+            id = found?;
+        }
+        Some(id)
+    }
+    fn forget_path(&mut self, target: &Path) {
+        let Some(id) = self.find_path(target) else { return; };
+        if id == 0 || self.removed.contains(&id) { return; }
+        let (size, allocated) = (self.entries[id].size, self.entries[id].allocated);
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !self.removed.insert(current) { continue; }
+            let mut child = self.entries[current].first;
+            while child != NONE {
+                pending.push(child as usize); child = self.entries[child as usize].next;
+            }
+        }
+        let mut parent = self.entries[id].parent;
+        while parent != NONE {
+            let record = &mut self.entries[parent as usize];
+            record.size = record.size.saturating_sub(size);
+            record.allocated = record.allocated.saturating_sub(allocated);
+            parent = record.parent;
+        }
+    }
     fn path(&self, id: usize) -> String {
         let mut parts = Vec::new();
         let mut current = id;
@@ -672,6 +712,26 @@ struct Request {
     args: Value,
 }
 
+fn critical_process_name(name: &str) -> bool {
+    matches!(name.to_ascii_lowercase().as_str(), "explorer.exe" | "winlogon.exe" | "dwm.exe" | "csrss.exe" | "services.exe" | "lsass.exe" | "gnome-shell" | "plasmashell" | "kwin_wayland" | "kwin_x11" | "xorg" | "xwayland" | "sway" | "systemd" | "launchd" | "windowserver" | "loginwindow")
+}
+fn process_ancestor(mut pid: u32, root: u32, parent: impl Fn(u32) -> Option<u32>) -> bool {
+    let mut seen = HashSet::new();
+    while seen.insert(pid) {
+        if pid == root { return true; }
+        let Some(next) = parent(pid) else { return false; };
+        pid = next;
+    }
+    false
+}
+fn protected_process(system: &sysinfo::System, pid: sysinfo::Pid) -> bool {
+    let own = std::process::id();
+    let parent = |id| system.process(sysinfo::Pid::from_u32(id)).and_then(|p|p.parent()).map(|p|p.as_u32());
+    let app_root = parent(own).unwrap_or(own);
+    process_ancestor(pid.as_u32(), app_root, parent) || process_ancestor(own, pid.as_u32(), parent) ||
+        system.process(pid).is_some_and(|p|critical_process_name(&p.name().to_string_lossy()))
+}
+
 fn system() -> Value {
     use sysinfo::{Disks, System};
     let mut s = System::new_all();
@@ -682,7 +742,7 @@ fn system() -> Value {
     let own = s
         .process(sysinfo::Pid::from_u32(std::process::id()))
         .and_then(|p| p.user_id());
-    let mut processes: Vec<_> = s.processes().iter().map(|(pid,p)| json!({"pid":pid.as_u32(),"name":p.name().to_string_lossy(),"command":p.exe().map(|v|v.to_string_lossy().to_string()).unwrap_or_default(),"cpuPercent":p.cpu_usage(),"memoryBytes":p.memory(),"memoryPercent":p.memory() as f64 / s.total_memory().max(1) as f64 * 100.0,"isSystem":pid.as_u32() <= 4 || own.is_none() || p.user_id()!=own})).collect();
+    let mut processes: Vec<_> = s.processes().iter().map(|(pid,p)| json!({"pid":pid.as_u32(),"name":p.name().to_string_lossy(),"command":p.exe().map(|v|v.to_string_lossy().to_string()).unwrap_or_default(),"cpuPercent":p.cpu_usage(),"memoryBytes":p.memory(),"memoryPercent":p.memory() as f64 / s.total_memory().max(1) as f64 * 100.0,"isSystem":pid.as_u32() <= 4 || protected_process(&s,*pid) || own.is_none() || p.user_id()!=own})).collect();
     processes.sort_by(|a, b| b["memoryBytes"].as_u64().cmp(&a["memoryBytes"].as_u64()));
     processes.truncate(200);
     json!({"hostname":System::host_name(),"osVersion":System::long_os_version(),"totalMemory":s.total_memory(),"usedMemory":s.used_memory(),"cpu":s.global_cpu_usage(),"processes":processes,"processCommands":s.processes().values().filter_map(|p|p.exe().map(|v|v.to_string_lossy().to_string())).collect::<Vec<_>>(),"processNames":s.processes().values().map(|p|p.name().to_string_lossy().to_string()).collect::<Vec<_>>(),"disks":disks.iter().map(|d|json!({"mount":d.mount_point(),"total":d.total_space(),"free":d.available_space()})).collect::<Vec<_>>()})
@@ -690,7 +750,8 @@ fn system() -> Value {
 
 fn terminate(pid: u32, force: bool) -> Result<Value, String> {
     use sysinfo::{Pid, Signal, System};
-    let system = System::new_all();
+    let mut system = System::new();
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_user(sysinfo::UpdateKind::Always));
     let own_pid = Pid::from_u32(std::process::id());
     let own = system
         .process(own_pid)
@@ -701,12 +762,8 @@ fn terminate(pid: u32, force: bool) -> Result<Value, String> {
     if pid <= 4 || own.user_id().is_none() || target.user_id() != own.user_id() {
         return Err("System or another user's process is protected".into());
     }
-    let mut ancestor = Some(own_pid);
-    while let Some(id) = ancestor {
-        if id.as_u32() == pid {
-            return Err("DiskCollie and its parent processes are protected".into());
-        }
-        ancestor = system.process(id).and_then(|p| p.parent());
+    if protected_process(&system, Pid::from_u32(pid)) {
+        return Err("DiskCollie and desktop processes are protected".into());
     }
     let signal = if force { Signal::Kill } else { Signal::Term };
     let success = target.kill_with(signal).unwrap_or(false);
@@ -716,8 +773,8 @@ fn terminate(pid: u32, force: bool) -> Result<Value, String> {
     let started = target.start_time();
     for _ in 0..30 {
         std::thread::sleep(std::time::Duration::from_millis(120));
-        let fresh = System::new_all();
-        if fresh.process(Pid::from_u32(pid)).is_none_or(|p| p.start_time() != started) {
+        system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::Some(&[Pid::from_u32(pid)]), true, sysinfo::ProcessRefreshKind::nothing());
+        if system.process(Pid::from_u32(pid)).is_none_or(|p| p.start_time() != started) {
             return Ok(json!({"ok":true}));
         }
     }
@@ -734,31 +791,8 @@ fn handle(index: &mut Index, req: &Request) -> Result<Value, String> {
         ),
         "forget" => {
             let paths = req.args["paths"].as_array().ok_or("Missing paths")?;
-            // Only reconcile main-process-confirmed removals; IDs remain stable.
-            for id in 1..index.entries.len() {
-                if index.removed.contains(&id) {
-                    continue;
-                }
-                let current = index.path(id);
-                if paths
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .any(|p| Path::new(&current).starts_with(p))
-                {
-                    index.removed.insert(id);
-                    if !index.entries[id].directory {
-                        let size = index.entries[id].size;
-                        let allocated = index.entries[id].allocated;
-                        let mut parent = index.entries[id].parent;
-                        while parent != NONE {
-                            let record = &mut index.entries[parent as usize];
-                            record.size = record.size.saturating_sub(size);
-                            record.allocated = record.allocated.saturating_sub(allocated);
-                            parent = record.parent;
-                        }
-                    }
-                }
-            }
+            // Walk only the selected branches; retain IDs and unmodified snapshots.
+            for target in paths.iter().filter_map(Value::as_str) { index.forget_path(Path::new(target)); }
             Ok(index.summary())
         }
         "summary" => Ok(index.summary()),
@@ -837,8 +871,10 @@ fn handle(index: &mut Index, req: &Request) -> Result<Value, String> {
                     let mut pending = Vec::new();
                     let mut bytes = 0u64;
                     let mut errors = 0usize;
+                    let mut seen = HashSet::new();
+                    let mut volume = None;
                     match inspect(Path::new(root), 0, None) {
-                        Ok(e) if e.directory => pending.push(std::path::PathBuf::from(root)),
+                        Ok(e) if e.directory => { let record=Record::from(&e); volume=Some(record.volume); seen.insert((record.volume,record.file)); pending.push(std::path::PathBuf::from(root)); },
                         Ok(e) => bytes = e.allocated,
                         Err(_) => errors += 1,
                     }
@@ -846,6 +882,9 @@ fn handle(index: &mut Index, req: &Request) -> Result<Value, String> {
                         let (entries, failed, skipped) = read_directory(&path, 0, None);
                         errors += failed + skipped;
                         for entry in entries {
+                            let record=Record::from(&entry);
+                            if Some(record.volume)!=volume {errors+=1;continue;}
+                            if !seen.insert((record.volume,record.file)) {continue;}
                             if entry.directory {
                                 pending.push(entry.path.into())
                             } else {
@@ -895,6 +934,36 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn process_protection_covers_siblings_descendants_and_cycles() {
+        let parents=HashMap::from([(10,1),(11,10),(12,10),(13,12),(20,1),(30,31),(31,30)]);
+        let parent=|id|parents.get(&id).copied();
+        assert!(process_ancestor(12,10,parent)); assert!(process_ancestor(13,10,parent));
+        assert!(!process_ancestor(20,10,parent)); assert!(!process_ancestor(30,10,parent));
+        for name in ["explorer.exe","GNOME-SHELL","kwin_wayland"] {assert!(critical_process_name(name));}
+        assert!(!critical_process_name("my-explorer.exe"));
+    }
+    #[test]
+    fn forget_handles_overlapping_subtrees_and_projected_directory_totals() {
+        let dir=tempfile::tempdir().unwrap();let nested=dir.path().join("nested");fs::create_dir(&nested).unwrap();
+        fs::write(nested.join("small"),vec![1u8;4096]).unwrap();fs::write(dir.path().join("keep"),vec![2u8;1024]).unwrap();
+        for mode in ["analysis","large"] {
+            let mut index=Index::default();index.scan_options(dir.path().to_str().unwrap(),1,&json!({"mode":mode})).unwrap();
+            index.forget_path(&Path::new(&index.root).join("nested"));
+            index.forget_path(&Path::new(&index.root).join("nested/small"));
+            assert_eq!(index.entries[0].size,1024);
+            index.forget_path(&Path::new(&index.root).join("nested"));assert_eq!(index.entries[0].size,1024);
+        }
+    }
+    #[cfg(unix)]
+    #[test]
+    fn measure_counts_physical_hardlinks_once() {
+        let dir=tempfile::tempdir().unwrap();fs::write(dir.path().join("a"),vec![1u8;8192]).unwrap();
+        fs::hard_link(dir.path().join("a"),dir.path().join("b")).unwrap();
+        let expected=inspect(&dir.path().join("a"),0,None).unwrap().allocated;
+        let result=handle(&mut Index::default(),&Request{request:1,command:"measure".into(),args:json!({"paths":[dir.path()]})}).unwrap();
+        assert_eq!(result[0]["size"].as_u64(),Some(expected));assert_eq!(result[0]["errors"],0);
+    }
     #[test]
     fn relocated_system_remnants_are_pruned_without_hiding_personal_relocated_files() {
         for name in ["Previously Relocated Items", "Previously Relocated Items 1", "Relocated Items 42"] {

@@ -5,7 +5,7 @@ import type {PrivacyCapability,PrivacyKind,PrivacyRecord,PrivacyRisk,PrivacyTime
 import type {PrivacyCategory,StorageApplication} from '../shared/storage-types'
 export interface PrivacyContext {platform:NodeJS.Platform;home:string;env:NodeJS.ProcessEnv;applications:StorageApplication[];excludedPaths?:string[]}
 export interface PrivacySource {key:string;name:string;bundleIds:string[];iconPaths:string[]}
-export interface PrivacyDefinition {key:string;kind:PrivacyKind;category:PrivacyCategory;source:PrivacySource;profile?:string;browser?:string;paths:string[];risk:PrivacyRisk;supportsRange:boolean;excludedPaths?:string[];recommended?:boolean}
+export interface PrivacyDefinition {key:string;kind:PrivacyKind;category:PrivacyCategory;source:PrivacySource;profile?:string;browser?:string;processes?:string[];paths:string[];risk:PrivacyRisk;supportsRange:boolean;excludedPaths?:string[];recommended?:boolean}
 export interface PrivacyOutcome {count:number;size:number;changed:boolean;removedPaths?:string[]}
 /** Preserve confirmed removals when a later file in the same resource fails. */
 export class PrivacyCleanupError extends Error {

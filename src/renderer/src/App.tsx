@@ -44,8 +44,7 @@ import type {
   ScanResult,
   TerminalFinding
 } from '../../shared/types'
-import { ApplicationsPage, type ApplicationFilter } from './agent-ui/ApplicationsPage'
-import { DiskAnalysisPage } from './agent-ui/DiskAnalysisPage'
+import type { ApplicationFilter } from './agent-ui/ApplicationsPage'
 import {
   ApplicationIgnoreConfirmDialog,
   DeleteMaintenanceHistoryDialog,
@@ -60,7 +59,6 @@ import {
   UninstallDialog
 } from './agent-ui/Dialogs'
 import type { CleanupCategoryFilter, CleanupSelection, HealthAgentOrigin, HealthTab, PageRestoreTarget, StorageMode } from './agent-ui/HealthPage'
-import { OverviewPage } from './agent-ui/OverviewPage'
 import { type AgentViewKey, Shell } from './agent-ui/Shell'
 import {
   localizedDemoDiskUsageResult,
@@ -68,7 +66,7 @@ import {
   localizedDemoOverviewMetrics,
   localizedDemoResult,
   runDemoScan
-} from './demo'
+} from './demo-data'
 import { withoutDiskUsageNode } from './disk-usage-tree'
 import { I18nProvider, useI18n } from './i18n'
 import {
@@ -79,7 +77,7 @@ import { applyCompletedCandidateActions } from './candidate-actions'
 import { isActionableFinding, isReviewClue, isSafeCleanup } from '../../shared/finding-trust'
 import { formatBytes } from './agent-ui/utils'
 
-const StartupWorkspace = lazy(() => import('./StartupWorkspace').then(module => ({ default: module.StartupWorkspace })))
+const StartupWorkspace = lazy(() => import('./StartupWorkspace').then(module => ({ default: memo(module.StartupWorkspace) })))
 const HomeWorkspace = memo(HomeWorkspaceContent)
 const ProcessWorkspace = lazy(() => import('./ProcessWorkspace').then(module => ({ default: memo(module.ProcessWorkspace) })))
 const StorageWorkspace = lazy(() => import('./StorageWorkspace').then(module => ({ default: memo(module.StorageWorkspace) })))
@@ -806,7 +804,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       resultRef.current = null
       setResult(null)
       automaticScanStarted.current = true
-      await scanNow(next.language)
+      if(resultRef.current || result)await scanNow(next.language)
     }
   }
 

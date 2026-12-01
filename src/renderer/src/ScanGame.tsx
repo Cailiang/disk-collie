@@ -1,5 +1,5 @@
 import {Pause,Play} from 'lucide-react'
-import {useEffect,useId,useRef,useState} from 'react'
+import {memo,useEffect,useId,useRef,useState} from 'react'
 import mark from './assets/mascot/collie-mark.svg?raw'
 import {useI18n} from './i18n'
 import {advanceGame,createGame,gameAction,gameEnvironment,gameLights,gameModes,regions,resolveGameEnvironment,resizeGame,GROUND,pauseGame,PLAYER_X,type GameEnvironment,type GameLight,type GameMode,type GameObject,type GameRegion,type GameState} from './scan-game'
@@ -75,7 +75,7 @@ function Drawing({state,reduced,environment}:{state:GameState;reduced:boolean;en
 function freshSeed():number {return crypto.getRandomValues(new Uint32Array(1))[0]}
 
 /** Opt-in, one-button games. Their clock and input never control the storage task. */
-export function ScanGame({initialMode='runner'}:{initialMode?:GameMode}):React.JSX.Element {
+function ScanGameContent({initialMode='runner'}:{initialMode?:GameMode}):React.JSX.Element {
   const {t}=useI18n(),id=useId(),root=useRef<HTMLElement>(null),field=useRef<HTMLDivElement>(null),canvas=useRef<HTMLDivElement>(null)
   const [frame,setFrame]=useState(()=>createGame(initialMode,freshSeed())),[best,setBest]=useState<Best>(readBest),[visible,setVisible]=useState(false),[reduced,setReduced]=useState(false),[viewport,setViewport]=useState({width:0,height:0}),[region,setRegion]=useState<GameRegion|'auto'>('auto'),[light,setLight]=useState<GameLight|'auto'>('auto')
   const current=useRef(frame),bestRef=useRef(best),lastSize=useRef({width:0,height:0})
@@ -161,3 +161,5 @@ export function ScanGame({initialMode='runner'}:{initialMode?:GameMode}):React.J
     <span className="scan-game-sr" aria-live="polite">{frame.phase==='over'?t('game.finalScore',{score:frame.score}):t(`game.state.${frame.phase}`)}</span>
   </section>
 }
+
+export const ScanGame=memo(ScanGameContent)

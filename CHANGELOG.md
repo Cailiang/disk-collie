@@ -4,6 +4,30 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.52 - 2026-12-01
+
+### English
+
+- Remove legacy disk-browser deletion and its administrator fallback; keep directory removal behind the current storage review.
+- Exclude unsaved editor backups from privacy cleanup, block cleanup while the owning application runs, and match browser executables without substring collisions.
+- Require HTTPS redirects and verified Developer ID identity for direct Sparkle updates; reject ad-hoc identities, missing versions and helpers outside the target app.
+- Import local AI credentials only from Settings, reject credential-bearing redirects, and migrate the master key to system credential storage without changing saved provider keys.
+- Enforce a single application instance, trusted renderer IPC/navigation and exclusive maintenance batches; keep storage mutations separate from scans and protect Electron siblings and desktop processes on Windows/Linux.
+- Correct hard-link measurement and update removed index branches without rebuilding every path. Bound transient AI/icon caches, subscribe actions by task and load browser demo data separately.
+- Avoid unrequested scans when changing language, update document language, simplify tooltips and omit unsupported reasoning-model temperatures.
+- Upgrade Electron and build/test dependencies, include Electron in runtime auditing, and add regression coverage for security boundaries and credential migration.
+
+### 简体中文
+
+- 移除旧磁盘浏览删除接口及其管理员提权回退，目录删除统一经过当前空间探索的审阅流程。
+- 隐私清理排除编辑器未保存备份，检查所属应用运行状态；浏览器按可执行文件身份匹配，避免 Safari、Arc、Yandex 误判。
+- Sparkle 直接更新限制 HTTPS 跳转并校验 Developer ID 身份；拒绝临时签名、缺失版本及应用目录之外的更新器。
+- 本机 AI 配置改为从设置页手动导入，禁止携带凭据跨站跳转；主密钥迁移到系统凭据存储，保留已有供应商密钥。
+- 加入单实例锁、渲染页面 IPC／导航校验和维护动作互斥；存储修改与扫描互斥，Windows／Linux 保护 Electron 同级子进程及桌面关键进程。
+- 修复硬链接体积统计，删除后仅更新相关索引分支；限制 AI／图标临时缓存，按任务订阅按钮状态，单独加载浏览器演示数据。
+- 切换语言不再无故触发扫描，同步文档语言、简化提示气泡，并为推理模型省略不受支持的温度参数。
+- 升级 Electron 和构建／测试依赖，将 Electron 纳入运行时审计，增加安全边界与凭据迁移回归覆盖。
+
 ## 1.0.51 - 2026-12-01
 
 ### English

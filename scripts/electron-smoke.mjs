@@ -1,4 +1,5 @@
 import {verifyProjectDirectoryElectron} from './project-directory-smoke.mjs'
+import {verifyElectronSecurity} from './security-electron-smoke.mjs'
 import {verifyResourceEfficiency} from './resource-efficiency-smoke.mjs'
 import {verifyRestartUpdateElectron} from './update-smoke.mjs'
 import {verifyFileActionsElectron} from './file-actions-smoke.mjs'
@@ -61,8 +62,8 @@ async function verifyPrivacyFixture(page,owned){
   await history.locator('.privacy-type-action').click();await page.locator('.privacy-record-item').first().waitFor();assert.match(await page.locator('.privacy-preview-scroll').innerText(),/Recent synthetic visit/);assert(!/Old synthetic visit|Future synthetic visit/.test(await page.locator('.privacy-preview-scroll').innerText()));await page.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).click()
   await page.getByRole('combobox',{name:'清理时间范围'}).selectOption('all');await waitPrivacy(page);source=await sourceSection(page,sourceName)
   for(const kind of ['history','search','downloads']){const row=source.locator(`[data-privacy-kind="${kind}"]`);assert.equal(await row.locator('.privacy-record-stat b').innerText(),'2');await row.locator('input').check()}
-  await page.locator('.privacy-categories button').nth(2).click();const code=await sourceSection(page,'Visual Studio Code');await code.locator('[data-privacy-kind="app-edit-history"] input').check()
-  let selected=4,traces=7
+  await page.locator('.privacy-categories button').nth(2).click();const code=await sourceSection(page,'Visual Studio Code');const editorRunning=rules.find(item=>item.kind==='app-edit-history')?.browserRunning;if(!editorRunning)await code.locator('[data-privacy-kind="app-edit-history"] input').check();else assert(await page.evaluate(id=>window.diskCollie.storagePrivacyClean({ids:[id],skipRunning:false}).then(()=>false,()=>true),rules.find(item=>item.kind==='app-edit-history').id),'Running editor data must remain protected')
+  let selected=editorRunning?3:4,traces=editorRunning?6:7
   await page.locator('.privacy-categories button').nth(3).click()
   if(owned.shell){await page.locator('[data-privacy-kind="shell-history"] input').check();selected++;traces+=2}
   if(owned.recent){await page.locator('[data-privacy-kind="recent-documents"] input').check();selected++;traces++}
@@ -71,7 +72,7 @@ async function verifyPrivacyFixture(page,owned){
   await page.getByRole('button',{name:'清理所选项目',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();assert.equal(privacyQuery(browserPath,'SELECT COUNT(*) AS count FROM visits')[0].count,3);assert(existsSync(owned.edit))
   await page.getByRole('button',{name:'清理所选项目',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'清理所选项目',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'完成',exact:true}).click()
   assert.deepEqual(privacyQuery(browserPath,'SELECT id FROM visits'),[{id:3}]);assert.deepEqual(privacyQuery(browserPath,'SELECT term FROM keyword_search_terms'),[{term:'Synthetic search 3'}]);assert.deepEqual(privacyQuery(browserPath,'SELECT id FROM downloads'),[{id:3}]);assert.deepEqual(privacyQuery(browserPath,'SELECT id FROM urls'),[{id:3}]);assert.deepEqual(privacyQuery(browserPath,'SELECT value FROM meta'),[{value:'retain'}])
-  assert.equal(readFileSync(owned.download,'utf8'),'owned downloaded payload');assert.equal(readFileSync(owned.document,'utf8'),'owned recent document');assert(!existsSync(owned.edit));assert.match(readFileSync(owned.settings,'utf8'),/editor.fontSize/);assert.match(readFileSync(path.join(path.dirname(browserPath),'Bookmarks'),'utf8'),/fixture2.example/);assert.match(readFileSync(path.join(path.dirname(browserPath),'Preferences'),'utf8'),/Owned smoke profile/)
+  assert.equal(readFileSync(owned.download,'utf8'),'owned downloaded payload');assert.equal(readFileSync(owned.document,'utf8'),'owned recent document');assert.equal(existsSync(owned.edit),Boolean(editorRunning));assert.match(readFileSync(owned.settings,'utf8'),/editor.fontSize/);assert.match(readFileSync(path.join(path.dirname(browserPath),'Bookmarks'),'utf8'),/fixture2.example/);assert.match(readFileSync(path.join(path.dirname(browserPath),'Preferences'),'utf8'),/Owned smoke profile/)
   if(owned.shell){const remaining=readFileSync(owned.shell,'utf8');assert(!/synthetic-[12]/.test(remaining));assert.match(remaining,/synthetic-3/)}
   const state=await page.evaluate(()=>window.diskCollie.storageState()),activity=state.history[0];assert.equal(activity.kind,'privacy');assert.equal(activity.items,selected);assert.equal(activity.traces,traces);assert.equal(activity.failures,0);assert(activity.locations.every((location)=>location.startsWith(smokePrivacyRoot+path.sep)))
   if(owned.recent){const script=String.raw`ObjC.import('Foundation');function run(argv){var root=$.NSKeyedUnarchiver.unarchiveObjectWithFile($(argv[0]));return JSON.stringify({count:Number(root.objectForKey($('items')).count),retained:ObjC.unwrap(root.objectForKey($('properties')).objectForKey($('retained')))})}`;assert.deepEqual(JSON.parse(execFileSync('/usr/bin/osascript',['-l','JavaScript','-e',script,owned.recent],{timeout:15000,encoding:'utf8'})),{count:0,retained:'owned metadata'})}
@@ -103,7 +104,8 @@ try{
   assert.equal(await p.title(),'DiskCollie')
   assert.equal(await p.locator('.brand-copy>strong').innerText(),'DiskCollie')
   assert.equal(await p.evaluate(()=>typeof window.memento),'undefined','Only the DiskCollie preload bridge should be exposed')
-  const providers=await p.evaluate(()=>window.diskCollie.listAgentProviders());assert(!providers.some(p=>'apiKey'in p))
+  const providers=await p.evaluate(()=>window.diskCollie.listAgentProviders());assert(!providers.some(p=>'apiKey'in p));assert.equal(providers.length,0,'Fresh profiles must not import external AI credentials automatically')
+  await verifyElectronSecurity(electronApp,p,profile)
   await verifyResourceEfficiency(electronApp,p,profile)
   await p.evaluate(()=>{window.__advisorScanEvents=0;window.__stopAdvisorScan=window.diskCollie.onScanProgress(()=>{window.__advisorScanEvents++})})
   await p.locator('.nav-button[title="清理顾问"]').click();await p.locator('.advisor-start').waitFor();await p.waitForTimeout(350);assert.equal(await p.evaluate(()=>window.__advisorScanEvents),0,'Visiting Cleanup advisor must not silently start evidence discovery');assert.equal(await p.locator('.agent-rail').count(),0);assert.equal(await p.locator('.brand-mascot svg').getAttribute('data-facing'),'left');await p.waitForFunction(()=>{const svg=document.querySelector('.brand-mascot svg'),owner=svg?.closest('.collie-mark');return Boolean(svg?.querySelector('path')&&owner&&getComputedStyle(svg).fill===getComputedStyle(owner).color)},undefined,{timeout:10000});await p.evaluate(()=>{window.__stopAdvisorScan();delete window.__stopAdvisorScan;delete window.__advisorScanEvents})
@@ -245,6 +247,9 @@ try{
   await verifyApplicationDataElectron(p,fixture)
   await verifyStartupFixture(p,ownedStartup)
   await verifyProviderKeyEditing(p)
+  const masterKey=readFileSync(path.join(profile,'agent-master.key')),keyHeader=Buffer.from('DiskCollie protected key v1\0')
+  assert(masterKey.subarray(0,keyHeader.length).equals(keyHeader),'AI master key must use the protected format')
+  assert(await electronApp.evaluate(({safeStorage},encrypted)=>Buffer.from(safeStorage.decryptString(Buffer.from(encrypted,'base64')),'base64').length===32,masterKey.subarray(keyHeader.length).toString('base64')),'The actual system credential store must recover the AI master key')
   assert.deepEqual(errors,[])
   await electronApp.close();const ownedPrivacy=privacyFixture();electronApp=await launch(smokePrivacyRoot);const restarted=await electronApp.firstWindow();restarted.on('pageerror',e=>errors.push(e.message));await restarted.locator('.nav-button[title="首页"]').waitFor({timeout:20000});assert((await restarted.evaluate(()=>window.diskCollie.getAppSettings())).scanExcludedDirectories.some(directory=>samePath(directory,excludedFolder)),'Excluded directories must persist after restart');const restoredInventory=await restarted.evaluate(()=>window.diskCollie.storageApplicationState());assert(restoredInventory.applications.some(application=>application.id===beforeApps[0].id),'Warm launch must restore stable application IDs without opening Applications');const restoredHistory=await restarted.evaluate(()=>window.diskCollie.storageState());assert.equal(restoredHistory.history.filter(record=>record.id===legacyActivity.id).length,1);assert(restoredHistory.history.some(record=>record.kind==='analysis'&&record.items===1),'Explorer cleanup must survive restart');assert.equal(await restarted.locator('.overview-recent').count(),0)
   const privacyOutcome=await verifyPrivacyFixture(restarted,ownedPrivacy);assert.deepEqual(errors,[])

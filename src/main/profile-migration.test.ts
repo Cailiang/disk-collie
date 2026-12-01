@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it} from 'vitest'
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {AgentStore} from './agent/agent-store'
+import {TestAgentStore as AgentStore} from './agent/test-key-protection'
 import {StorageLedger} from './storage-ledger'
 import {DATABASE_NAME,migrateLegacyProfile} from './profile-migration'
 

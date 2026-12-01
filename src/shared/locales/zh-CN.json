@@ -1007,10 +1007,10 @@
   "privacy.sourceUnavailable": "这项数据暂时无法清理，请重新扫描后查看状态。",
   "privacy.sourceChanged": "数据在扫描后发生了变化，请重新扫描后再清理。",
   "privacy.verificationFailed": "无法确认清理结果，请重新扫描。",
-  "privacy.browserMustClose": "请先退出相关浏览器再清理，或勾选“跳过运行中的浏览器”。",
+  "privacy.browserMustClose": "请先退出相关应用再清理，或勾选“跳过运行中的应用”。",
   "privacy.permissionsManual": "请在系统文件权限中允许 DiskCollie 访问这些记录，然后重新扫描。",
   "privacy.confirmTraces": "将清理 {count} 条痕迹。涉及数据大小是源文件大小，实际释放空间以清理结果为准。",
-  "privacy.skipRunning": "跳过运行中的浏览器",
+  "privacy.skipRunning": "跳过运行中的应用",
   "privacy.cleanedTraces": "已清理 {count} 条痕迹",
   "privacy.skippedItems": "跳过 {count} 项",
   "privacy.unchangedItems": "{count} 项未发生变化",
@@ -1022,7 +1022,7 @@
   "cleanup.shellEffect": "将删除所选时间范围内的命令历史，不会执行其中的命令。",
   "disk.fileActionsHint": "选中文件可在此打开、询问 AI 或移到废纸篓。",
   "cleanup.editHistoryEffect": "删除应用保存的本地编辑历史，无法恢复旧版本；不会删除原始文档。",
-  "cleanup.appSessionsEffect": "删除应用工作区与恢复记录，可能包含未保存的草稿。请先保存工作并退出相关应用。",
+  "cleanup.appSessionsEffect": "删除工作区状态与已保存的会话，不清理编辑器未保存备份。请先保存工作并退出相关应用。",
   "apps.updating": "更新中",
   "apps.operationInProgress": "此应用正在更新或卸载，请等待完成。",
   "deep.title": "深度清理",
@@ -1388,5 +1388,6 @@
   "settings.historyRetention": "AI 对话保留期限",
   "settings.historyRetentionHelp": "下次启动时清理过期且已结束的对话。正在进行的任务和有关联清理记录的对话会保留。",
   "settings.historyForever": "一直保留",
-  "settings.historyDays": "最近 {days} 天"
+  "settings.historyDays": "最近 {days} 天",
+  "apps.closeBeforeChanging": "请先退出 {application}，再更新或卸载。"
 }

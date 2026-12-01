@@ -33,3 +33,5 @@ macOS 安装包已签名并公证。[SHA-256 校验和](https://github.com/Caili
 截图使用演示数据。还支持大文件、重复文件、隐私清理、启动项优化与可选的 AI 清理顾问。
 
 [详细功能](docs/FEATURES_ZH.md) · [开发文档](docs/LOCAL_AGENT_DEVELOPMENT.md) · [发布流程](docs/RELEASING.md) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)
+
+AI 配置仅在设置页主动导入，密钥由操作系统凭据存储保护。隐私清理排除编辑器未保存备份，相关应用运行时不允许清理其数据。

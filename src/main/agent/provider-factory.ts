@@ -1,3 +1,4 @@
+import {providerTemperature} from './model-settings'
 import { APICallError, defaultSettingsMiddleware, RetryError, stepCountIs, tool, ToolLoopAgent, wrapLanguageModel, type LanguageModel } from 'ai'
 import { z } from 'zod'
 import type { AppLanguage } from '../../shared/app-settings'
@@ -43,8 +44,10 @@ const fetchStatelessResponses: typeof fetch = async (input, init) => {
       init = { ...init, body: JSON.stringify({ ...payload, input: items }) }
     }
   }
-  return globalThis.fetch(input, init)
+  return globalThis.fetch(input, {...init,redirect:'error'})
 }
+
+const credentialFetch:typeof fetch=(input,init)=>globalThis.fetch(input,{...init,redirect:'error'})
 
 export async function createProviderModel(provider: PrivateAgentProvider): Promise<LanguageModel> {
   const baseURL = normalizeProviderBaseUrl(provider.type, provider.baseUrl)
@@ -61,19 +64,22 @@ export async function createProviderModel(provider: PrivateAgentProvider): Promi
     case 'anthropic':
       return (await import('@ai-sdk/anthropic')).createAnthropic({
         apiKey: provider.apiKey,
-        baseURL
+        baseURL,
+        fetch: credentialFetch
       })(provider.model)
     case 'antigravity':
     case 'google':
       return (await import('@ai-sdk/google')).createGoogleGenerativeAI({
         apiKey: provider.apiKey,
-        baseURL
+        baseURL,
+        fetch: credentialFetch
       })(provider.model)
     case 'openai-compatible':
       return (await import('@ai-sdk/openai-compatible')).createOpenAICompatible({
         name: provider.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'custom',
         apiKey: provider.apiKey,
-        baseURL
+        baseURL,
+        fetch: credentialFetch
       })(provider.model)
   }
 }
@@ -107,7 +113,7 @@ export async function testProviderConnection(
     stopWhen: stepCountIs(2),
     maxOutputTokens: PROVIDER_TEST_MAX_OUTPUT_TOKENS,
     reasoning: providerTestReasoning(provider),
-    temperature: 0
+    temperature: providerTemperature(provider,0)
   })
   await agent.generate({
     prompt: 'Verify that tool calling works.',

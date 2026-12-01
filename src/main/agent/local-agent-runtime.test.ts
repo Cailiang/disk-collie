@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentPlanItem } from '../../shared/agent-types'
 import type { ScanResult } from '../../shared/types'
-import { AgentStore } from './agent-store'
+import { TestAgentStore as AgentStore } from './test-key-protection'
 import {
   appendCorrelatedTerminalProblems,
   availablePlanItems,

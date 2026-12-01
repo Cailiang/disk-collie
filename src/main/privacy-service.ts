@@ -5,6 +5,8 @@ import {browserPrivacyResources} from './privacy-browser'
 import {systemPrivacyResources} from './privacy-system'
 import {privacyAccessFailure,privacyUnavailable,type PrivacyContext,type PrivacyResource,type PrivacySnapshot} from './privacy-resource'
 
+const resourceRunning=(resource:PrivacyResource,running:(identity:string)=>boolean):boolean=>[...(resource.browser?[resource.browser]:[]),...(resource.processes||[])].some(running)
+
 interface RegisteredPrivacy {resource:PrivacyResource;snapshot:PrivacySnapshot;item:PrivacyItem}
 const effect=(kind:PrivacyItem['kind']):string=>kind==='app-edit-history'?'editHistory':kind==='app-sessions'?'appSessions':['cookies','site-data','site-permissions'].includes(kind)?'accounts':kind==='passwords'?'passwords':kind==='autofill'?'autofill':kind==='clipboard'?'clipboard':kind==='shell-history'?'shell':kind.includes('session')?'sessions':kind.includes('cache')?'rebuild':kind.includes('logs')?'logs':kind.includes('recent')?'recent':'history'
 /** The Renderer only receives registered IDs. Preview and mutation plans stay in Main. */
@@ -23,7 +25,7 @@ export class PrivacyService {
         let snapshot:PrivacySnapshot
         try{snapshot=await resource.scan(range,until)}catch(error){snapshot=privacyUnavailable(privacyAccessFailure(error)?'permission-required':'unavailable')}
         const id=previous.get(resource.key)||randomUUID()
-        const item:PrivacyItem={id,nameKey:resource.kind,path:resource.paths[0]||`privacy:${resource.key}`,paths:resource.paths,size:snapshot.size,category:'privacy',effectKey:effect(resource.kind),browser:resource.browser,profile:resource.profile,source:{key:resource.source.key,name:resource.source.name},privacyCategory:resource.category,kind:resource.kind,count:snapshot.count,risk:resource.risk,capability:snapshot.capability,recommended:resource.recommended??resource.risk==='low',range,browserRunning:Boolean(resource.browser&&running(resource.browser)),limited:snapshot.limited}
+        const item:PrivacyItem={id,nameKey:resource.kind,path:resource.paths[0]||`privacy:${resource.key}`,paths:resource.paths,size:snapshot.size,category:'privacy',effectKey:effect(resource.kind),browser:resource.browser,profile:resource.profile,source:{key:resource.source.key,name:resource.source.name},privacyCategory:resource.category,kind:resource.kind,count:snapshot.count,risk:resource.risk,capability:snapshot.capability,recommended:resource.recommended??resource.risk==='low',range,browserRunning:resourceRunning(resource,running),limited:snapshot.limited}
         return {resource,snapshot,item}
       }))
       for(const entry of batch)next.set(entry.item.id,entry)
@@ -41,7 +43,7 @@ export class PrivacyService {
     const selected=[...new Set(ids)].map((id)=>this.get(id))
     if(!selected.length)throw new Error('privacy.selectionExpired')
     if(selected.some((entry)=>entry.item.capability!=='ready'||!entry.item.count))throw new Error('privacy.sourceUnavailable')
-    const blocked=selected.filter((entry)=>entry.resource.browser&&running(entry.resource.browser))
+    const blocked=selected.filter((entry)=>resourceRunning(entry.resource,running))
     if(blocked.length&&!skipRunning)throw new Error('privacy.browserMustClose')
     const entries=selected.filter((entry)=>!blocked.includes(entry))
     // Validate every selection before the first mutation, including shared DB sources.

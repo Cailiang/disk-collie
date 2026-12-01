@@ -5,7 +5,7 @@ import type {ApplicationInventoryState,RelatedApplicationFile,StorageApplication
 import {applicationUnusedDays,compareApplications,pathContains,selectedApplicationFiles,type ApplicationSort} from '../../shared/application-files'
 import {AiActionButton} from './AiTasks'
 import {useI18n} from './i18n'
-import {demoRelatedChildren} from './storage-demo'
+import {demoRelatedChildren} from './demo-data'
 import {ApplicationOperations} from '../../shared/application-operations'
 import {mergeApplicationUpdate} from './application-updates'
 

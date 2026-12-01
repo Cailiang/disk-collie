@@ -1,3 +1,4 @@
+import {MasterKey,type KeyProtection} from './master-key'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -46,6 +47,7 @@ interface ProviderRow {
   type: AgentProvider['type']
   base_url: string
   model: string
+  key_hint: string | null
   api_key_iv: Uint8Array
   api_key_tag: Uint8Array
   api_key_ciphertext: Uint8Array
@@ -194,16 +196,18 @@ function validateDiscoveryInput(
 
 export class AgentStore {
   private readonly database: InstanceType<typeof DatabaseSync>
-  private readonly masterKey: Buffer
+  private readonly masterKey: MasterKey
 
-  constructor(userDataDirectory: string) {
+  constructor(userDataDirectory: string, protection: KeyProtection) {
     mkdirSync(userDataDirectory, { recursive: true, mode: 0o700 })
     const databasePath=currentDatabasePath(userDataDirectory)
-    this.masterKey = this.loadMasterKey(path.join(userDataDirectory, 'agent-master.key'))
+    this.masterKey = new MasterKey(path.join(userDataDirectory, 'agent-master.key'),protection)
+    this.masterKey.migrate()
     this.database = new DatabaseSync(databasePath)
-    this.database.exec('PRAGMA journal_mode = WAL')
+    this.database.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL')
     this.database.exec('PRAGMA foreign_keys = ON')
     this.migrate()
+    if(protection.available())for(const row of this.database.prepare('SELECT * FROM ai_providers WHERE key_hint IS NULL').all() as unknown as ProviderRow[])this.database.prepare('UPDATE ai_providers SET key_hint=? WHERE id=?').run(this.keyHint(this.decryptKey(row)),row.id)
     this.recoverInterruptedMaintenanceRuns()
     this.initializeAppSettings(path.join(userDataDirectory, 'app-settings.json'))
   }
@@ -379,9 +383,9 @@ export class AgentStore {
     this.database.prepare(`
       INSERT INTO ai_providers (
         id, name, type, base_url, model,
-        api_key_iv, api_key_tag, api_key_ciphertext,
+        api_key_iv, api_key_tag, api_key_ciphertext, key_hint,
         is_default, connection_state, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         type = excluded.type,
@@ -390,6 +394,7 @@ export class AgentStore {
         api_key_iv = excluded.api_key_iv,
         api_key_tag = excluded.api_key_tag,
         api_key_ciphertext = excluded.api_key_ciphertext,
+        key_hint = excluded.key_hint,
         connection_state = excluded.connection_state,
         updated_at = excluded.updated_at
     `).run(
@@ -401,6 +406,7 @@ export class AgentStore {
       encrypted.iv,
       encrypted.tag,
       encrypted.ciphertext,
+      this.keyHint(provider.apiKey),
       isDefault ? 1 : 0,
       connectionState,
       provider.createdAt,
@@ -794,15 +800,6 @@ export class AgentStore {
     return row?.recovery_ref ? { mode: row.recovery_mode, reference: row.recovery_ref } : null
   }
 
-  private loadMasterKey(keyPath: string): Buffer {
-    if (!existsSync(keyPath)) {
-      writeFileSync(keyPath, randomBytes(32), { flag: 'wx', mode: 0o600 })
-    }
-    const key = readFileSync(keyPath)
-    if (key.length !== 32) throw new Error('Agent 本地加密密钥无效')
-    return key
-  }
-
   private migrate(): void {
     const versionRow = this.database.prepare('PRAGMA user_version').get() as { user_version: number }
     if (versionRow.user_version < 1) {
@@ -921,6 +918,10 @@ export class AgentStore {
         COMMIT;
       `)
     }
+    if (versionRow.user_version < 5) {
+      if(!(this.database.prepare('PRAGMA table_info(ai_providers)').all() as {name:string}[]).some(column=>column.name==='key_hint'))this.database.exec('ALTER TABLE ai_providers ADD COLUMN key_hint TEXT')
+      this.database.exec('PRAGMA user_version = 5')
+    }
   }
 
   private providerRow(id: string): ProviderRow | undefined {
@@ -973,7 +974,6 @@ export class AgentStore {
   }
 
   private publicProvider(row: ProviderRow): AgentProvider {
-    const apiKey = this.decryptKey(row)
     return {
       id: row.id,
       name: row.name,
@@ -982,8 +982,8 @@ export class AgentStore {
       model: row.model,
       isDefault: row.is_default === 1,
       connectionState: row.connection_state,
-      keyPresent: Boolean(apiKey),
-      keyHint: this.keyHint(apiKey),
+      keyPresent: row.api_key_ciphertext.length > 0,
+      keyHint: row.key_hint || (row.api_key_ciphertext.length ? '••••' : null),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     }
@@ -998,7 +998,7 @@ export class AgentStore {
 
   private encryptKey(apiKey: string): { iv: Buffer; tag: Buffer; ciphertext: Buffer } {
     const iv = randomBytes(12)
-    const cipher = createCipheriv('aes-256-gcm', this.masterKey, iv)
+    const cipher = createCipheriv('aes-256-gcm', this.masterKey.get(), iv)
     const ciphertext = Buffer.concat([cipher.update(apiKey, 'utf8'), cipher.final()])
     return { iv, tag: cipher.getAuthTag(), ciphertext }
   }
@@ -1006,7 +1006,7 @@ export class AgentStore {
   private decryptKey(row: ProviderRow): string {
     const decipher = createDecipheriv(
       'aes-256-gcm',
-      this.masterKey,
+      this.masterKey.get(),
       Buffer.from(row.api_key_iv)
     )
     decipher.setAuthTag(Buffer.from(row.api_key_tag))

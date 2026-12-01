@@ -4,7 +4,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import type { AgentProvider } from '../../shared/agent-types'
-import { AgentStore } from './agent-store'
+import { TestAgentStore as AgentStore } from './test-key-protection'
+import {AgentStore as SecureAgentStore} from './agent-store'
+import {testKeyProtection} from './test-key-protection'
 
 const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite')
 
@@ -39,6 +41,12 @@ afterEach(() => {
 })
 
 describe('AgentStore', () => {
+  it('lists saved hints without unlocking or decrypting provider credentials',()=>{
+    const directory=temporaryDirectory(),store=new AgentStore(directory)
+    const saved=store.saveProvider(providerInput('Stored provider','synthetic-secret-1234'));store.close()
+    const locked=new SecureAgentStore(directory,{...testKeyProtection,available:()=>false,decrypt:()=>{throw new Error('unexpected decryption')}})
+    try{expect(locked.listProviders()[0]).toMatchObject({id:saved.id,keyPresent:true,keyHint:'••••1234'});expect(()=>locked.getPrivateProvider(saved.id)).toThrow('unavailable')}finally{locked.close()}
+  })
   it('prunes only whole expired finished conversations while preserving cleanup context', () => {
     const directory = temporaryDirectory(), store = new AgentStore(directory)
     const provider = store.saveProvider(providerInput('Retention fixture', 'retention-secret'))
@@ -98,7 +106,7 @@ describe('AgentStore', () => {
     database.close()
     // POSIX mode bits do not describe Windows ACLs. Encryption is checked on every platform.
     if (process.platform !== 'win32') expect(statSync(path.join(directory, 'agent-master.key')).mode & 0o777).toBe(0o600)
-    expect(readFileSync(path.join(directory, 'agent-master.key'))).toHaveLength(32)
+    expect(readFileSync(path.join(directory, 'agent-master.key')).toString('utf8')).toContain('DiskCollie protected key v1')
     expect(store.resolveModelDiscoveryInput({
       id: saved.id,
       type: 'openai-compatible',
@@ -342,7 +350,7 @@ describe('AgentStore', () => {
     expect(store.listRuns()).toEqual([])
 
     const database = new DatabaseSync(path.join(directory, 'disk-collie.sqlite'))
-    expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 4 })
+    expect(database.prepare('PRAGMA user_version').get()).toEqual({ user_version: 5 })
     expect(database.prepare('SELECT COUNT(*) AS count FROM tool_calls').get()).toEqual({ count: 0 })
     database.close()
     store.close()

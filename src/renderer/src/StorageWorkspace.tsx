@@ -1,9 +1,10 @@
+import {formatBytes} from './format-bytes'
 import {directorySensitiveNames} from '../../shared/directory-sensitive-files'
 import {FileActions,type FileActionItem} from './FileActions'
 import type {AiRequest} from './AiTasks'
 import {ScanGame} from './ScanGame'
 import type {StorageDirectoryPlan} from '../../shared/storage-directory-types'
-import {demoPrivacyItems,demoPrivacyPreview} from './privacy-demo'
+import {demoPrivacyItems,demoPrivacyPreview} from './demo-data'
 import type {PrivacyItem,PrivacyTimeRange} from '../../shared/privacy-types'
 import {useMessages} from './Messages'
 import {WorkspaceDialog as StorageDialog} from './WorkspaceDialog'
@@ -14,7 +15,7 @@ import type { CleanupItem, DuplicateGroup, RelatedApplicationFile, StorageActivi
 import type { OverviewMetrics } from '../../shared/types'
 import type { AgentViewKey } from './agent-ui/Shell'
 import { useI18n } from './i18n'
-import { demoApps, demoCleanup, demoDuplicates, demoHistory, demoIndex, demoLarge, demoRelated, demoChildren } from './storage-demo'
+import { demoApps, demoCleanup, demoDuplicates, demoHistory, demoIndex, demoLarge, demoRelated, demoChildren } from './demo-data'
 import { fileCategories, fileCategory, type FileCategory } from '../../shared/file-categories'
 import { WorkspaceHelp } from './WorkspaceHelp'
 import { readableTreemap } from './treemap'
@@ -31,11 +32,7 @@ interface Confirmation { sensitiveFiles?:number;sensitiveExamples?:string[]; app
 const MB=1024**2
 export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren,activity,onActivity,onProcess}:{view:StorageView;active:boolean;metrics:OverviewMetrics|null;onNavigate:(view:AgentViewKey)=>void;historyChildren?:React.ReactNode;activity:StorageActivity|null;onActivity:(activity:StorageActivity)=>void;onProcess:(sort:'cpuPercent'|'memoryBytes')=>void}):React.JSX.Element {
   const {t,locale}=useI18n()
-  const bytes=useCallback((n:number):string=>{
-    if (!Number.isFinite(n) || n<=0) return '0 B'
-    const power=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)))
-    return `${new Intl.NumberFormat(locale,{maximumFractionDigits:power>1?1:0}).format(n/1024**power)} ${['B','KB','MB','GB','TB'][power]}`
-  },[locale])
+  const bytes=useCallback((value:number)=>formatBytes(value,locale),[locale])
   const [index,setIndex]=useState<StorageIndex|null>(null)
   const [history,setHistory]=useState<StorageActivity[]>([])
   const [busy,setBusy]=useState(false)

@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 import type { AppLanguage } from '../../shared/app-settings'
 import { translate, localeCatalogs } from '../../shared/localization'
 export { translate, localeCatalogs, supportedLocales } from '../../shared/localization'
@@ -24,6 +24,7 @@ export function I18nProvider({
   language: AppLanguage
   children: React.ReactNode
 }): React.JSX.Element {
+  useEffect(()=>{document.documentElement.lang=language},[language])
   return (
     <I18nContext.Provider
       value={{

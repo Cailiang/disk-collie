@@ -164,28 +164,42 @@ describe('storage scan sessions and partial cleanup',()=>{
     await expect(service.trash({generation:index!.generation,ids:[4],kind:'analysis'})).rejects.toThrow('受保护')
     expect((await call('state')).history).toEqual([])
   })
-  it('finishes privacy cleanup during a file scan without publishing deleted entries afterward',async()=>{
+  it('waits for a file scan before privacy cleanup and reconciles the completed index',async()=>{
     const service=new StorageService();service.register();let release!:()=>void
     state.scanGate=new Promise<void>((resolve)=>{release=resolve})
     const target=path.join(state.root,'b.mov'),stat=await lstat(target),id=crypto.randomUUID()
     ;(service as any).rules.set(id,{item:{id,path:target,paths:[target],size:2048,category:'privacy',nameKey:'recent',effectKey:'recent'},snapshots:[{path:target,dev:stat.dev,ino:stat.ino,modified:stat.mtimeMs,size:stat.size,directory:false}]})
     const scanning=service.scan({mode:'large'})
+    let cleaning:ReturnType<StorageService['clean']>|undefined
     try{
       await vi.waitFor(()=>expect(state.engines.some((engine)=>engine.index)).toBe(true))
-      const cleaned=await service.clean([id]);expect(cleaned.items).toBe(1)
+      cleaning=service.clean([id])
+      await vi.waitFor(()=>expect(state.progress.some(value=>value.scope==='privacy'&&value.phase==='queued')).toBe(true))
+      expect(await readFile(target)).toHaveLength(2048)
       expect((service as any).activeEngines.has('large')).toBe(true)
     }finally{state.scanGate=null;release()}
     const index=await scanning
+    expect((await cleaning)!.items).toBe(1)
+    await expect(lstat(target)).rejects.toMatchObject({code:'ENOENT'})
     expect((await call('large',{generation:index!.generation,minimum:1,search:'',offset:0})).items.map((entry:StorageEntry)=>entry.name)).toEqual(['a.mov','c.mov'])
   })
-  it('filters a hashing reply when an independent cleanup removed one of its copies',async()=>{
+  it('waits for duplicate hashing before cleanup and invalidates the removed copy',async()=>{
     const service=new StorageService();service.register();const index=await service.scan({mode:'duplicates'});let release!:()=>void
     state.hashGate=new Promise<void>((resolve)=>{release=resolve})
     const target=path.join(state.root,'b.mov'),stat=await lstat(target),id=crypto.randomUUID()
     ;(service as any).rules.set(id,{item:{id,path:target,paths:[target],size:2048,category:'privacy',nameKey:'recent',effectKey:'recent'},snapshots:[{path:target,dev:stat.dev,ino:stat.ino,modified:stat.mtimeMs,size:stat.size,directory:false}]})
     const hashing=call('duplicates',{generation:index!.generation,minimum:10*1024**2})
-    try{await vi.waitFor(()=>expect((service as any).activeEngines.has('duplicates')).toBe(true));expect((await service.clean([id])).items).toBe(1)}finally{state.hashGate=null;release()}
-    expect((await hashing).groups).toEqual([])
+    let cleaning:ReturnType<StorageService['clean']>|undefined
+    try{
+      await vi.waitFor(()=>expect((service as any).activeEngines.has('duplicates')).toBe(true))
+      cleaning=service.clean([id])
+      await vi.waitFor(()=>expect(state.progress.some(value=>value.scope==='privacy'&&value.phase==='queued')).toBe(true))
+      expect(await readFile(target)).toHaveLength(2048)
+    }finally{state.hashGate=null;release()}
+    expect((await hashing).groups).toHaveLength(1)
+    expect((await cleaning)!.items).toBe(1)
+    await expect(lstat(target)).rejects.toMatchObject({code:'ENOENT'})
+    expect((await call('duplicates',{generation:index!.generation,minimum:10*1024**2})).groups[0].files.every((entry:StorageEntry)=>entry.path!==target)).toBe(true)
   })
   it('preflights all duplicate groups before a batch and keeps each survivor',async()=>{
     const service=new StorageService();service.register();const index=await service.scan({mode:'duplicates'})

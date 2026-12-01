@@ -1,3 +1,4 @@
+import {applicationProcessMatcher} from './application-process-match'
 import {isScanPathExcluded,scanPathsOverlap} from '../shared/scan-exclusions'
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { execFile } from 'node:child_process'
@@ -286,7 +287,8 @@ export class StorageService {
   private async requireBrowserClosed(browser?: string): Promise<void> {
     if (!browser) return
     const result = await this.systemEngine.request<{ processes: Array<{ name: string; command: string }>; processNames: string[]; processCommands:string[] }>('system')
-    if (result.processCommands.some((p)=>p.toLowerCase().includes(browser.toLowerCase())) || result.processNames.some((p) => p.toLowerCase().includes(browser.toLowerCase())) || result.processes.some((p) => `${p.name} ${p.command}`.toLowerCase().includes(browser.toLowerCase()))) throw new Error(translate(this.language(),'privacy.closeBrowser',{browser}))
+    const running=applicationProcessMatcher([...(result.processCommands||[]),...(result.processNames||[]),...(result.processes||[]).flatMap(p=>[p.name,p.command])])
+    if(running(browser))throw new Error(translate(this.language(),'privacy.closeBrowser',{browser}))
   }
   async clean(ids: string[]): Promise<StorageActivity> {
     if(this.privacyService.has(ids[0]))return this.cleanPrivacy({ids,skipRunning:false})
@@ -306,8 +308,7 @@ export class StorageService {
   }
   private async privacyProcesses():Promise<(browser:string)=>boolean>{
     const result=await this.systemEngine.request<{processes:Array<{name:string;command:string}>;processNames:string[];processCommands:string[]}>('system')
-    const names=[...(result.processCommands||[]),...(result.processNames||[]),...(result.processes||[]).map((process)=>`${process.name} ${process.command}`)].map((name)=>name.toLowerCase())
-    return (browser)=>names.some((name)=>name.includes(browser.toLowerCase()))
+    return applicationProcessMatcher([...(result.processCommands||[]),...(result.processNames||[]),...(result.processes||[]).flatMap(p=>[p.name,p.command])])
   }
   private async deepProcesses():Promise<(name:string)=>boolean>{
     const result=await this.systemEngine.request<{processes:Array<{name:string;command:string}>;processNames:string[];processCommands:string[]}>('system')
@@ -320,10 +321,10 @@ export class StorageService {
     return storageProcessMatcher(names)
   }
   async scanDeep():Promise<DeepCleanScan>{
+    if(this.applicationRefresh)await this.applicationRefresh.catch(()=>undefined)
     return this.exclusive('cleanup',async()=>{
       const started=Date.now(),cancellation=new AbortController();this.deepScanCancellation=cancellation
       try{
-        if(this.applicationRefresh)await this.applicationRefresh.catch(()=>undefined)
         if(cancellation.signal.aborted)throw new Error('deep.cancelled')
         const fixtureHome=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_DEEP_HOME:undefined,selectedHome=fixtureHome||home
         const env=fixtureHome?{...process.env,LOCALAPPDATA:path.join(fixtureHome,'AppData/Local'),APPDATA:path.join(fixtureHome,'AppData/Roaming'),XDG_CONFIG_HOME:path.join(fixtureHome,'.config'),XDG_DATA_HOME:path.join(fixtureHome,'.local/share'),XDG_CACHE_HOME:path.join(fixtureHome,'.cache')}:process.env
@@ -338,8 +339,8 @@ export class StorageService {
     },true)
   }
   async scanPrivacy(range:PrivacyTimeRange):Promise<PrivacyItem[]>{
+    if(this.applicationRefresh)await this.applicationRefresh.catch(()=>undefined)
     return this.exclusive('privacy',async()=>{
-      if(this.applicationRefresh)await this.applicationRefresh.catch(()=>undefined)
       const running=await this.privacyProcesses()
       const fixtureHome=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_PRIVACY_HOME:undefined
       return this.privacyService.scan({platform:process.platform,home:fixtureHome||home,excludedPaths:this.getScanExclusions(),env:fixtureHome?{...process.env,LOCALAPPDATA:path.join(fixtureHome,'AppData/Local'),APPDATA:path.join(fixtureHome,'AppData/Roaming'),XDG_CONFIG_HOME:path.join(fixtureHome,'.config'),XDG_DATA_HOME:path.join(fixtureHome,'.local/share'),XDG_CACHE_HOME:path.join(fixtureHome,'.cache')}:process.env,applications:fixtureHome?[]:[...this.applications.values()]},range,running)
@@ -502,7 +503,7 @@ export class StorageService {
       await snapshot(application.location)
       const update=this.updates.get(id)
       if(!update){await this.openApplication(id);return {status:'opened' as const,destination:'application' as const}}
-      await this.requireBrowserClosed(application.location)
+      if((await this.privacyProcesses())(application.location))throw new Error(translate(this.language(),'apps.closeBeforeChanging',{application:application.name}))
       const result=await updateRegisteredApplication(application.location,update)
       let current=this.applications.get(id)||application
       if(result.status==='updated') {
@@ -582,7 +583,7 @@ export class StorageService {
       const requested=[...new Set(input.ids)].map((id)=>{const v=this.related.get(id); if (!v || v.applicationId!==application.id) throw new Error('Related file selection expired'); return v})
       const values=requested.filter((v)=>!requested.some((parent)=>parent!==v&&v.file.path.startsWith(parent.file.path+path.sep)))
       if (!values.some((v)=>v.file.kind==='application'&&v.file.path===application.location)) throw new Error('Select the application to uninstall')
-      await this.requireBrowserClosed(application.location)
+      if((await this.privacyProcesses())(application.location))throw new Error(translate(this.language(),'apps.closeBeforeChanging',{application:application.name}))
       for (const value of values) {if(scanPathsOverlap(value.file.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await unchanged(value.snapshot)}
       values.sort((first,second)=>Number(second.file.kind==='application')-Number(first.file.kind==='application'))
       let applicationRemoved=false

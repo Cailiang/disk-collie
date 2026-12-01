@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import {createServer} from 'node:http'
 import {
   discoverProviderModels,
   normalizeProviderBaseUrl,
@@ -16,6 +17,19 @@ function discoveryInput(
 }
 
 describe('model provider configuration', () => {
+  it('never forwards credential headers to a redirected origin',async()=>{
+    let received=false
+    const destination=createServer((_request,response)=>{received=true;response.end('{}')})
+    await new Promise<void>(resolve=>destination.listen(0,'127.0.0.1',resolve))
+    const target=destination.address() as {port:number}
+    const origin=createServer((_request,response)=>{response.writeHead(302,{Location:`http://127.0.0.1:${target.port}/models`});response.end()})
+    await new Promise<void>(resolve=>origin.listen(0,'127.0.0.1',resolve))
+    try{
+      const address=origin.address() as {port:number}
+      for(const type of ['anthropic','google'] as const)await expect(discoverProviderModels({type,baseUrl:`http://127.0.0.1:${address.port}`,apiKey:'synthetic-test-key'})).rejects.toThrow()
+      expect(received).toBe(false)
+    }finally{origin.closeAllConnections();destination.closeAllConnections();await Promise.all([new Promise<void>(resolve=>origin.close(()=>resolve())),new Promise<void>(resolve=>destination.close(()=>resolve()))])}
+  })
   it('normalizes root and full OpenAI-compatible endpoints to a v1 API base', () => {
     expect(normalizeProviderBaseUrl('openai-compatible', 'https://code.tczor.cn'))
       .toBe('https://code.tczor.cn/v1')

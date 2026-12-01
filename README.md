@@ -33,3 +33,5 @@ macOS packages are signed and notarized. [SHA-256 checksums](https://github.com/
 Screenshots use demo data. Also includes large files, duplicate search, privacy cleanup, startup optimization and an optional AI advisor.
 
 [Feature guide](docs/FEATURES.md) · [Development](docs/LOCAL_AGENT_DEVELOPMENT.md) · [Release process](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+AI credentials are imported only when you choose the import action in Settings and are protected by the operating system credential store. Privacy cleanup excludes unsaved editor backups and requires related applications to be closed.

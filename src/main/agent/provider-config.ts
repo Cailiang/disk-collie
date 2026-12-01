@@ -196,6 +196,7 @@ export async function discoverProviderModels(
     const endpoint = modelsEndpoint(input, resolvedBaseUrl)
     const response = await fetchProvider(endpoint, {
       method: 'GET',
+      redirect: 'error',
       headers: discoveryHeaders(input),
       signal: controller.signal
     })

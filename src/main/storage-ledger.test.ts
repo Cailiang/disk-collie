@@ -3,7 +3,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {StorageLedger} from './storage-ledger'
-import {AgentStore} from './agent/agent-store'
+import {TestAgentStore as AgentStore} from './agent/test-key-protection'
 import type {StorageActivity} from '../shared/storage-types'
 const directories:string[]=[]
 const directory=():string=>{const value=mkdtempSync(path.join(os.tmpdir(),'diskcollie-ledger-'));directories.push(value);return value}

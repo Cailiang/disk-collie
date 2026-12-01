@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync, promises as fs } from 'node:fs'
+import { realpathSync, statSync, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -30,7 +30,8 @@ async function signingTeamIdentifier(target: string): Promise<string | null> {
   try {
     const result = await execFileAsync('/usr/bin/codesign', ['-dv', '--verbose=4', target], { maxBuffer: 256 * 1024 })
     const output = `${result.stdout}\n${result.stderr}`
-    return output.match(/^TeamIdentifier=(.+)$/m)?.[1]?.trim() ?? null
+    const team = output.match(/^TeamIdentifier=(.+)$/m)?.[1]?.trim()
+    return team && /^[A-Z0-9]{10}$/.test(team) ? team : null
   } catch {
     return null
   }
@@ -62,6 +63,7 @@ async function downloadSparkleArchive(downloadUrl: string, target: string): Prom
     throw new Error('Sparkle 更新地址无效')
   }
   if (parsed.protocol !== 'https:') throw new Error('Sparkle 更新必须使用 HTTPS')
+  if (parsed.username || parsed.password) throw new Error('Sparkle 更新地址不能包含凭据')
   const extension = path.extname(parsed.pathname).toLowerCase()
   if (!['.dmg', '.zip', '.tar', '.gz', '.tgz', '.xz'].includes(extension)) {
     throw new Error('Sparkle 更新包格式不受支持')
@@ -70,6 +72,8 @@ async function downloadSparkleArchive(downloadUrl: string, target: string): Prom
   await execFileAsync('/usr/bin/curl', [
     '--fail',
     '--location',
+    '--proto', '=https',
+    '--proto-redir', '=https',
     '--retry', '2',
     '--connect-timeout', '15',
     '--max-time', '900',
@@ -136,7 +140,9 @@ async function installApplication(source: string, target: string): Promise<void>
 export async function installSparkleUpdate({ target, downloadUrl, expectedVersion }: SparkleInstallInput): Promise<void> {
   const bundleId = await bundleValue(target, 'CFBundleIdentifier')
   const currentTeam = await signingTeamIdentifier(target)
-  if (!bundleId || !currentTeam) throw new Error('无法验证当前应用身份，已停止更新')
+  if (!bundleId || !/^[A-Za-z0-9.-]+$/.test(bundleId) || !currentTeam) throw new Error('无法验证当前应用身份，请使用应用自带更新器')
+  const requirement = `anchor apple generic and identifier "${bundleId}" and certificate leaf[subject.OU] = "${currentTeam}" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists`
+  await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--test-requirement', requirement, target], {timeout: 60_000, maxBuffer: 512 * 1024})
   const parent = path.dirname(target)
   if (!['/Applications', path.join(os.homedir(), 'Applications')].includes(parent)) {
     throw new Error('应用不在受支持的安装目录中')
@@ -154,11 +160,12 @@ export async function installSparkleUpdate({ target, downloadUrl, expectedVersio
     if (stagedBundleId !== bundleId) throw new Error('更新包与当前应用身份不匹配')
     if (expectedVersion) {
       const stagedVersion = await bundleValue(staged, 'CFBundleShortVersionString')
-      if (stagedVersion && stagedVersion !== expectedVersion) throw new Error('更新包版本校验失败')
+      if (stagedVersion !== expectedVersion) throw new Error('更新包版本校验失败')
     }
     const stagedTeam = await signingTeamIdentifier(staged)
     if (stagedTeam !== currentTeam) throw new Error('更新包签名主体与当前应用不一致')
-    await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', staged], { timeout: 60_000, maxBuffer: 512 * 1024 })
+    await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--test-requirement', requirement, staged], { timeout: 60_000, maxBuffer: 512 * 1024 })
+    await execFileAsync('/usr/sbin/spctl', ['--assess', '--type', 'execute', staged], {timeout: 60_000, maxBuffer: 512 * 1024})
     await installApplication(staged, target)
     const installedBundleId = await bundleValue(target, 'CFBundleIdentifier')
     if (installedBundleId !== bundleId) throw new Error('更新后应用身份校验失败')
@@ -173,15 +180,14 @@ export async function installSparkleUpdate({ target, downloadUrl, expectedVersio
   }
 }
 
-export function sparkleUpdaterCommand(target: string, pathValue = process.env.PATH ?? ''): string | null {
+export function sparkleUpdaterCommand(target: string): string | null {
   const bundled = [
     path.join(target, 'Contents', 'Frameworks', 'Sparkle.framework', 'Versions', 'Current', 'Resources', 'sparkle.app', 'Contents', 'MacOS', 'sparkle'),
     path.join(target, 'Contents', 'Frameworks', 'Sparkle.framework', 'Versions', 'Current', 'sparkle')
   ]
-  const candidates = [...bundled, ...pathValue.split(path.delimiter).filter(Boolean).map((root) => path.join(root, 'sparkle'))]
-  return candidates.find((candidate) => {
+  return bundled.find((candidate) => {
     try {
-      return existsSync(candidate)
+      return realpathSync(candidate).startsWith(realpathSync(target) + path.sep) && statSync(candidate).isFile()
     } catch {
       return false
     }
@@ -189,5 +195,7 @@ export function sparkleUpdaterCommand(target: string, pathValue = process.env.PA
 }
 
 export async function runSparkleUpdater(target: string, command: string): Promise<void> {
+  if (sparkleUpdaterCommand(target) !== command) throw new Error('应用更新器入口已改变')
+  await execFileAsync('/usr/bin/codesign', ['--verify', '--deep', '--strict', target], {timeout: 60_000, maxBuffer: 512 * 1024})
   await execFileAsync(command, ['--check-immediately', '--interactive', '--user-agent-name', 'DiskCollie', target], { timeout: 15 * 60_000, maxBuffer: 2 * 1024 * 1024 })
 }

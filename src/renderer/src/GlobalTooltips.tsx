@@ -13,16 +13,18 @@ export function GlobalTooltips():React.JSX.Element|null {
     let button:HTMLElement|null=null,timer:number|undefined
     const hide=():void=>{clearTimeout(timer);button=null;setAnchor(null)}
     const show=(target:EventTarget|null):void=>{
-      const next=target instanceof Element?target.closest<HTMLElement>('button[data-tooltip],button[title],button[aria-label]'):null
+      const next=target instanceof Element?target.closest<HTMLElement>('[data-tooltip]'):null
       if(!next||next===button)return
       hide();button=next
-      const text=next.dataset.tooltip||next.getAttribute('title')||next.getAttribute('aria-label')
+      const text=next.dataset.tooltip
       if(text)timer=window.setTimeout(()=>setAnchor({text,rect:next.getBoundingClientRect()}),180)
     }
     const enter=(event:Event):void=>show(event.target)
     const leave=(event:PointerEvent|FocusEvent):void=>{if(button&&!(event.relatedTarget instanceof Node&&button.contains(event.relatedTarget)))hide()}
+    const escape=(event:KeyboardEvent):void=>{if(event.key==='Escape')hide()}
+    document.addEventListener('keydown',escape)
     document.addEventListener('pointerover',enter);document.addEventListener('focusin',enter);document.addEventListener('pointerout',leave);document.addEventListener('focusout',leave);document.addEventListener('click',hide);document.addEventListener('scroll',hide,true);window.addEventListener('resize',hide)
-    return()=>{hide();document.removeEventListener('pointerover',enter);document.removeEventListener('focusin',enter);document.removeEventListener('pointerout',leave);document.removeEventListener('focusout',leave);document.removeEventListener('click',hide);document.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide)}
+    return()=>{hide();document.removeEventListener('keydown',escape);document.removeEventListener('pointerover',enter);document.removeEventListener('focusin',enter);document.removeEventListener('pointerout',leave);document.removeEventListener('focusout',leave);document.removeEventListener('click',hide);document.removeEventListener('scroll',hide,true);window.removeEventListener('resize',hide)}
   },[])
   return anchor?createPortal(<div ref={ref} role="tooltip" className="action-tooltip" style={position}>{anchor.text}</div>,document.body):null
 }

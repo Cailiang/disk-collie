@@ -1,3 +1,4 @@
+import {providerTemperature} from './model-settings'
 import { randomUUID } from 'node:crypto'
 import { stepCountIs, tool, ToolLoopAgent } from 'ai'
 import { z } from 'zod'
@@ -484,7 +485,7 @@ export class LocalAgentRuntime {
             'Use the supplied metadata and general product knowledge. Distinguish observed metadata, general identification, inference and unknown facts. No computer health scan or file contents are supplied; never claim to have inspected them.',
             'Explain purpose, likely owner, practical impact and relevant risks concisely. Do not invent local evidence, executable actions, cleanup plans or shell commands. No maintenance tools are available and no operation can be performed in this explanation.',
             language==='en-US'?'Write in English.':'使用简体中文回答。'
-          ].join('\n'),tools:{},stopWhen:stepCountIs(1),maxOutputTokens:1400,temperature:0.1
+          ].join('\n'),tools:{},stopWhen:stepCountIs(1),maxOutputTokens:1400,temperature:providerTemperature(provider,0.1)
         })
         controller.signal.throwIfAborted()
         const result=await agent.generate({prompt,abortSignal:controller.signal,timeout:120_000})
@@ -835,7 +836,7 @@ export class LocalAgentRuntime {
         tools,
         stopWhen: stepCountIs(12),
         maxOutputTokens: 1400,
-        temperature: 0.1
+        temperature: providerTemperature(provider,0.1)
       })
 
       controller.signal.throwIfAborted()

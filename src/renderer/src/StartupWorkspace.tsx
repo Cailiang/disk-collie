@@ -9,7 +9,7 @@ import {useMessages} from './Messages'
 import {WorkspaceDialog} from './WorkspaceDialog'
 import {AiActionButton,readableTaskError} from './AiTasks'
 import {ScanGame} from './ScanGame'
-import {demoStartup} from './startup-demo'
+import {demoStartup} from './demo-data'
 import './StartupWorkspace.css'
 
 function StartupLogo({item}:{item:StartupItem}):React.JSX.Element {

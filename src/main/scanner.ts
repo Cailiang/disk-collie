@@ -1,3 +1,4 @@
+import {fetchHttps} from './https-fetch'
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import { existsSync } from 'node:fs'
@@ -1865,9 +1866,9 @@ export async function discoverSparkleUpdate(
   fetcher: typeof fetch = fetch
 ): Promise<ApplicationUpdate | null> {
   const feedUrl = application.sparkleFeedUrl
-  if (!feedUrl || !/^https?:\/\//i.test(feedUrl)) return null
+  if (!feedUrl || !/^https:\/\//i.test(feedUrl)) return null
   try {
-    const response = await fetcher(feedUrl, { signal: AbortSignal.timeout(5_000), headers: { accept: 'application/rss+xml, application/xml, text/xml' } })
+    const response = await fetchHttps(feedUrl, { signal: AbortSignal.timeout(5_000), headers: { accept: 'application/rss+xml, application/xml, text/xml' } }, fetcher)
     if (response.ok) {
       const items = parsedSparkleUpdateItemsFromFeed(await response.text())
         .filter((item) => sparkleItemIsNewer(item, application.version, application.buildVersion))

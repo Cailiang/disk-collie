@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 const state=vi.hoisted(()=>({options:[] as any[],requests:[] as any[],reply:null as null|((input:any)=>Promise<{text:string}>)}))
 vi.mock('ai',async(importOriginal)=>({...await importOriginal<typeof import('ai')>(),ToolLoopAgent:class{constructor(options:any){state.options.push(options)}generate(input:any){state.requests.push(input);return state.reply!(input)}}}))
-import {AgentStore} from './agent-store'
+import {TestAgentStore as AgentStore} from './test-key-protection'
 import {LocalAgentRuntime} from './local-agent-runtime'
 import type {AgentRunEvent} from '../../shared/agent-types'
 let directory:string,store:AgentStore,runtime:LocalAgentRuntime

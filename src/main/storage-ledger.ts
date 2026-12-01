@@ -13,7 +13,7 @@ export class StorageLedger {
   constructor(directory:string){
     mkdirSync(directory,{recursive:true,mode:0o700})
     this.database=new DatabaseSync(currentDatabasePath(directory))
-    this.database.exec(`PRAGMA journal_mode=WAL;
+    this.database.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
       CREATE TABLE IF NOT EXISTS cleanup_activity(id TEXT PRIMARY KEY,date TEXT NOT NULL,value_json TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS cleanup_activity_date ON cleanup_activity(date DESC);
       CREATE TABLE IF NOT EXISTS local_migrations(key TEXT PRIMARY KEY,completed_at TEXT NOT NULL);`)

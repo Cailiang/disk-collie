@@ -287,7 +287,7 @@ function browserDefinitions(context:PrivacyContext):Browser[]{
     chromium('chromium','Chromium','org.chromium.Chromium','Chromium','Chromium/User Data','chromium','chromium'),
     {...chromium('opera','Opera','com.operasoftware.Opera','com.operasoftware.Opera','Opera Software/Opera Stable','opera','opera'),...(win?{root:paths.join(roaming,'Opera Software/Opera Stable')}:{})},
     chromium('vivaldi','Vivaldi','com.vivaldi.Vivaldi','Vivaldi','Vivaldi/User Data','vivaldi','vivaldi'),
-    chromium('yandex','Yandex Browser','ru.yandex.desktop.yandex-browser','Yandex/YandexBrowser','Yandex/YandexBrowser/User Data','yandex-browser','browser','Yandex'),
+    chromium('yandex','Yandex Browser','ru.yandex.desktop.yandex-browser','Yandex/YandexBrowser','Yandex/YandexBrowser/User Data','yandex-browser','Yandex Browser','Yandex'),
     chromium('qq','QQ Browser','com.tencent.QQBrowser','QQBrowser3','Tencent/QQBrowser/User Data','qqbrowser','QQBrowser','QQBrowser'),
     chromium('360','360 Safe Browser','com.qihoo.360securebrowser','360Chrome','360Chrome/Chrome/User Data','360chrome','360Chrome','360Chrome'),
     ...(mac?[chromium('arc','Arc','company.thebrowser.Browser','Arc/User Data','','','Arc')]:[]),

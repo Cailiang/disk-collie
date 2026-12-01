@@ -23,7 +23,7 @@ function visit(name, from = '') {
     if (parent === '.') parent = ''
   }
 }
-for (const name of [...Object.keys(pkg.dependencies || {}), ...pkg.bundledRuntimeDependencies]) {
+for (const name of ['electron', ...Object.keys(pkg.dependencies || {}), ...pkg.bundledRuntimeDependencies]) {
   if (!lock.packages[`node_modules/${name}`]) throw new Error(`Missing runtime dependency in lock: ${name}`)
   visit(name)
 }
@@ -32,7 +32,7 @@ if (result.error || ![0, 1].includes(result.status)) throw result.error || new E
 const report = JSON.parse(result.stdout)
 if (report.error || !report.vulnerabilities) throw new Error(JSON.stringify(report.error || report))
 const findings = Object.values(report.vulnerabilities).filter(item => item.nodes.some(node => reachable.has(node)))
-console.log(`Audited ${reachable.size} external/bundled npm runtime packages: ${findings.length} vulnerable packages.`)
+console.log(`Audited ${reachable.size} Electron and external/bundled runtime packages: ${findings.length} vulnerable packages.`)
 if (findings.length) { console.error(JSON.stringify(findings, null, 2)); process.exitCode = 1 }
 const excluded = Object.keys(report.vulnerabilities).length - findings.length
-if (excluded) console.log(`${excluded} additional package findings in Electron/build/test tooling; use npm run audit for the full report. This runtime-library check does not certify the Electron engine.`)
+if (excluded) console.log(`${excluded} additional package findings in build/test tooling; use npm run audit for the full report. The shipped Electron engine is included in this check.`)
