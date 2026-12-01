@@ -93,10 +93,15 @@ writeFileSync(first,Buffer.alloc(12*1024*1024,23));writeFileSync(second,Buffer.a
 const ownedStartup=startupFixture()
 let electronApp, ownedWorker
 try{
-  const launch=(privacyHome)=>electronLauncher.launch({...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?{executablePath:process.env.DISKCOLLIE_SMOKE_EXECUTABLE}:{}),args:[...(process.platform==='linux'?['--password-store=gnome-libsecret']:[]),...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,DISKCOLLIE_TEST_RUN:'1',DISKCOLLIE_TEST_STARTUP_ROOT:ownedStartup.root,DISKCOLLIE_TEST_STORAGE_ROOT:fixture,DISKCOLLIE_TEST_PRIVACY_HOME:privacyHome||''}})
+  const launch=(privacyHome)=>electronLauncher.launch({...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?{executablePath:process.env.DISKCOLLIE_SMOKE_EXECUTABLE}:{}),args:[...(process.platform==='linux'?['--password-store=gnome-libsecret',...(!process.env.DISKCOLLIE_SMOKE_EXECUTABLE?['-r',path.resolve('scripts/electron-secret-service.cjs')]:[])]:[]),...(process.env.DISKCOLLIE_SMOKE_EXECUTABLE?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,DISKCOLLIE_TEST_RUN:'1',DISKCOLLIE_TEST_STARTUP_ROOT:ownedStartup.root,DISKCOLLIE_TEST_STORAGE_ROOT:fixture,DISKCOLLIE_TEST_PRIVACY_HOME:privacyHome||''}})
   electronApp=await launch()
   const p=await electronApp.firstWindow();const errors=[];p.on('pageerror',e=>errors.push(e.message))
   await p.locator('.nav-button[title="首页"]').waitFor({timeout:20000})
+  if(process.platform==='linux'){
+    const encryption=await electronApp.evaluate(({safeStorage})=>({available:safeStorage.isEncryptionAvailable(),backend:safeStorage.getSelectedStorageBackend()}))
+    assert(encryption.available&&encryption.backend==='gnome_libsecret','Linux smoke requires the real Secret Service: '+JSON.stringify(encryption))
+    console.log('Linux credential backend: '+encryption.backend)
+  }
   assert(await p.evaluate(()=>Boolean(window.diskCollie?.storageScan&&window.diskCollie.storageDuplicates&&window.diskCollie.storageUninstall&&window.diskCollie.storageOpenApplication&&window.diskCollie.storageCheckUpdates&&window.diskCollie.storageUpdateApplication&&window.diskCollie.storageRelatedChildren&&window.diskCollie.terminateOverviewProcess)))
   const initial=await p.evaluate(()=>window.diskCollie.storageState());assert.equal(initial.index,null,'Launch must not silently scan the home directory');assert(initial.history.some(record=>record.id===legacyActivity.id),'Legacy cleanup history must be restored')
   const startupInventory=await p.evaluate(()=>window.diskCollie.storageApplicationState());assert(startupInventory.refreshing||startupInventory.updatedAt,'Application inventory must start without visiting Applications')

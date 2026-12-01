@@ -44,7 +44,7 @@ async function verifyTerminalElectron(){
   let app
   try{
     const executablePath=process.env.DISKCOLLIE_SMOKE_EXECUTABLE
-    app=await _electron.launch({...(executablePath?{executablePath}:{}),args:[...(process.platform==='linux'?['--password-store=gnome-libsecret']:[]),...(executablePath?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,DISKCOLLIE_TEST_RUN:'1'}})
+    app=await _electron.launch({...(executablePath?{executablePath}:{}),args:[...(process.platform==='linux'?['--password-store=gnome-libsecret',...(!executablePath?['-r',path.resolve('scripts/electron-secret-service.cjs')]:[])]:[]),...(executablePath?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,DISKCOLLIE_TEST_RUN:'1'}})
     const page=await app.firstWindow(),errors=[]
     page.on('pageerror',error=>errors.push(error.message))
     await page.locator('.nav-button[title="首页"]').waitFor()
