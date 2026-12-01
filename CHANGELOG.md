@@ -4,6 +4,17 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.54 - 2026-12-01
+
+### Added / 新增
+
+- Add Japanese (日本語) in Settings, covering navigation, cleanup confirmations, privacy, applications, startup items, terminal diagnostics, errors and optional AI explanations.
+- Preserve Japanese settings and task languages across restarts; read Japanese macOS application names and include Japanese Electron runtime resources.
+- Add Japanese language-switch, first-scan, persistence, AI instruction and four-viewport UI regression coverage.
+- 设置新增日语（日本語），覆盖导航、清理确认、隐私、应用、启动项、终端诊断、错误提示与可选 AI 解读。
+- 重启后保留日语设置与任务语言，读取 macOS 应用日语名称，并打包日语 Electron 运行时资源。
+- 增加日语切换、首次扫描、持久化、AI 回答语言与四视口界面回归验证。
+
 ## 1.0.53 - 2026-12-01
 
 ### English

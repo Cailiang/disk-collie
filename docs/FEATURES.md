@@ -47,6 +47,8 @@ npm run ui:smoke -- http://127.0.0.1:4178
 
 The browser preview uses explicit demo data and is labeled **Demo workspace**. The packaged app always uses the local IPC/native engine; it never substitutes demo results on errors.
 
+Settings supports Simplified Chinese, English and Japanese (日本語). Selection applies immediately and persists across launches; AI replies, scan diagnostics, confirmations and errors follow that choice. macOS app names prefer the selected language’s bundle resources. Switching language refreshes existing scan results but does not start an unsolicited first scan.
+
 Language catalogs are in `src/shared/locales`. Add a catalog and register its locale in `src/shared/localization.ts`. The language selector and settings validation follow that registry. Catalog parity and interpolation are tested; missing keys fall back to English. Dates and numbers use `Intl`.
 
 ## File operations

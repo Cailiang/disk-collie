@@ -10,12 +10,13 @@ async function navigate(page,name){
   await page.locator('.nav-button').filter({hasText:name}).filter({visible:true}).click()
 }
 async function switchLanguage(page,language){
-  await page.getByRole('combobox',{name:'Language',exact:true}).selectOption(language)
+  await page.getByTestId('language-selector').selectOption(language)
   await page.waitForFunction(value=>document.documentElement.lang===value,language)
 }
 async function switchBeforeFirstScan(page){
   await navigate(page,'设置')
   await switchLanguage(page,'en-US')
+  await switchLanguage(page,'ja-JP')
   await switchLanguage(page,'zh-CN')
 }
 function assertNoResults(terminal){
@@ -86,6 +87,19 @@ async function verifyTerminalElectron(){
     await app.evaluate((_electron,value)=>globalThis.__terminalResolve(value),result)
     await navigate(page,'Terminal')
     await terminal.locator('.cleanup-workspace').waitFor()
+    await navigate(page,'Settings');await switchLanguage(page,'ja-JP')
+    assert.deepEqual(await app.evaluate(()=>globalThis.__terminalScanCalls),['zh-CN','zh-CN','en-US','ja-JP'])
+    await app.evaluate((_electron,value)=>globalThis.__terminalResolve(value),result)
+    await navigate(page,'ターミナル')
+    await terminal.locator('.cleanup-workspace').waitFor()
+    assert.equal(await terminal.locator('.cleanup-scan-button').innerText(),'再スキャン')
+    assert.match(await terminal.locator('.cleanup-empty').innerText(),/最適化できるターミナル起動項目はありません/)
+    await app.close();app=null
+    app=await _electron.launch({...(executablePath?{executablePath}:{}),args:[...(process.platform==='linux'?['--password-store=gnome-libsecret',...(!executablePath?['-r',path.resolve('scripts/electron-secret-service.cjs')]:[])]:[]),...(executablePath?[]:['.']),`--user-data-dir=${profile}`],env:{...process.env,DISKCOLLIE_TEST_RUN:'1'}})
+    const reopened=await app.firstWindow()
+    await reopened.waitForFunction(()=>document.documentElement.lang==='ja-JP')
+    await navigate(reopened,'設定')
+    assert.equal(await reopened.getByTestId('language-selector').inputValue(),'ja-JP')
     assert.deepEqual(errors,[])
     console.log('Terminal Electron regression passed: language before first scan, failure, retry, completed empty result and translated rescan.')
   }finally{await app?.close().catch(()=>undefined);rmSync(profile,{recursive:true,force:true})}

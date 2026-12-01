@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../../../shared/app-settings'
+import { translate } from '../../../shared/localization'
 import {
   AppWindow,
   ArrowUpCircle,
@@ -19,16 +21,16 @@ import { formatBytes, relativeDate } from './utils'
 export type ApplicationFilter = 'all' | 'recent' | 'unused' | 'updates' | 'direct-updates' | 'external-updates' | 'system'
 export type ApplicationSort = 'recent' | 'size' | 'name'
 
-function updateSourceLabel(source: InstalledApplication['updateSource'], language: 'zh-CN' | 'en-US'): string {
-  if (source === 'mac-app-store') return language === 'en-US' ? 'Mac App Store' : 'Mac App Store'
-  if (source === 'sparkle') return language === 'en-US' ? 'App self-updater' : '应用自更新'
-  return language === 'en-US' ? 'Homebrew Cask' : 'Homebrew Cask'
+function updateSourceLabel(source: InstalledApplication['updateSource'], language: AppLanguage): string {
+  if (source === 'mac-app-store') return translate(language, "runtime.mac_app_store.55fa7e")
+  if (source === 'sparkle') return translate(language, "runtime.app_self_updater.5af0b8")
+  return translate(language, "runtime.homebrew_cask.3b7f6a")
 }
 
-function updateModeLabel(application: Pick<InstalledApplication, 'updateMode' | 'updateSource'>, language: 'zh-CN' | 'en-US'): string {
-  if (application.updateMode === 'direct') return language === 'en-US' ? 'Can update in DiskCollie' : '可在 DiskCollie 内更新'
-  if (application.updateSource === 'mac-app-store') return language === 'en-US' ? 'Open App Store to update' : '需打开 App Store 更新'
-  return language === 'en-US' ? 'Open the app to update' : '需打开应用更新'
+function updateModeLabel(application: Pick<InstalledApplication, 'updateMode' | 'updateSource'>, language: AppLanguage): string {
+  if (application.updateMode === 'direct') return translate(language, "runtime.can_update_in_diskcollie.2b9734")
+  if (application.updateSource === 'mac-app-store') return translate(language, "runtime.open_app_store_to_update.df504e")
+  return translate(language, "runtime.open_the_app_to_update.58216d")
 }
 
 export function filterAndSortApplications(
@@ -252,21 +254,23 @@ export function ApplicationsPage({
                 <EyeOff size={14} />
               </button>
               <ApplicationIcon application={application} />
-              <div className="app-title"><strong title={application.name}>{application.name}</strong><small>{text(`版本 ${application.version || '未知'}`, `Version ${application.version || 'unknown'}`)}</small>{application.updateAvailable && <span className="app-update-badge" title={`${updateSourceLabel(application.updateSource, language)} · ${updateModeLabel(application, language)}`}><ArrowUpCircle size={12} />{text(`可更新${application.latestVersion ? `至 ${application.latestVersion}` : ''}`, `Update${application.latestVersion ? ` to ${application.latestVersion}` : ''}`)}</span>}</div>
+              <div className="app-title"><strong title={application.name}>{application.name}</strong><small>{text('applications.versionValue', { version: application.version || text('applications.unknown') })}</small>{application.updateAvailable && <span className="app-update-badge" title={`${updateSourceLabel(application.updateSource, language)} · ${updateModeLabel(application, language)}`}><ArrowUpCircle size={12} />{text(application.latestVersion ? 'applications.updateToVersion' : 'legacy.update.5cb0e4', { version: application.latestVersion || '' })}</span>}</div>
               <div className="app-meta">
                 {application.updateAvailable && <div className="app-update-method"><span>{text("legacy.update_method.4d6fd1")}</span><strong title={updateSourceLabel(application.updateSource, language)}>{updateModeLabel(application, language)}</strong></div>}
                 <div><span>{text("legacy.last_used.cc8077")}</span><strong>{relativeDate(application.lastUsedAt, language)}</strong></div>
                 <div><span>{text("legacy.size.5354fe")}</span><strong>{formatBytes(application.sizeBytes)}</strong></div>
               </div>
               <div className="app-actions">
-                <button type="button" className="secondary-button app-agent-action" onClick={() => askAgent(text(
-                  `请分析应用“${application.name}”。Bundle ID：${application.bundleId ?? '未知'}；版本：${application.version}；路径：${application.location}；最后使用：${relativeDate(application.lastUsedAt, language)}；类型：${application.scope === 'system' ? 'macOS 系统应用' : application.backgroundOnly ? '后台辅助组件' : '用户安装应用'}；可执行文件：${application.executable ?? '未知'}；注册的 URL 协议：${application.urlSchemes?.join(', ') || '无'}。请说明它是什么、主要用途、是否属于驱动/安全组件/辅助程序、能否卸载、卸载影响和你的建议。`,
-                  `Analyze the application "${application.name}". Bundle ID: ${application.bundleId ?? 'unknown'}; version: ${application.version}; path: ${application.location}; last used: ${relativeDate(application.lastUsedAt, language)}; type: ${application.scope === 'system' ? 'macOS system application' : application.backgroundOnly ? 'background helper' : 'user-installed application'}; executable: ${application.executable ?? 'unknown'}; registered URL schemes: ${application.urlSchemes?.join(', ') || 'none'}. Explain what it is, its purpose, whether it is a driver, security component, or helper, whether it can be uninstalled, the impact, and your recommendation.`
-                ), application.id)} disabled={removingId === application.id}>
+                <button type="button" className="secondary-button app-agent-action" onClick={() => askAgent(text('applications.analyzePrompt', {
+                  name: application.name, bundleId: application.bundleId ?? text('applications.unknown'),
+                  version: application.version, path: application.location, lastUsed: relativeDate(application.lastUsedAt, language),
+                  type: text(application.scope === 'system' ? 'applications.systemType' : application.backgroundOnly ? 'applications.helperType' : 'applications.userType'),
+                  executable: application.executable ?? text('applications.unknown'), urlSchemes: application.urlSchemes?.join(', ') || text('applications.none')
+                }), application.id)} disabled={removingId === application.id}>
                   <Sparkles size={14} />{text("legacy.ask_agent.655800")}
                 </button>
                 {application.updateAvailable && <button type="button" className="secondary-button app-update-action" onClick={() => onUpdate(application)} disabled={updatingId === application.id || removingId === application.id} title={`${updateModeLabel(application, language)} · ${application.name}`}>
-                  {updatingId === application.id ? <LoaderCircle className="spinner" size={14} /> : <ArrowUpCircle size={14} />}{text(application.updateMode === 'direct' ? '更新' : '打开更新', application.updateMode === 'direct' ? 'Update' : 'Open update')}
+                  {updatingId === application.id ? <LoaderCircle className="spinner" size={14} /> : <ArrowUpCircle size={14} />}{text(application.updateMode === 'direct' ? 'legacy.update.5cb0e4' : 'applications.openUpdate')}
                 </button>}
                 {application.action ? (
                   <button type="button" className="icon-button uninstall-app" onClick={() => onUninstall(application)} disabled={removingId === application.id} title={text("legacy.uninstall.0ec5f5", { p0: application.name })} aria-label={text("legacy.uninstall.0ec5f5", { p0: application.name })}>

@@ -98,10 +98,7 @@ export function AgentResults({
                         : item.backgroundOnly
                           ? text("legacy.background_helper.e859d3", { p0: item.urlSchemes?.length ? ` · ${item.urlSchemes.join(', ')}` : '', p1: formatBytes(item.sizeBytes) })
                         : item.lastUsedAt
-                          ? text(
-                              `${relativeDate(item.lastUsedAt, language)}使用 · ${formatBytes(item.sizeBytes)}`,
-                              `Used ${relativeDate(item.lastUsedAt, language).toLocaleLowerCase()} · ${formatBytes(item.sizeBytes)}`
-                            )
+                          ? text('applications.usedAt', { date: relativeDate(item.lastUsedAt, language).toLocaleLowerCase(language), size: formatBytes(item.sizeBytes) })
                           : text("legacy.no_usage_record.44efbb", { p0: formatBytes(item.sizeBytes) })}</small>
                     </div>
                     <div className="agent-result-actions">

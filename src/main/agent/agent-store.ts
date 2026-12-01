@@ -1,3 +1,4 @@
+import { translate, localizeText, normalizeLocale } from '../../shared/localization'
 import {MasterKey,type KeyProtection} from './master-key'
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -125,10 +126,6 @@ function parseJson<T>(value: string, fallback: T): T {
   }
 }
 
-function storeText(language: AppLanguage, chinese: string, english: string): string {
-  return language === 'en-US' ? english : chinese
-}
-
 function normalizedProviderUrl(
   language: AppLanguage,
   type: AgentProvider['type'],
@@ -137,13 +134,13 @@ function normalizedProviderUrl(
   try {
     return normalizeProviderBaseUrl(type, value)
   } catch (error) {
-    if (language !== 'en-US' || !(error instanceof Error)) throw error
+    if (!(error instanceof Error)) throw error
     const translations = new Map([
       ['服务地址格式无效', 'The service URL is invalid.'],
       ['服务地址只支持 HTTP 或 HTTPS', 'The service URL must use HTTP or HTTPS.'],
       ['服务地址不能包含用户名或密码', 'The service URL cannot contain a username or password.']
     ])
-    throw new Error(translations.get(error.message) ?? error.message)
+    throw new Error(localizeText(language, error.message, translations.get(error.message) ?? error.message))
   }
 }
 
@@ -153,17 +150,13 @@ function validateProviderInput(
 ): SaveAgentProviderInput {
   const id = typeof input.id === 'string' ? input.id.trim() : undefined
   if (id && id.length > 100) {
-    throw new Error(storeText(language, '模型供应商 ID 无效', 'The model provider ID is invalid.'))
+    throw new Error(translate(language, "runtime.the_model_provider_id_is_invalid.2bd0a7"))
   }
   const name = input.name.trim().slice(0, 80)
   const baseUrl = input.baseUrl.trim().slice(0, 2048)
   const model = input.model.trim().slice(0, 200)
   if (!name || !baseUrl || !model || !PROVIDER_TYPES.has(input.type)) {
-    throw new Error(storeText(
-      language,
-      '供应商名称、接口类型、服务地址和模型不能为空',
-      'Provider name, API type, service URL, and model are required.'
-    ))
+    throw new Error(translate(language, "runtime.provider_name_api_type_service_url_and_model_are.5b3ad6"))
   }
   return {
     id,
@@ -181,10 +174,10 @@ function validateDiscoveryInput(
 ): Omit<PrivateModelDiscoveryInput, 'apiKey'> & { id?: string; apiKey?: string } {
   const id = typeof input.id === 'string' ? input.id.trim() : undefined
   if (id && id.length > 100) {
-    throw new Error(storeText(language, '模型供应商 ID 无效', 'The model provider ID is invalid.'))
+    throw new Error(translate(language, "runtime.the_model_provider_id_is_invalid.2bd0a7"))
   }
   if (!PROVIDER_TYPES.has(input.type) || typeof input.baseUrl !== 'string' || !input.baseUrl.trim()) {
-    throw new Error(storeText(language, '请先填写有效的服务地址', 'Enter a valid service URL first.'))
+    throw new Error(translate(language, "runtime.enter_a_valid_service_url_first.0b4276"))
   }
   return {
     id,
@@ -304,11 +297,7 @@ export class AgentStore {
       LIMIT 1
     `).get() as unknown as ProviderRow | undefined
     if (!row) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '请先在设置中配置模型供应商',
-        'Configure a model provider in Settings first.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.configure_a_model_provider_in_settings_first.11dc05"))
     }
     return this.privateProvider(row)
   }
@@ -316,11 +305,7 @@ export class AgentStore {
   getPrivateProvider(id: string): PrivateAgentProvider {
     const row = this.providerRow(id)
     if (!row) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '模型供应商不存在',
-        'The model provider does not exist.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_model_provider_does_not_exist.905bcf"))
     }
     return this.privateProvider(row)
   }
@@ -331,7 +316,7 @@ export class AgentStore {
     const existing = normalized.id ? this.providerRow(normalized.id) : undefined
     const apiKey = normalized.apiKey || (existing ? this.decryptKey(existing) : '')
     if (!apiKey) {
-      throw new Error(storeText(language, '请求密钥不能为空', 'The API key is required.'))
+      throw new Error(translate(language, "runtime.the_api_key_is_required.d8d8d7"))
     }
     const timestamp = now()
     return {
@@ -356,7 +341,7 @@ export class AgentStore {
     const existing = normalized.id ? this.providerRow(normalized.id) : undefined
     const apiKey = normalized.apiKey || (existing ? this.decryptKey(existing) : '')
     if (!apiKey) {
-      throw new Error(storeText(language, '请先填写请求密钥', 'Enter an API key first.'))
+      throw new Error(translate(language, "runtime.enter_an_api_key_first.ed5e42"))
     }
     return {
       type: normalized.type,
@@ -500,22 +485,14 @@ export class AgentStore {
     const row = this.providerRow(id)
     if (!row) return
     if (row.is_default === 1) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '请先把另一个供应商设为默认模型',
-        'Set another provider as the default model first.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.set_another_provider_as_the_default_model_first.bd70d5"))
     }
     this.database.prepare('DELETE FROM ai_providers WHERE id = ?').run(id)
   }
 
   setDefaultProvider(id: string): AgentProvider[] {
     if (!this.providerRow(id)) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '模型供应商不存在',
-        'The model provider does not exist.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_model_provider_does_not_exist.905bcf"))
     }
     this.database.exec('BEGIN IMMEDIATE')
     try {
@@ -589,11 +566,7 @@ export class AgentStore {
       uniqueIds.length > 500 ||
       uniqueIds.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(id))
     ) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '任务记录 ID 无效',
-        'The task history ID is invalid.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_task_history_id_is_invalid.5bb012"))
     }
     const remove = this.database.prepare('DELETE FROM agent_runs WHERE id = ?')
     this.database.exec('BEGIN IMMEDIATE')
@@ -621,11 +594,7 @@ export class AgentStore {
   ): AgentRunRecord {
     const current = this.getRun(id)
     if (!current) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        'Agent 任务不存在',
-        'The Agent task does not exist.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_agent_task_does_not_exist.10c853"))
     }
     const next: AgentRunRecord = {
       ...current,
@@ -652,11 +621,7 @@ export class AgentStore {
 
   createMaintenanceRun(input: CreateMaintenanceRunInput): MaintenanceRunRecord {
     if (!input.operations.length || input.operations.length > 100) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '维护操作列表无效',
-        'The maintenance operation list is invalid.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_maintenance_operation_list_is_invalid.0cf386"))
     }
     const timestamp = now()
     const runId = randomUUID()
@@ -769,11 +734,7 @@ export class AgentStore {
       uniqueIds.length > 500 ||
       uniqueIds.some((id) => typeof id !== 'string' || !/^[a-zA-Z0-9-]{1,100}$/.test(id))
     ) {
-      throw new Error(storeText(
-        this.getAppSettings().language,
-        '维护记录 ID 无效',
-        'The maintenance history ID is invalid.'
-      ))
+      throw new Error(translate(this.getAppSettings().language, "runtime.the_maintenance_history_id_is_invalid.385cd8"))
     }
     const remove = this.database.prepare(`
       DELETE FROM maintenance_runs WHERE id = ? AND status != 'running'
@@ -1024,7 +985,7 @@ export class AgentStore {
     return {
       id: row.id,
       conversationId: row.conversation_id || row.id,
-      language: row.language === 'en-US' ? 'en-US' : 'zh-CN',
+      language: normalizeLocale(row.language),
       prompt: row.prompt,
       status: row.status,
       providerId: row.provider_id,

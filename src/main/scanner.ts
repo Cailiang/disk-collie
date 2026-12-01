@@ -1,3 +1,4 @@
+import { localizeText, translate } from '../shared/localization'
 import {fetchHttps} from './https-fetch'
 import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
@@ -73,10 +74,6 @@ export const APPLICATION_UNUSED_DAYS = 90
 const LONG_RUNNING_SERVICE_SECONDS = 30 * 24 * 60 * 60
 const HIGH_SERVICE_CPU_PERCENT = 20
 const HIGH_SERVICE_MEMORY_BYTES = 1024 * 1024 * 1024
-
-function t(language: AppLanguage, chinese: string, english: string): string {
-  return language === 'en-US' ? english : chinese
-}
 
 export type RegisteredAction =
   | {
@@ -393,25 +390,25 @@ async function scanBrewServices(
           metrics
         })
         const runtimeEvidence = metrics?.runningSeconds
-          ? t(language, `已连续运行 ${Math.floor(metrics.runningSeconds / 86_400)} 天`, `Running continuously for ${Math.floor(metrics.runningSeconds / 86_400)} days`)
+          ? translate(language, "runtime.running_continuously_for_days.0ccceb", { p0: Math.floor(metrics.runningSeconds / 86_400) })
           : null
         const resourceEvidence = metrics?.cpuPercent !== undefined && metrics.memoryBytes !== undefined
-          ? t(language, `CPU ${metrics.cpuPercent.toFixed(1)}% · 内存 ${formatBytesForEvidence(metrics.memoryBytes)}`, `CPU ${metrics.cpuPercent.toFixed(1)}% · Memory ${formatBytesForEvidence(metrics.memoryBytes)}`)
+          ? translate(language, "runtime.cpu_memory.fba045", { p0: metrics.cpuPercent.toFixed(1), p1: formatBytesForEvidence(metrics.memoryBytes) })
           : null
         return registerCandidate(
           actions,
           {
             section: 'services',
             name: service.name,
-            subtitle: t(language, 'Homebrew 后台服务', 'Homebrew background service'),
-            description: t(language, '登录后持续运行。停止后不会卸载软件，之后仍可重新启动。', 'Runs continuously after login. Stopping it does not uninstall the software, and it can be started again.'),
+            subtitle: translate(language, "runtime.homebrew_background_service.6ad675"),
+            description: translate(language, "runtime.runs_continuously_after_login_stopping_it_does_n.a82f33"),
             risk: 'review',
             status: service.status === 'error'
-              ? t(language, '启动异常', 'Startup failed')
-              : service.pid ? t(language, `运行中，PID ${service.pid}`, `Running, PID ${service.pid}`) : t(language, '运行中', 'Running'),
+              ? translate(language, "runtime.startup_failed.1f4277")
+              : service.pid ? translate(language, "runtime.running_pid.694a77", { p0: service.pid }) : translate(language, "privacy.browserRunning"),
             evidence: [
-              service.user ? t(language, `运行用户：${service.user}`, `User: ${service.user}`) : t(language, '由当前用户启动', 'Started by the current user'),
-              service.file ? t(language, `配置：${displayPath(service.file)}`, `Configuration: ${displayPath(service.file)}`) : t(language, '由 Homebrew 管理', 'Managed by Homebrew'),
+              service.user ? translate(language, "runtime.user.ce4b76", { p0: service.user }) : translate(language, "runtime.started_by_the_current_user.83c819"),
+              service.file ? translate(language, "runtime.configuration.54864f", { p0: displayPath(service.file) }) : translate(language, "runtime.managed_by_homebrew.dd0cd4"),
               ...(runtimeEvidence ? [runtimeEvidence] : []),
               ...(resourceEvidence ? [resourceEvidence] : [])
             ],
@@ -419,8 +416,8 @@ async function scanBrewServices(
             serviceMetrics: metrics,
             action: running ? {
               kind: 'stop-brew-service',
-              label: t(language, '停止服务', 'Stop service'),
-              consequence: t(language, '服务将立即停止，并取消登录时自动启动。', 'The service will stop immediately and no longer start automatically at login.'),
+              label: translate(language, "runtime.stop_service.4b9075"),
+              consequence: translate(language, "runtime.the_service_will_stop_immediately_and_no_longer_.df36cd"),
               reversible: true
             } : undefined
           },
@@ -566,8 +563,8 @@ async function scanLaunchAgents(
     const metrics = await inspectServiceProcess(loadedEntries.get(label))
     const ageDays = ageInDays(stats.mtime)
     const evidence = [
-      t(language, `配置：${displayPath(target)}`, `Configuration: ${displayPath(target)}`),
-      ageDays > 180 ? t(language, `${ageDays} 天未修改配置`, `Configuration unchanged for ${ageDays} days`) : t(language, '配置近期有变更', 'Configuration changed recently')
+      translate(language, "runtime.configuration.54864f", { p0: displayPath(target) }),
+      ageDays > 180 ? translate(language, "runtime.configuration_unchanged_for_days.45e63f", { p0: ageDays }) : translate(language, "runtime.configuration_changed_recently.9922c3")
     ]
     let appPath = foundApp
     let appName: string | null = null
@@ -578,15 +575,11 @@ async function scanLaunchAgents(
 
     let programMissing = false
     if (program) {
-      evidence.push(t(language, `程序：${displayPath(program)}`, `Program: ${displayPath(program)}`))
+      evidence.push(translate(language, "runtime.program.787848", { p0: displayPath(program) }))
       if (!(await pathExists(program))) {
         programMissing = true
         evidence.push(
-          t(
-            language,
-            `配置指向的程序位置已不存在：${displayPath(program)}`,
-            `The program location in the configuration no longer exists: ${displayPath(program)}`
-          )
+          translate(language, "runtime.the_program_location_in_the_configuration_no_lon.1f833c", { p0: displayPath(program) })
         )
       }
     }
@@ -596,16 +589,16 @@ async function scanLaunchAgents(
       ageDays,
       metrics
     })
-    if (metrics?.runningSeconds) evidence.push(t(language, `已连续运行 ${Math.floor(metrics.runningSeconds / 86_400)} 天`, `Running continuously for ${Math.floor(metrics.runningSeconds / 86_400)} days`))
-    if (metrics?.cpuPercent !== undefined && metrics.memoryBytes !== undefined) evidence.push(t(language, `CPU ${metrics.cpuPercent.toFixed(1)}% · 内存 ${formatBytesForEvidence(metrics.memoryBytes)}`, `CPU ${metrics.cpuPercent.toFixed(1)}% · Memory ${formatBytesForEvidence(metrics.memoryBytes)}`))
-    if (dataRoot) evidence.push(t(language, `关联数据：${displayPath(dataRoot)}`, `Associated data: ${displayPath(dataRoot)}`))
+    if (metrics?.runningSeconds) evidence.push(translate(language, "runtime.running_continuously_for_days.0ccceb", { p0: Math.floor(metrics.runningSeconds / 86_400) }))
+    if (metrics?.cpuPercent !== undefined && metrics.memoryBytes !== undefined) evidence.push(translate(language, "runtime.cpu_memory.fba045", { p0: metrics.cpuPercent.toFixed(1), p1: formatBytesForEvidence(metrics.memoryBytes) }))
+    if (dataRoot) evidence.push(translate(language, "runtime.associated_data.983c4b", { p0: displayPath(dataRoot) }))
     if (appPath && !(await pathExists(appPath))) appPath = null
     if (!serviceLocation) {
       serviceLocation = findServiceLocation(HOME, program, workingDirectory, appPath)
       if (serviceLocation && !(await pathIsDirectory(serviceLocation))) serviceLocation = null
     }
-    if (serviceLocation) evidence.push(t(language, `服务目录：${serviceLocation}`, `Service directory: ${serviceLocation}`))
-    if (foundApp && !appPath) evidence.push(t(language, `目标应用不存在：${displayPath(foundApp)}`, `Target application is missing: ${displayPath(foundApp)}`))
+    if (serviceLocation) evidence.push(translate(language, "runtime.service_directory.b756a2", { p0: serviceLocation }))
+    if (foundApp && !appPath) evidence.push(translate(language, "runtime.target_application_is_missing.bbb484", { p0: displayPath(foundApp) }))
 
     if (appPath) {
       appName = path.basename(appPath, '.app')
@@ -631,15 +624,15 @@ async function scanLaunchAgents(
         // The .app path is still exact evidence even if Info.plist is malformed.
       }
 
-      evidence.push(t(language, `关联应用：${displayPath(appPath)}`, `Associated application: ${displayPath(appPath)}`))
+      evidence.push(translate(language, "runtime.associated_application.b16f2c", { p0: displayPath(appPath) }))
       if (bundleId) evidence.push(`Bundle ID：${bundleId}`)
 
       try {
         const { stderr } = await run('/usr/bin/codesign', ['-dv', '--verbose=2', appPath])
         const teamId = stderr.match(/^TeamIdentifier=(.+)$/m)?.[1]?.trim()
-        if (teamId && teamId !== 'not set') evidence.push(t(language, `签名 Team ID：${teamId}`, `Signing Team ID: ${teamId}`))
+        if (teamId && teamId !== 'not set') evidence.push(translate(language, "runtime.signing_team_id.2aff69", { p0: teamId }))
       } catch {
-        evidence.push(t(language, '应用签名：无法验证', 'Application signature could not be verified'))
+        evidence.push(translate(language, "runtime.application_signature_could_not_be_verified.31be23"))
       }
     }
 
@@ -648,8 +641,8 @@ async function scanLaunchAgents(
       registeredOperations.push({
         action: {
           kind: 'stop-launch-agent',
-          label: t(language, '仅停止服务', 'Stop service only'),
-          consequence: t(language, '进程将停止，但应用、配置文件和用户数据都会保留。', 'The process will stop while the application, configuration, and user data remain in place.'),
+          label: translate(language, "runtime.stop_service_only.170842"),
+          consequence: translate(language, "runtime.the_process_will_stop_while_the_application_conf.76e12e"),
           reversible: true
         },
         registeredAction: { kind: 'stop-launch-agent', target }
@@ -660,10 +653,10 @@ async function scanLaunchAgents(
     registeredOperations.push({
       action: {
         kind: 'trash-launch-agent-config',
-        label: t(language, '移除启动项', 'Remove startup item'),
+        label: translate(language, "runtime.remove_startup_item.a528a3"),
         consequence: isLoaded
-          ? t(language, '停止这个服务，并将它的启动配置移到废纸篓。程序目录和用户数据都会保留。', 'Stop this service and move its launch configuration to the Trash. Its program directory and user data remain.')
-          : t(language, '将这个已停止服务的启动配置移到废纸篓。程序目录和用户数据都会保留。', 'Move this stopped service\'s launch configuration to the Trash. Its program directory and user data remain.'),
+          ? translate(language, "runtime.stop_this_service_and_move_its_launch_configurat.665c6e")
+          : translate(language, "runtime.move_this_stopped_service_s_launch_configuration.f639b2"),
         reversible: true,
         requiresAdmin: configRemovalRequiresAdmin
       },
@@ -705,7 +698,7 @@ async function scanLaunchAgents(
           cleanupTargets.includes(appPath)
         ) {
           if (existingData.length) {
-            evidence.push(t(language, `检测到 ${existingData.length} 项精确匹配的用户数据`, `${existingData.length} exactly matched user data items detected`))
+            evidence.push(translate(language, "runtime.exactly_matched_user_data_items_detected.9a3f93", { p0: existingData.length }))
           }
           const requiresAdmin =
             appPath.startsWith('/Applications/') ||
@@ -716,8 +709,8 @@ async function scanLaunchAgents(
             id: sharedCleanupOperationId(`app:${appPath}`),
             action: {
               kind: 'trash-service-software',
-              label: t(language, '卸载并清理检测到的数据', 'Uninstall and clean detected data'),
-              consequence: t(language, `停止同一应用的 ${serviceTargets.length} 个已加载服务，再把 ${appName ?? path.basename(appPath, '.app')}、${associatedConfigTargets.length} 个启动配置和 ${existingData.length} 项按 Bundle ID 匹配的数据移到废纸篓。文稿和未精确匹配的数据不会处理。`, `Stop ${serviceTargets.length} loaded services for the same application, then move ${appName ?? path.basename(appPath, '.app')}, ${associatedConfigTargets.length} launch configurations, and ${existingData.length} Bundle ID-matched data items to the Trash. Documents and unmatched data are left untouched.`),
+              label: translate(language, "runtime.uninstall_and_clean_detected_data.bc3735"),
+              consequence: translate(language, "runtime.stop_loaded_services_for_the_same_application_th.d2062f", { p0: serviceTargets.length, p1: appName ?? path.basename(appPath, '.app'), p2: associatedConfigTargets.length, p3: existingData.length }),
               reversible: true,
               requiresAdmin
             },
@@ -769,12 +762,8 @@ async function scanLaunchAgents(
           id: sharedCleanupOperationId(`data:${dataRoot}`),
           action: {
             kind: 'trash-service-software',
-            label: t(language, '卸载并清理服务数据', 'Uninstall and clean service data'),
-            consequence: t(
-              language,
-              `停止同组仍在运行的 ${serviceTargets.length} 个服务，再把 ${configTargets.length} 个启动配置、${displayPath(dataRoot)} 和 ${existingRelatedPaths.length} 个明确关联的日志移到废纸篓。不会按名称猜测其他文件。`,
-              `Stop ${serviceTargets.length} running services in the same group, then move ${configTargets.length} launch configurations, ${displayPath(dataRoot)}, and ${existingRelatedPaths.length} explicitly associated logs to the Trash. No other files are guessed by name.`
-            ),
+            label: translate(language, "runtime.uninstall_and_clean_service_data.f98e7e"),
+            consequence: translate(language, "runtime.stop_running_services_in_the_same_group_then_mov.ee4bc8", { p0: serviceTargets.length, p1: configTargets.length, p2: displayPath(dataRoot), p3: existingRelatedPaths.length }),
             reversible: true,
             requiresAdmin
           },
@@ -817,12 +806,8 @@ async function scanLaunchAgents(
           id: sharedCleanupOperationId(`directory:${serviceDirectory}`),
           action: {
             kind: 'trash-service-directory',
-            label: t(language, '移除相关服务并删除目录', 'Remove services and directory'),
-            consequence: t(
-              language,
-              `停止引用同一目录的 ${serviceTargets.length} 个已加载服务，将 ${configTargets.length} 个启动配置和整个目录 ${serviceDirectory} 移到废纸篓。目录中的源码、虚拟环境和数据都会一起移动。`,
-              `Stop ${serviceTargets.length} loaded services that reference the same directory, then move ${configTargets.length} launch configurations and the entire directory ${serviceDirectory} to the Trash. Source code, virtual environments, and data inside it will all be moved.`
-            ),
+            label: translate(language, "runtime.remove_services_and_directory.471c4d"),
+            consequence: translate(language, "runtime.stop_loaded_services_that_reference_the_same_dir.97d089", { p0: serviceTargets.length, p1: configTargets.length, p2: serviceDirectory }),
             reversible: true,
             requiresAdmin
           },
@@ -852,26 +837,26 @@ async function scanLaunchAgents(
         section: 'services',
         name: label,
         subtitle: displayAppName
-          ? `${displayAppName}${foundApp && !appPath ? t(language, '（已缺失）', ' (missing)') : ''} · ${target.startsWith(HOME) ? t(language, '用户登录启动项', 'User login item') : t(language, '全局登录启动项', 'System login item')}`
+          ? `${displayAppName}${foundApp && !appPath ? translate(language, "runtime.missing.43e392") : ''} · ${target.startsWith(HOME) ? translate(language, "runtime.user_login_item.ec3b59") : translate(language, "runtime.system_login_item.27113c")}`
           : target.startsWith(HOME)
-            ? t(language, '用户登录启动项', 'User login item')
-            : t(language, '全局登录启动项', 'System login item'),
+            ? translate(language, "runtime.user_login_item.ec3b59")
+            : translate(language, "runtime.system_login_item.27113c"),
         description: directoryCleanupAvailable
-          ? t(language, '已从启动配置确认服务使用的工作目录。可以只移除当前启动项；确认不再需要同目录中的源码和数据后，也可以移除相关服务并将整个目录移到废纸篓。', 'The service working directory was confirmed from its launch configuration. You can remove only this startup item, or, after confirming the source code and data are no longer needed, remove related services and move the entire directory to the Trash.')
+          ? translate(language, "runtime.the_service_working_directory_was_confirmed_from.6aa8c9")
           : dataCleanupAvailable
-          ? t(language, '已从启动配置中的精确路径定位到服务程序和专用数据目录，可选择停止，或审阅后将同组启动项与关联数据移到废纸篓。', 'Exact paths in the launch configuration identify the service program and its dedicated data directory. You can stop it, or review and move the grouped launch items and associated data to the Trash.')
+          ? translate(language, "runtime.exact_paths_in_the_launch_configuration_identify.a362c7")
           : softwareCleanupAvailable
-          ? t(language, '已从启动配置中的可执行路径定位到关联应用，可选择仅停止，或审阅后移除应用与精确匹配的数据。', 'The associated application was identified from the launch configuration. You can stop only, or review and remove the application and exactly matched data.')
+          ? translate(language, "runtime.the_associated_application_was_identified_from_t.65040a")
           : foundApp && !appPath
-            ? t(language, '启动配置指向的应用已经不存在，可停止仍在反复尝试启动的服务并移除失效配置。', 'The application referenced by this launch configuration is missing. The service can be stopped and its stale configuration removed.')
+            ? translate(language, "runtime.the_application_referenced_by_this_launch_config.1a77cd")
             : appPath
-            ? t(language, '已定位关联应用，但它位于自动清理白名单之外；请使用软件自带卸载器，本工具只提供停止操作。', 'The associated application was identified but is outside the automatic cleanup allowlist. Use its own uninstaller; DiskCollie only offers a stop action.')
+            ? translate(language, "runtime.the_associated_application_was_identified_but_is.d45bb3")
             : isLoaded
-              ? t(language, '当前服务已加载。可以只停止，也可以移除启动项；移除启动项不会删除程序目录或用户数据。', 'The service is loaded. You can stop it only or remove its startup item. Removing the startup item does not delete its program directory or user data.')
-              : t(language, '服务已经停止，但启动配置仍然存在。可以移除启动项，程序目录和用户数据会继续保留。', 'The service is stopped, but its launch configuration remains. You can remove the startup item while keeping its program directory and user data.'),
+              ? translate(language, "runtime.the_service_is_loaded_you_can_stop_it_only_or_re.515c38")
+              : translate(language, "runtime.the_service_is_stopped_but_its_launch_configurat.1a8e3a"),
         ageDays,
         risk: 'review',
-        status: isLoaded ? t(language, '已加载', 'Loaded') : t(language, '已停止', 'Stopped'),
+        status: isLoaded ? translate(language, "runtime.loaded.6f66cf") : translate(language, "runtime.stopped.2dbfa0"),
         serviceAnomalies,
         serviceMetrics: metrics,
         location: serviceLocation ?? undefined,
@@ -935,8 +920,8 @@ async function scanDefinedStorage(
     const action = definition.action
       ? {
           kind: 'delete-storage' as const,
-          label: t(language, '永久清理', 'Clean permanently'),
-          consequence: t(language, '缓存会被永久删除并立即释放空间。相关工具之后可能需要重新下载或生成这些内容。', 'The cache will be permanently deleted to release space immediately. Related tools may need to download or regenerate it later.'),
+          label: translate(language, "runtime.clean_permanently.fba2b0"),
+          consequence: translate(language, "runtime.the_cache_will_be_permanently_deleted_to_release.938fe7"),
           reversible: false
         }
       : undefined
@@ -946,17 +931,17 @@ async function scanDefinedStorage(
       {
         section: 'storage',
         cleanupCategory: definition.category,
-        name: language === 'en-US' ? definition.name.en : definition.name.zh,
+        name: localizeText(language, definition.name.zh, definition.name.en),
         subtitle: displayPath(definition.target),
-        description: language === 'en-US' ? definition.description.en : definition.description.zh,
+        description: localizeText(language, definition.description.zh, definition.description.en),
         sizeBytes,
         ageDays: ageInDays(stats.mtime),
         risk: definition.risk,
-        status: definition.risk === 'protected' ? t(language, '仅分析', 'Analysis only') : t(language, '可清理', 'Reclaimable'),
+        status: definition.risk === 'protected' ? translate(language, "runtime.analysis_only.30f43b") : translate(language, "runtime.reclaimable.320af8"),
         location: displayPath(definition.target),
         evidence: [
-          t(language, `占用 ${formatBytesForEvidence(sizeBytes)}`, `Size: ${formatBytesForEvidence(sizeBytes)}`),
-          t(language, `最近修改于 ${ageInDays(stats.mtime)} 天前`, `Last modified ${ageInDays(stats.mtime)} days ago`)
+          translate(language, "runtime.size.a2073e", { p0: formatBytesForEvidence(sizeBytes) }),
+          translate(language, "runtime.last_modified_days_ago.cd2975", { p0: ageInDays(stats.mtime) })
         ],
         action
       },
@@ -991,8 +976,8 @@ async function scanStorageGroups(
     const action = definition.action
       ? {
           kind: 'delete-storage-group' as const,
-          label: t(language, '清理所列缓存', 'Clean listed caches'),
-          consequence: t(language, '只会永久删除上面列出的可重建缓存目录；相关应用下次启动时可能重新下载内容。', 'Only the listed rebuildable cache folders are permanently removed. Related apps may download content again on next launch.'),
+          label: translate(language, "runtime.clean_listed_caches.76f27c"),
+          consequence: translate(language, "runtime.only_the_listed_rebuildable_cache_folders_are_pe.4d4dc4"),
           reversible: false,
           estimatedBytes: sizeBytes
         }
@@ -1002,20 +987,20 @@ async function scanStorageGroups(
       {
         section: 'storage',
         cleanupCategory: definition.category,
-        name: language === 'en-US' ? definition.name.en : definition.name.zh,
-        subtitle: t(language, `${targets.length} 个确定性规则目录`, `${targets.length} deterministic rule targets`),
-        description: language === 'en-US' ? definition.description.en : definition.description.zh,
+        name: localizeText(language, definition.name.zh, definition.name.en),
+        subtitle: translate(language, "runtime.deterministic_rule_targets.95a5da", { p0: targets.length }),
+        description: localizeText(language, definition.description.zh, definition.description.en),
         sizeBytes,
         ageDays: ageInDays(latestModifiedAt),
         risk: definition.risk,
         status: definition.risk === 'protected'
-          ? t(language, '仅分析', 'Analysis only')
+          ? translate(language, "runtime.analysis_only.30f43b")
           : definition.risk === 'safe'
-            ? t(language, '可安全重建', 'Safely rebuildable')
-            : t(language, '建议确认', 'Review first'),
+            ? translate(language, "runtime.safely_rebuildable.981c5a")
+            : translate(language, "runtime.review_first.9f736c"),
         location: displayPath(path.dirname(targets[0])),
         evidence: [
-          t(language, `合计占用 ${formatBytesForEvidence(sizeBytes)}`, `Total size: ${formatBytesForEvidence(sizeBytes)}`),
+          translate(language, "runtime.total_size.2fef68", { p0: formatBytesForEvidence(sizeBytes) }),
           ...existing.slice(0, 5).map((item) => (
             `${displayPath(item.target)} · ${formatBytesForEvidence(item.sizeBytes)}`
           ))
@@ -1067,21 +1052,21 @@ async function scanApplicationCaches(
           section: 'storage',
           cleanupCategory: cleanupCategoryForTarget(target, HOME),
           name,
-          subtitle: t(language, '应用缓存', 'Application cache'),
-          description: t(language, '应用生成的缓存目录。清理后应用会在需要时重建。', 'Cache generated by an application. The application will rebuild it when needed.'),
+          subtitle: translate(language, "privacy.kind.app-cache"),
+          description: translate(language, "runtime.cache_generated_by_an_application_the_applicatio.00c4ac"),
           sizeBytes,
           ageDays: ageInDays(stats.mtime),
           risk: 'safe',
-          status: t(language, '可清理', 'Reclaimable'),
+          status: translate(language, "runtime.reclaimable.320af8"),
           location: displayPath(target),
           evidence: [
-            t(language, `位置：${displayPath(target)}`, `Location: ${displayPath(target)}`),
-            t(language, `最近修改于 ${ageInDays(stats.mtime)} 天前`, `Last modified ${ageInDays(stats.mtime)} days ago`)
+            translate(language, "runtime.location.66812f", { p0: displayPath(target) }),
+            translate(language, "runtime.last_modified_days_ago.cd2975", { p0: ageInDays(stats.mtime) })
           ],
           action: {
             kind: 'delete-storage',
-            label: t(language, '永久清理', 'Clean permanently'),
-            consequence: t(language, '缓存目录会被永久删除并立即释放空间，应用下次启动时可能稍慢。', 'The cache directory will be permanently deleted to release space immediately. The application may start more slowly next time.'),
+            label: translate(language, "runtime.clean_permanently.fba2b0"),
+            consequence: translate(language, "runtime.the_cache_directory_will_be_permanently_deleted_.40abf7"),
             reversible: false
           }
         },
@@ -1125,21 +1110,21 @@ async function scanApplicationLogs(
           section: 'storage',
           cleanupCategory: 'logs',
           name: entry.name,
-          subtitle: t(language, '应用日志', 'Application logs'),
-          description: t(language, '应用生成的诊断和运行日志；清理不会删除文稿或设置，但会失去旧的故障排查记录。', 'Diagnostic and runtime logs generated by applications. Documents and settings are preserved, but old troubleshooting records are removed.'),
+          subtitle: translate(language, "privacy.kind.app-logs"),
+          description: translate(language, "runtime.diagnostic_and_runtime_logs_generated_by_applica.1f5b1b"),
           sizeBytes,
           ageDays: ageInDays(stats.mtime),
           risk: 'review',
-          status: t(language, '建议确认', 'Review first'),
+          status: translate(language, "runtime.review_first.9f736c"),
           location: displayPath(target),
           evidence: [
-            t(language, `占用 ${formatBytesForEvidence(sizeBytes)}`, `Size: ${formatBytesForEvidence(sizeBytes)}`),
-            t(language, `最近修改于 ${ageInDays(stats.mtime)} 天前`, `Last modified ${ageInDays(stats.mtime)} days ago`)
+            translate(language, "runtime.size.a2073e", { p0: formatBytesForEvidence(sizeBytes) }),
+            translate(language, "runtime.last_modified_days_ago.cd2975", { p0: ageInDays(stats.mtime) })
           ],
           action: {
             kind: 'delete-storage',
-            label: t(language, '永久清理日志', 'Delete logs permanently'),
-            consequence: t(language, '该应用的旧日志会永久删除并立即释放空间，文稿和设置不受影响。', 'Old logs from this application are permanently removed to release space. Documents and settings are not affected.'),
+            label: translate(language, "runtime.delete_logs_permanently.498c16"),
+            consequence: translate(language, "runtime.old_logs_from_this_application_are_permanently_r.a27cb8"),
             reversible: false,
             estimatedBytes: sizeBytes
           }
@@ -1232,24 +1217,24 @@ async function scanContainerCaches(
         cleanupCategory: 'applications',
         name: item.identity,
         subtitle: item.kind === 'sandbox-cache'
-          ? t(language, '沙盒应用缓存', 'Sandboxed application cache')
-          : t(language, '共享应用缓存', 'Shared application cache'),
+          ? translate(language, "runtime.sandboxed_application_cache.d6198e")
+          : translate(language, "runtime.shared_application_cache.760f8e"),
         description: item.kind === 'sandbox-cache'
-          ? t(language, 'macOS 沙盒应用的 Caches 或 tmp 目录；应用数据、设置和文稿不会处理。', 'The Caches or tmp folder of a sandboxed macOS app. App data, settings, and documents are preserved.')
-          : t(language, '第三方应用共享容器中的 Caches 或 tmp 目录；共享数据和设置不会处理。', 'The Caches or tmp folder in a third-party shared container. Shared data and settings are preserved.'),
+          ? translate(language, "runtime.the_caches_or_tmp_folder_of_a_sandboxed_macos_ap.f090c5")
+          : translate(language, "runtime.the_caches_or_tmp_folder_in_a_third_party_shared.d4654e"),
         sizeBytes: item.sizeBytes,
         ageDays: ageInDays(item.stats.mtime),
         risk: 'safe',
-        status: t(language, '结构已验证', 'Structure verified'),
+        status: translate(language, "runtime.structure_verified.29803b"),
         location: displayPath(item.target),
         evidence: [
-          t(language, `仅匹配 ${path.basename(item.target)} 缓存结构`, `Matched only the ${path.basename(item.target)} cache structure`),
-          t(language, `占用 ${formatBytesForEvidence(item.sizeBytes)}`, `Size: ${formatBytesForEvidence(item.sizeBytes)}`)
+          translate(language, "runtime.matched_only_the_cache_structure.f1dcba", { p0: path.basename(item.target) }),
+          translate(language, "runtime.size.a2073e", { p0: formatBytesForEvidence(item.sizeBytes) })
         ],
         action: {
           kind: 'delete-storage',
-          label: t(language, '永久清理', 'Clean permanently'),
-          consequence: t(language, '只删除这个容器的缓存目录；账号、设置、文稿和其他容器数据都会保留。', 'Only this container cache folder is deleted. Accounts, settings, documents, and other container data are preserved.'),
+          label: translate(language, "runtime.clean_permanently.fba2b0"),
+          consequence: translate(language, "runtime.only_this_container_cache_folder_is_deleted_acco.f4ed23"),
           reversible: false,
           estimatedBytes: item.sizeBytes
         }
@@ -1272,7 +1257,7 @@ function hiddenArtifactSourceLabel(
     'local-share': ['.local/share 隐藏数据', 'Hidden .local/share data'],
     'application-support': ['Application Support 应用数据', 'Application Support data']
   }
-  return language === 'en-US' ? labels[source][1] : labels[source][0]
+  return localizeText(language, labels[source][0], labels[source][1])
 }
 
 async function scanHiddenHomeArtifacts(
@@ -1305,29 +1290,21 @@ async function scanHiddenHomeArtifacts(
           cleanupCategory: 'applications',
           name: artifact.name,
           subtitle: hiddenArtifactSourceLabel(artifact.source, language),
-          description: t(
-            language,
-            '当前应用清单和可执行命令目录中都没有找到与它明确匹配的项目。AI 分析会继续关联本机服务、配置文件名、软件包收据和 shell 引用，请确认用途后再清理。',
-            'No installed application or indexed executable command clearly matches this item. AI analysis can correlate local services, configuration names, package receipts, and shell references before cleanup.'
-          ),
+          description: translate(language, "runtime.no_installed_application_or_indexed_executable_c.2f7f94"),
           sizeBytes,
           ageDays: ageInDays(artifact.modifiedAt),
           risk: 'review',
-          status: t(language, '需确认归属', 'Ownership review'),
+          status: translate(language, "runtime.ownership_review.50b0dd"),
           location: displayPath(artifact.target),
           evidence: [
-            t(language, `应用数据位置：${displayPath(artifact.target)}`, `Application data location: ${displayPath(artifact.target)}`),
-            t(language, '未匹配到已安装的 macOS 应用或可执行命令', 'No installed macOS application or executable command was matched'),
-            t(language, `最近修改于 ${ageInDays(artifact.modifiedAt)} 天前`, `Last modified ${ageInDays(artifact.modifiedAt)} days ago`)
+            translate(language, "runtime.application_data_location.62e698", { p0: displayPath(artifact.target) }),
+            translate(language, "runtime.no_installed_macos_application_or_executable_com.d5c608"),
+            translate(language, "runtime.last_modified_days_ago.cd2975", { p0: ageInDays(artifact.modifiedAt) })
           ],
           action: {
             kind: 'trash-home-artifact',
-            label: t(language, '移到废纸篓', 'Move to Trash'),
-            consequence: t(
-              language,
-              '整个项目及其中的配置和数据会移到废纸篓。如果它仍被应用或命令行工具使用，相关设置可能会被重置。',
-              'The entire item, including its configuration and data, moves to the Trash. Settings may be reset if an app or command-line tool still uses it.'
-            ),
+            label: translate(language, "legacy.move_to_trash.488326"),
+            consequence: translate(language, "runtime.the_entire_item_including_its_configuration_and_.68dcfb"),
             reversible: true,
             estimatedBytes: sizeBytes
           }
@@ -1370,30 +1347,22 @@ async function scanProjectArtifacts(
         section: 'storage',
         cleanupCategory: 'developer',
         name: artifact.artifactName,
-        subtitle: t(language, `${artifact.projectName} · ${artifact.label.zh}`, `${artifact.projectName} · ${artifact.label.en}`),
-        description: t(
-          language,
-          '项目中的可重建依赖、构建或测试产物。移到废纸篓后，开发工具会在需要时重新生成；项目源码和版本控制文件不会处理。',
-          'A rebuildable dependency, build, or test artifact inside a project. Moving it to the Trash lets the toolchain regenerate it later; source and version-control files are untouched.'
-        ),
+        subtitle: `${artifact.projectName} · ${localizeText(language, artifact.label.zh, artifact.label.en)}`,
+        description: translate(language, "runtime.a_rebuildable_dependency_build_or_test_artifact_.fc55de"),
         sizeBytes,
         ageDays: projectArtifactAgeDays(artifact),
         risk: 'review',
-        status: t(language, '开发者产物', 'Developer artifact'),
+        status: translate(language, "runtime.developer_artifact.04525b"),
         location: displayPath(artifact.target),
         evidence: [
-          t(language, `项目：${displayPath(artifact.projectRoot)}`, `Project: ${displayPath(artifact.projectRoot)}`),
-          t(language, `占用 ${formatBytesForEvidence(sizeBytes)}`, `Size: ${formatBytesForEvidence(sizeBytes)}`),
-          t(language, `最近修改于 ${projectArtifactAgeDays(artifact)} 天前`, `Last modified ${projectArtifactAgeDays(artifact)} days ago`)
+          translate(language, "runtime.project.d6bb75", { p0: displayPath(artifact.projectRoot) }),
+          translate(language, "runtime.size.a2073e", { p0: formatBytesForEvidence(sizeBytes) }),
+          translate(language, "runtime.last_modified_days_ago.cd2975", { p0: projectArtifactAgeDays(artifact) })
         ],
         action: {
           kind: 'trash-project-artifact',
-          label: t(language, '移到废纸篓', 'Move to Trash'),
-          consequence: t(
-            language,
-            '整个构建产物目录会移到废纸篓；下次构建或安装依赖时可能需要重新生成或下载。',
-            'The project artifact directory moves to the Trash. The next build or dependency install may need to regenerate or download it.'
-          ),
+          label: translate(language, "legacy.move_to_trash.488326"),
+          consequence: translate(language, "runtime.the_project_artifact_directory_moves_to_the_tras.8a34f2"),
           reversible: true,
           estimatedBytes: sizeBytes
         }
@@ -1402,8 +1371,8 @@ async function scanProjectArtifacts(
       [{
         action: {
           kind: 'trash-project-artifact',
-          label: t(language, '移到废纸篓', 'Move to Trash'),
-          consequence: t(language, '移到废纸篓后可从 Finder 恢复。', 'Move to Trash and restore it from Finder if needed.'),
+          label: translate(language, "legacy.move_to_trash.488326"),
+          consequence: translate(language, "runtime.move_to_trash_and_restore_it_from_finder_if_need.69dc8a"),
           reversible: true,
           estimatedBytes: sizeBytes
         },
@@ -1495,20 +1464,20 @@ async function scanBrewVersions(
           section: 'storage',
           cleanupCategory: 'developer',
           name: formula,
-          subtitle: t(language, `Homebrew 可清理 ${removableVersions.length} 个旧版本`, `Homebrew can clean ${removableVersions.length} old versions`),
-          description: t(language, '仅展示 Homebrew 已确认可安全移除的旧 keg，正在使用的版本会保留。', 'Only old kegs that Homebrew confirms are safe to remove are shown. Versions in use are kept.'),
+          subtitle: translate(language, "runtime.homebrew_can_clean_old_versions.198dae", { p0: removableVersions.length }),
+          description: translate(language, "runtime.only_old_kegs_that_homebrew_confirms_are_safe_to.0650c9"),
           sizeBytes,
           risk: 'safe',
-          status: t(language, '旧版本', 'Old versions'),
+          status: translate(language, "runtime.old_versions.1fbb7a"),
           location: displayPath(formulaRoot),
           evidence: [
-            t(language, `保留版本：${retainedVersions.join(', ')}`, `Versions kept: ${retainedVersions.join(', ')}`),
-            t(language, `待清理版本：${removableVersions.join(', ')}`, `Versions to clean: ${removableVersions.join(', ')}`)
+            translate(language, "runtime.versions_kept.181645", { p0: retainedVersions.join(', ') }),
+            translate(language, "runtime.versions_to_clean.739be9", { p0: removableVersions.join(', ') })
           ],
           action: {
             kind: 'brew-cleanup',
-            label: t(language, '清理旧版本', 'Clean old versions'),
-            consequence: t(language, `Homebrew 将清理 ${formula} 的旧版本，当前版本不受影响。`, `Homebrew will clean old ${formula} versions. The current version is not affected.`),
+            label: translate(language, "runtime.clean_old_versions.aae9bd"),
+            consequence: translate(language, "runtime.homebrew_will_clean_old_versions_the_current_ver.eb1ec7", { p0: formula }),
             reversible: false
           }
         },
@@ -1724,7 +1693,7 @@ async function discoverMacAppStoreUpdates(applications: readonly ApplicationMeta
   const macOSVersion = await run('/usr/bin/sw_vers', ['-productVersion'], 3_000).then((result) => result.stdout.trim()).catch(() => undefined)
   const lookup = await lookupAppStoreUpdates(
     applications,
-    { country: language === 'zh-CN' ? 'cn' : 'us', canInstall: Boolean(mas), macOSVersion }
+    { country: language === 'zh-CN' ? 'cn' : language === 'ja-JP' ? 'jp' : 'us', canInstall: Boolean(mas), macOSVersion }
   )
   lookup.forEach((update, bundleId) => {
     const current = updates.get(bundleId)
@@ -1940,11 +1909,9 @@ export function plistApplicationName(info: Record<string, unknown>): string | nu
 
 export function applicationNamePlistPaths(target: string, language: AppLanguage): string[] {
   const resources = path.join(target, 'Contents', 'Resources')
-  const localized = language === 'zh-CN'
-    ? ['zh-Hans.lproj', 'zh_CN.lproj', 'zh.lproj'].map((directory) =>
-        path.join(resources, directory, 'InfoPlist.strings')
-      )
-    : []
+  const directories = language === 'ja-JP' ? ['ja.lproj', 'ja_JP.lproj', 'Japanese.lproj']
+    : language === 'zh-CN' ? ['zh-Hans.lproj', 'zh_CN.lproj', 'zh.lproj'] : []
+  const localized = directories.map(directory => path.join(resources, directory, 'InfoPlist.strings'))
   const developmentLocalization = language === 'zh-CN'
     ? [path.join(resources, 'InfoPlist.strings')]
     : []
@@ -2059,7 +2026,7 @@ export async function inspectApplication(target: string, language: AppLanguage, 
       bundleId: parseMetadataValue(stdout, 'kMDItemCFBundleIdentifier') ??
         (typeof info?.CFBundleIdentifier === 'string' ? info.CFBundleIdentifier : null),
       version: parseMetadataValue(stdout, 'kMDItemVersion') ??
-        (typeof info?.CFBundleShortVersionString === 'string' ? info.CFBundleShortVersionString : t(language, '未知版本', 'Unknown version')),
+        (typeof info?.CFBundleShortVersionString === 'string' ? info.CFBundleShortVersionString : translate(language, "runtime.unknown_version.bc89d9")),
       sizeBytes: Number.parseInt(sizeValue ?? '0', 10) || 0,
       lastUsedAt: parseApplicationLastUsedDate(dateValue, activityFallback ? bundleModifiedAt : null),
       ...capabilities,
@@ -2077,7 +2044,7 @@ export async function inspectApplication(target: string, language: AppLanguage, 
         bundleId: typeof info.CFBundleIdentifier === 'string' ? info.CFBundleIdentifier : null,
         version: typeof info.CFBundleShortVersionString === 'string'
           ? info.CFBundleShortVersionString
-          : t(language, '未知版本', 'Unknown version'),
+          : translate(language, "runtime.unknown_version.bc89d9"),
         sizeBytes: measureFallback ? await getPathSize(target) : 0,
         lastUsedAt: parseApplicationLastUsedDate(null, activityFallback ? bundleModifiedAt : null),
         ...capabilities,
@@ -2089,7 +2056,7 @@ export async function inspectApplication(target: string, language: AppLanguage, 
       target,
       name: await namePromise,
       bundleId: null,
-      version: t(language, '未知版本', 'Unknown version'),
+      version: translate(language, "runtime.unknown_version.bc89d9"),
       sizeBytes: 0,
       lastUsedAt: parseApplicationLastUsedDate(null, activityFallback ? bundleModifiedAt : null),
       ...applicationPlistCapabilities(null),
@@ -2156,8 +2123,8 @@ async function scanApplications(
       : {
           id: randomUUID(),
           kind: 'trash',
-          label: t(language, '卸载', 'Uninstall'),
-          consequence: t(language, '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。', 'The app bundle will move to the Trash. Its documents, data, and preferences remain.'),
+          label: translate(language, "runtime.uninstall.3eb038"),
+          consequence: translate(language, "runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f"),
           reversible: true
         }
     if (action) actions.set(action.id, { kind: 'trash', target: application.target })
@@ -2185,7 +2152,7 @@ async function scanApplications(
       updateToken: update?.token,
       updateUrl: update?.downloadUrl,
       protectedReason: scope === 'system'
-        ? t(language, 'macOS 系统应用', 'macOS system application')
+        ? translate(language, "runtime.macos_system_application.48e436")
         : undefined,
       action
     }
@@ -2217,21 +2184,21 @@ async function scanApplications(
           {
             section: 'applications',
             name: application.name,
-            subtitle: t(language, `${application.version}，另有 ${newest.version}`, `${application.version}; ${newest.version} is also installed`),
-            description: t(language, '检测到相同 Bundle ID 的多个应用副本。建议核对路径和插件兼容性。', 'Multiple application copies share the same Bundle ID. Review their locations and plug-in compatibility.'),
+            subtitle: translate(language, "runtime.is_also_installed.585fae", { p0: application.version, p1: newest.version }),
+            description: translate(language, "runtime.multiple_application_copies_share_the_same_bundl.c4291c"),
             sizeBytes: application.sizeBytes,
             ageDays: application.lastUsedAt ? ageInDays(application.lastUsedAt) : undefined,
             risk: 'review',
             confidence: 'strong',
             reasonCodes: ['duplicate-bundle-id', 'registered-local-operation'],
             estimateQuality: 'approximate',
-            status: t(language, '重复版本', 'Duplicate version'),
+            status: translate(language, "runtime.duplicate_version.c09657"),
             evidence: [
-              t(language, `旧副本：${displayPath(application.target)}`, `Older copy: ${displayPath(application.target)}`),
-              t(language, `保留候选：${displayPath(newest.target)}`, `Suggested copy to keep: ${displayPath(newest.target)}`)
+              translate(language, "runtime.older_copy.386df1", { p0: displayPath(application.target) }),
+              translate(language, "runtime.suggested_copy_to_keep.f3c293", { p0: displayPath(newest.target) })
             ],
             action: inventoryApplication?.action
-              ? { ...inventoryApplication.action, label: t(language, '移到废纸篓', 'Move to Trash') }
+              ? { ...inventoryApplication.action, label: translate(language, "legacy.move_to_trash.488326") }
               : undefined
           },
           undefined,
@@ -2261,21 +2228,21 @@ async function scanApplications(
         {
           section: 'applications',
           name: application.name,
-          subtitle: t(language, `版本 ${application.version}`, `Version ${application.version}`),
-          description: t(language, 'Spotlight 记录显示该应用已超过 3 个月没有使用。应用数据不会随应用本体一起删除。', 'Spotlight indicates that this application has not been used for more than three months. Its data is not removed with the application bundle.'),
+          subtitle: translate(language, "runtime.version.a9bf24", { p0: application.version }),
+          description: translate(language, "runtime.spotlight_indicates_that_this_application_has_no.a452e7"),
           sizeBytes: application.sizeBytes,
           ageDays,
           risk: 'review',
           confidence: 'strong',
           reasonCodes: ['stale-last-used-date', 'registered-local-operation'],
           estimateQuality: 'approximate',
-          status: t(language, '3 个月未使用', 'Not used for 3+ months'),
+          status: translate(language, "runtime.not_used_for_3_months.a1c4e1"),
           evidence: [
-            t(language, `${ageDays} 天未使用`, `Not used for ${ageDays} days`),
-            t(language, `位置：${displayPath(application.target)}`, `Location: ${displayPath(application.target)}`)
+            translate(language, "runtime.not_used_for_days.5c456a", { p0: ageDays }),
+            translate(language, "runtime.location.66812f", { p0: displayPath(application.target) })
           ],
           action: inventoryApplication?.action
-            ? { ...inventoryApplication.action, label: t(language, '移到废纸篓', 'Move to Trash') }
+            ? { ...inventoryApplication.action, label: translate(language, "legacy.move_to_trash.488326") }
             : undefined
         },
         undefined,
@@ -2395,31 +2362,19 @@ function shellFixCopy(
 ): { label: string; consequence: string } {
   if (code === 'compinit_detected') {
     return {
-      label: t(language, '移除重复初始化', 'Remove duplicate initialization'),
-      consequence: t(
-        language,
-        `保留第一次 compinit，注释其余 ${lineCount} 处重复调用。修改前会自动备份配置。`,
-        `Keep the first compinit call and comment out ${lineCount} duplicate call(s). The configuration is backed up first.`
-      )
+      label: translate(language, "runtime.remove_duplicate_initialization.a29c9a"),
+      consequence: translate(language, "runtime.keep_the_first_compinit_call_and_comment_out_dup.b9bec8", { p0: lineCount })
     }
   }
   if (code === 'network_call_during_startup') {
     return {
-      label: t(language, '停用启动网络请求', 'Disable startup network requests'),
-      consequence: t(
-        language,
-        `注释 ${lineCount} 处启动阶段的同步网络请求，避免网络波动阻塞终端。修改前会自动备份配置。`,
-        `Comment out ${lineCount} synchronous network request(s) during startup so network delays cannot block the terminal. The configuration is backed up first.`
-      )
+      label: translate(language, "runtime.disable_startup_network_requests.81e5a8"),
+      consequence: translate(language, "runtime.comment_out_synchronous_network_request_s_during.0bd854", { p0: lineCount })
     }
   }
   return {
-    label: t(language, '暂停自动初始化', 'Disable automatic initialization'),
-    consequence: t(
-      language,
-      `注释 ${lineCount} 处自动初始化配置；相关版本管理器仍可按需手动启用。修改前会自动备份配置。`,
-      `Comment out ${lineCount} automatic initialization line(s). The related version manager can still be enabled manually when needed. The configuration is backed up first.`
-    )
+    label: translate(language, "runtime.disable_automatic_initialization.604e26"),
+    consequence: translate(language, "runtime.comment_out_automatic_initialization_line_s_the_.871fac", { p0: lineCount })
   }
 }
 
@@ -2480,11 +2435,11 @@ async function inspectShellFiles(
       findings.push({
         id: randomUUID(),
         code: 'shell_file_large',
-        title: t(language, `${filename} 配置较大`, `${filename} is a large configuration file`),
-        detail: t(language, `包含 ${lines.length} 行配置，较大的启动文件更容易积累重复初始化。`, `It contains ${lines.length} lines. Large startup files are more likely to accumulate duplicate initialization.`),
+        title: translate(language, "runtime.is_a_large_configuration_file.b439e9", { p0: filename }),
+        detail: translate(language, "runtime.it_contains_lines_large_startup_files_are_more_l.1787e9", { p0: lines.length }),
         severity: 'notice',
         source: displayPath(target),
-        recommendation: t(language, '按功能拆分配置，并删除已经停用的插件初始化片段。', 'Split the configuration by purpose and remove initialization blocks for disabled plug-ins.'),
+        recommendation: translate(language, "runtime.split_the_configuration_by_purpose_and_remove_in.17005b"),
         attributes: { lineCount: lines.length, sizeBytes }
       })
     }
@@ -2503,23 +2458,11 @@ async function inspectShellFiles(
       findings.push({
         id,
         code: 'stale_environment_path',
-        title: t(
-          language,
-          `${exported.variable} 指向已不存在的目录`,
-          `${exported.variable} points to a missing directory`
-        ),
-        detail: t(
-          language,
-          `${exported.value} 已不存在，可能是 ${productName} 旧版本留下的环境变量。`,
-          `${exported.value} no longer exists and may be an environment variable left by an older ${productName} installation.`
-        ),
+        title: translate(language, "runtime.points_to_a_missing_directory.065393", { p0: exported.variable }),
+        detail: translate(language, "runtime.no_longer_exists_and_may_be_an_environment_varia.569eaf", { p0: exported.value, p1: productName }),
         severity: 'notice',
         source: `${displayPath(target)}:${index + 1}`,
-        recommendation: t(
-          language,
-          `停用这条 ${exported.variable} 导出，避免工具继续引用旧版本。`,
-          `Disable this ${exported.variable} export so tools no longer reference the old version.`
-        ),
+        recommendation: translate(language, "runtime.disable_this_export_so_tools_no_longer_reference.20a63b", { p0: exported.variable }),
         attributes: {
           variable: exported.variable,
           path: exported.value,
@@ -2527,16 +2470,8 @@ async function inspectShellFiles(
         },
         fix: {
           id,
-          label: t(
-            language,
-            `清理旧的 ${exported.variable}`,
-            `Clean up stale ${exported.variable}`
-          ),
-          consequence: t(
-            language,
-            `注释 ${displayPath(target)} 中指向 ${exported.value} 的旧环境变量。修改前会自动备份配置。`,
-            `Comment out the stale environment variable in ${displayPath(target)} that points to ${exported.value}. The configuration is backed up first.`
-          )
+          label: translate(language, "runtime.clean_up_stale.956eaf", { p0: exported.variable }),
+          consequence: translate(language, "runtime.comment_out_the_stale_environment_variable_in_th.f02502", { p0: displayPath(target), p1: exported.value })
         }
       })
     }
@@ -2566,11 +2501,11 @@ async function inspectShellFiles(
       findings.push({
         id,
         code: rule.code,
-        title: language === 'en-US' ? rule.title.en : rule.title.zh,
-        detail: language === 'en-US' ? rule.detail.en : rule.detail.zh,
+        title: localizeText(language, rule.title.zh, rule.title.en),
+        detail: localizeText(language, rule.detail.zh, rule.detail.en),
         severity: 'notice',
         source: `${displayPath(target)}:${lineIndexes[0] + 1}`,
-        recommendation: language === 'en-US' ? rule.recommendation.en : rule.recommendation.zh,
+        recommendation: localizeText(language, rule.recommendation.zh, rule.recommendation.en),
         attributes: { line: lineIndexes[0] + 1, matchCount: lineIndexes.length },
         fix: fixCopy ? { id, ...fixCopy } : undefined
       })
@@ -2593,12 +2528,8 @@ async function inspectShellFiles(
       !zshrcContent.includes('# DiskCollie removes PATH entries that no longer exist.') && !zshrcContent.includes('# Memento removes PATH entries that no longer exist.')
       ? {
           id,
-          label: t(language, '移除无效 PATH', 'Remove missing PATH entries'),
-          consequence: t(
-            language,
-            `在 .zshrc 末尾加入本地校验，自动忽略 ${missing.length} 个已不存在的目录。修改前会自动备份配置。`,
-            `Add a local check to .zshrc that ignores ${missing.length} missing directories automatically. The configuration is backed up first.`
-          )
+          label: translate(language, "runtime.remove_missing_path_entries.1551d0"),
+          consequence: translate(language, "runtime.add_a_local_check_to_zshrc_that_ignores_missing_.f6307b", { p0: missing.length })
         }
       : undefined
     if (fix && zshrcHash) {
@@ -2611,11 +2542,11 @@ async function inspectShellFiles(
     findings.push({
       id,
       code: 'path_missing_entries',
-      title: t(language, 'PATH 中有无效目录', 'PATH contains missing directories'),
-      detail: t(language, `${missing.length} 个目录不存在。`, `${missing.length} directories do not exist.`),
+      title: translate(language, "runtime.path_contains_missing_directories.31a651"),
+      detail: translate(language, "runtime.directories_do_not_exist.155209", { p0: missing.length }),
       severity: 'notice',
-      source: t(language, '当前 shell 环境', 'Current shell environment'),
-      recommendation: t(language, '清理 PATH 拼接逻辑，移除已经不存在的目录。', 'Clean up PATH construction and remove directories that no longer exist.'),
+      source: translate(language, "runtime.current_shell_environment.f43610"),
+      recommendation: translate(language, "runtime.clean_up_path_construction_and_remove_directorie.c581f8"),
       attributes: { missingCount: missing.length },
       fix
     })
@@ -2629,8 +2560,8 @@ async function inspectShellFiles(
       !zshrcContent.split('\n').some((line) => line.trim() === 'typeset -U path PATH')
       ? {
           id,
-          label: t(language, '自动去重 PATH', 'Deduplicate PATH automatically'),
-          consequence: t(language, '在 .zshrc 末尾加入 zsh 原生 PATH 去重设置。修改前会自动备份配置。', 'Add zsh\'s native PATH deduplication setting to .zshrc. The configuration is backed up first.')
+          label: translate(language, "runtime.deduplicate_path_automatically.ed9b46"),
+          consequence: translate(language, "runtime.add_zsh_s_native_path_deduplication_setting_to_z.e085f2")
         }
       : undefined
     if (fix && zshrcHash) {
@@ -2643,11 +2574,11 @@ async function inspectShellFiles(
     findings.push({
       id,
       code: 'path_duplicate_entries',
-      title: t(language, 'PATH 中有重复目录', 'PATH contains duplicate directories'),
-      detail: t(language, `${duplicateCount} 个目录被重复添加。`, `${duplicateCount} directories were added more than once.`),
+      title: translate(language, "runtime.path_contains_duplicate_directories.e6da8e"),
+      detail: translate(language, "runtime.directories_were_added_more_than_once.f0d3d7", { p0: duplicateCount }),
       severity: 'notice',
-      source: t(language, '当前 shell 环境', 'Current shell environment'),
-      recommendation: t(language, '检查 PATH 拼接逻辑，避免多个插件反复追加同一目录。', 'Review PATH construction so multiple plug-ins do not append the same directory.'),
+      source: translate(language, "runtime.current_shell_environment.f43610"),
+      recommendation: translate(language, "runtime.review_path_construction_so_multiple_plug_ins_do.cbb3fc"),
       attributes: { duplicateCount },
       fix
     })
@@ -2675,26 +2606,26 @@ async function scanTerminal(
       code: severity === 'good' ? 'shell_startup_normal' : 'shell_startup_slow',
       title:
         severity === 'slow'
-          ? t(language, '交互 shell 启动偏慢', 'Interactive shell startup is slow')
+          ? translate(language, "runtime.interactive_shell_startup_is_slow.84bbce")
           : severity === 'notice'
-            ? t(language, '交互 shell 有优化空间', 'Interactive shell startup can be improved')
-            : t(language, '交互 shell 启动正常', 'Interactive shell startup is normal'),
-      detail: t(language, `三次测量取中位数，完整配置耗时 ${startupMs} ms。`, `The median of three measurements is ${startupMs} ms with the full configuration.`),
+            ? translate(language, "runtime.interactive_shell_startup_can_be_improved.86a06a")
+            : translate(language, "runtime.interactive_shell_startup_is_normal.dcf144"),
+      detail: translate(language, "runtime.the_median_of_three_measurements_is_ms_with_the_.ecd7d7", { p0: startupMs }),
       severity,
       durationMs: startupMs,
       source: shell,
       recommendation:
-        severity === 'good' ? undefined : t(language, '优先处理下方命中的同步初始化项，然后重新扫描。', 'Review the synchronous initialization findings below, then scan again.')
+        severity === 'good' ? undefined : translate(language, "runtime.review_the_synchronous_initialization_findings_b.7d834b")
     })
   } else {
     findings.push({
       id: randomUUID(),
       code: 'shell_measurement_timeout',
-      title: t(language, '无法完成 shell 计时', 'Shell timing did not complete'),
-      detail: t(language, 'shell 在超时前没有正常退出，配置中可能存在阻塞命令。', 'The shell did not exit before the timeout. Its configuration may contain a blocking command.'),
+      title: translate(language, "runtime.shell_timing_did_not_complete.0a6196"),
+      detail: translate(language, "runtime.the_shell_did_not_exit_before_the_timeout_its_co.5958e6"),
       severity: 'slow',
       source: shell,
-      recommendation: t(language, '在终端运行 zsh -xlic exit，检查最后停留的初始化命令。', 'Trace an interactive shell startup and inspect the last initialization step reached.')
+      recommendation: translate(language, "runtime.trace_an_interactive_shell_startup_and_inspect_t.aea3d8")
     })
   }
 
@@ -2703,11 +2634,11 @@ async function scanTerminal(
     findings.push({
       id: randomUUID(),
       code: configCost > 150 ? 'shell_config_cost_high' : 'shell_config_cost_normal',
-      title: t(language, '配置层额外耗时', 'Additional configuration cost'),
-      detail: t(language, `无配置基线 ${baselineMs} ms，用户配置增加约 ${configCost} ms。`, `The clean baseline is ${baselineMs} ms; user configuration adds about ${configCost} ms.`),
+      title: translate(language, "runtime.additional_configuration_cost.f33707"),
+      detail: translate(language, "runtime.the_clean_baseline_is_ms_user_configuration_adds.6cbdb0", { p0: baselineMs, p1: configCost }),
       severity: configCost > 400 ? 'slow' : configCost > 150 ? 'notice' : 'good',
       durationMs: configCost,
-      source: t(language, '启动基线对比', 'Startup baseline comparison')
+      source: translate(language, "runtime.startup_baseline_comparison.50f04e")
     })
   }
 
@@ -2743,17 +2674,13 @@ export async function runFullScan(
     diagnostics.push({ section, code, severity: 'warning', message })
   }
 
-  onProgress({ section: 'system', progress: 4, message: t(language, '读取系统状态', 'Reading system status') })
+  onProgress({ section: 'system', progress: 4, message: translate(language, "runtime.reading_system_status.334d1c") })
   const systemStarted = performance.now()
   const system = await scanSystem()
   timings.push({ section: 'system', durationMs: Math.round(performance.now() - systemStarted) })
 
   if (process.platform !== 'darwin') {
-    const warning = t(
-      language,
-      '当前维护扫描仅支持 macOS；此版本只提供界面和 AI 设置预览。',
-      'Maintenance scanning currently supports macOS only. This build provides a preview of the desktop UI and AI settings.'
-    )
+    const warning = translate(language, "runtime.maintenance_scanning_currently_supports_macos_on.a08409")
     diagnostics.push({
       section: 'system',
       code: 'scan.platform.unsupported',
@@ -2794,7 +2721,7 @@ export async function runFullScan(
   onProgress({
     section: 'system',
     progress: 10,
-    message: t(language, '系统状态已读取，正在并行检查四个模块', 'System status loaded. Checking four modules in parallel'),
+    message: translate(language, "runtime.system_status_loaded_checking_four_modules_in_pa.2249ea"),
     activeSections: scanSections,
     completedSections
   })
@@ -2812,8 +2739,8 @@ export async function runFullScan(
       section,
       progress: 10 + completedSections.length * 20,
       message: remaining.length
-        ? t(language, `${labels[section][0]}检查完成，继续检查其余项目`, `${labels[section][1]} complete. Continuing the remaining checks`)
-        : t(language, '四个模块均已检查，正在整理结果', 'All four modules checked. Preparing the results'),
+        ? translate(language, 'scan.sectionComplete', { section: localizeText(language, labels[section][0], labels[section][1]) })
+        : translate(language, "runtime.all_four_modules_checked_preparing_the_results.6a8da5"),
       activeSections: remaining,
       completedSections: [...completedSections]
     })
@@ -2822,7 +2749,7 @@ export async function runFullScan(
   const servicesStarted = performance.now()
   const servicesPromise = scanServices(actions, revealTargets, language)
     .catch((error: Error) => {
-      addFailure('services', 'scan.services.failed', t(language, `服务扫描未完成：${error.message}`, `Service scan did not complete: ${error.message}`))
+      addFailure('services', 'scan.services.failed', translate(language, "runtime.service_scan_did_not_complete.03c551", { p0: error.message }))
       return []
     })
     .finally(() => {
@@ -2833,20 +2760,20 @@ export async function runFullScan(
   const storageStarted = performance.now()
   const storageBasePromise = scanStorage(actions, revealTargets, language)
     .catch((error: Error) => {
-      addFailure('storage', 'scan.storage.failed', t(language, `存储扫描未完成：${error.message}`, `Storage scan did not complete: ${error.message}`))
+      addFailure('storage', 'scan.storage.failed', translate(language, "runtime.storage_scan_did_not_complete.164471", { p0: error.message }))
       return []
     })
 
   const projectArtifactsPromise = scanProjectArtifacts(actions, revealTargets, language)
     .catch((error: Error) => {
-      addFailure('storage', 'scan.storage.failed', t(language, `项目构建产物扫描未完成：${error.message}`, `Project artifact scan did not complete: ${error.message}`))
+      addFailure('storage', 'scan.storage.failed', translate(language, "runtime.project_artifact_scan_did_not_complete.55c55a", { p0: error.message }))
       return []
     })
 
   const applicationsStarted = performance.now()
   const applicationsPromise = scanApplications(actions, revealTargets, language)
     .catch((error: Error) => {
-      addFailure('applications', 'scan.applications.failed', t(language, `应用扫描未完成：${error.message}`, `Application scan did not complete: ${error.message}`))
+      addFailure('applications', 'scan.applications.failed', translate(language, "runtime.application_scan_did_not_complete.d21274", { p0: error.message }))
       return { candidates: [], applications: [] }
     })
     .finally(() => {
@@ -2867,11 +2794,7 @@ export async function runFullScan(
           (left, right) => (right.sizeBytes ?? 0) - (left.sizeBytes ?? 0)
         )
       } catch (error) {
-        addFailure('storage', 'scan.hidden-home.failed', t(
-          language,
-          `Home 隐藏项目扫描未完成：${(error as Error).message}`,
-          `Hidden Home item scan did not complete: ${(error as Error).message}`
-        ))
+        addFailure('storage', 'scan.hidden-home.failed', translate(language, "runtime.hidden_home_item_scan_did_not_complete.246e25", { p0: (error as Error).message }))
         return storage
       }
     })
@@ -2883,7 +2806,7 @@ export async function runFullScan(
   const terminalStarted = performance.now()
   const terminalPromise = scanTerminal(language, terminalFixes)
     .catch((error: Error) => {
-      addFailure('terminal', 'scan.terminal.failed', t(language, `终端诊断未完成：${error.message}`, `Terminal diagnostics did not complete: ${error.message}`))
+      addFailure('terminal', 'scan.terminal.failed', translate(language, "runtime.terminal_diagnostics_did_not_complete.293a2e", { p0: error.message }))
       return {
         shell: process.env.SHELL || '/bin/zsh',
         baselineMs: null,
@@ -2907,7 +2830,7 @@ export async function runFullScan(
   onProgress({
     section: 'system',
     progress: 96,
-    message: t(language, '整理建议并建立操作白名单', 'Preparing recommendations and the action allowlist'),
+    message: translate(language, "runtime.preparing_recommendations_and_the_action_allowli.c45d06"),
     activeSections: [],
     completedSections: scanSections
   })
@@ -2934,7 +2857,7 @@ export async function runFullScan(
   onProgress({
     section: 'system',
     progress: 100,
-    message: t(language, '扫描完成', 'Scan complete'),
+    message: translate(language, "runtime.scan_complete.cbb32d"),
     activeSections: [],
     completedSections: scanSections
   })

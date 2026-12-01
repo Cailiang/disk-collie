@@ -1,3 +1,4 @@
+import {verifyJapaneseUi} from './japanese-smoke.mjs'
 import {verifySettingsAndStartupIgnore} from './settings-startup-smoke.mjs'
 import {verifyTerminalFirstScanUi} from './terminal-scan-smoke.mjs'
 import {verifyRestartUpdateUi} from './update-smoke.mjs'
@@ -77,6 +78,7 @@ async function overflow(page,label){const amount=await page.evaluate(()=>documen
 try{
   for(const viewport of viewports){
     await verifyTerminalFirstScanUi(browser,baseUrl,viewport,directory)
+    await verifyJapaneseUi(browser,baseUrl,viewport,directory)
     const p=await browser.newPage({viewport});p.on('pageerror',e=>failures.push(`${viewport.width}: ${e.message}`))
     await p.goto(baseUrl);await p.locator('.device-health').waitFor();const navIcons=await p.locator('.nav-button [data-nav-icon]').evaluateAll(icons=>icons.map(icon=>icon.innerHTML));assert.equal(new Set(navIcons).size,11);assert.equal(await p.locator('.nav-button').filter({hasText:'深度清理'}).count(),0);assert.equal(await p.locator('.deep-clean-page').count(),0);await verifyProfileLogo(p)
     for(const [i,name]of pages.entries()){
@@ -246,7 +248,7 @@ try{
   await exclusionSettings.getByRole('button',{name:'添加目录',exact:true}).click();await exclusionSettings.locator('.scan-directory-list code').filter({hasText:'/Users/alex/Private'}).waitFor()
   await navigate(p,'大文件');await navigate(p,'设置');assert.equal(await exclusionSettings.locator('.scan-directory-list code').innerText(),'/Users/alex/Private','Scan exclusions must survive navigation')
   await exclusionSettings.getByRole('button',{name:'从忽略列表移除 /Users/alex/Private',exact:true}).click();await exclusionSettings.locator('.scan-directory-empty').waitFor();assert.equal(await exclusionSettings.locator('.scan-directory-list>li').count(),0)
-  await p.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US');await p.getByRole('combobox',{name:'AI conversation retention',exact:true}).waitFor();assert.match(await p.locator('.app-storage-settings').innerText(),/Clear rebuildable cache/);await navigate(p,'Overview');assert.match(await p.locator(visible+' .space-heading').innerText(),/Device overview/)
+  await p.getByTestId('language-selector').selectOption('en-US');await p.getByRole('combobox',{name:'AI conversation retention',exact:true}).waitFor();assert.match(await p.locator('.app-storage-settings').innerText(),/Clear rebuildable cache/);await navigate(p,'Overview');assert.match(await p.locator(visible+' .space-heading').innerText(),/Device overview/)
   await navigate(p,'Settings');await p.locator('.theme-graphite').click();await navigate(p,'Space explorer');await p.locator(visible+' .space-heading .space-button.primary').click();await p.getByRole('group',{name:'Space map'}).waitFor();await p.screenshot({path:`directory/english-dark.png`.replace('directory',directory)});await overflow(p,'english-dark');assert.equal(await p.locator(visible).evaluate(e=>/[\u4e00-\u9fff]/.test(e.innerText)),false)
   await navigate(p,'Privacy');await p.locator('.privacy-workspace').waitFor();assert.equal(await p.locator('.space-privacy').evaluate(element=>/[\u4e00-\u9fff]/.test(element.innerText)),false);await p.screenshot({path:`${directory}/privacy-english-dark.png`});await p.locator('.privacy-categories button').filter({hasText:'System activity'}).click();const englishClipboard=await privacyPreview(p,'clipboard');assert.equal(await englishClipboard.locator('.privacy-record-item strong').innerText(),'Clipboard contents (not previewed)');assert.equal(await englishClipboard.evaluate(element=>/[\u4e00-\u9fff]/.test(element.innerText)),false);await p.screenshot({path:`${directory}/privacy-clipboard-english-dark.png`});await englishClipboard.getByRole('button',{name:'Close',exact:true}).click();
   await p.close()

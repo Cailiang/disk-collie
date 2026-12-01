@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../../../shared/app-settings'
+import { localizeText } from '../../../shared/localization'
 import {
   Activity,
   AppWindow,
@@ -123,7 +125,7 @@ function ProcessIcon({ process, application }: {
       : <span className="process-logo-fallback"><Activity size={13} /></span>}</div>
 }
 
-function healthIssueLabel(issue: OverviewHealthIssue, language: 'zh-CN' | 'en-US'): string {
+function healthIssueLabel(issue: OverviewHealthIssue, language: AppLanguage): string {
   const labels: Record<OverviewHealthIssue, [string, string]> = {
     'cpu-high': ['CPU 持续高负载', 'High CPU load'],
     'memory-high': ['内存占用偏高', 'High memory usage'],
@@ -132,7 +134,7 @@ function healthIssueLabel(issue: OverviewHealthIssue, language: 'zh-CN' | 'en-US
     'battery-service': ['电池健康度偏低', 'Battery service recommended'],
     'restart-recommended': ['运行时间较长', 'Long uptime']
   }
-  return labels[issue][language === 'en-US' ? 1 : 0]
+  return localizeText(language, labels[issue][0], labels[issue][1])
 }
 
 function OverviewSkeleton(): React.JSX.Element {

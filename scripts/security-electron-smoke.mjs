@@ -52,9 +52,9 @@ export async function verifyElectronSecurity(application,page,profile){
   await page.evaluate(()=>{window.__languageScans=0;window.__stopLanguageScans=window.diskCollie.onScanProgress(()=>window.__languageScans++)})
   try{
     await page.locator('.nav-button[title="设置"]').click()
-    await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US')
+    await page.getByTestId('language-selector').selectOption('en-US')
     await page.waitForFunction(()=>document.documentElement.lang==='en-US')
-    await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('zh-CN')
+    await page.getByTestId('language-selector').selectOption('zh-CN')
     await page.waitForFunction(()=>document.documentElement.lang==='zh-CN')
     await page.waitForTimeout(350)
     assert.equal(await page.evaluate(()=>window.__languageScans),0,'Changing language before the first scan must not start discovery')

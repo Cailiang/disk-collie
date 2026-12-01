@@ -36,8 +36,8 @@ libraries. `audit:runtime` checks the locked transitive graph of both those
 libraries and external runtime dependencies, regardless of npm's dev flags.
 It does not audit the Electron engine as a library; `npm run audit` reports
 Electron and the full development toolchain as well.
-Keep Electron locales aligned with the supported UI languages (`en-US`, `zh-CN`);
-macOS uses `en.lproj` and `zh_CN.lproj`, so its builder override uses those names.
+Keep Electron locales aligned with the supported UI languages (`en-US`, `zh-CN`, `ja-JP`; Electron uses `ja` for Japanese);
+macOS uses `en.lproj`, `zh_CN.lproj` and `ja.lproj`, so its builder override uses those names.
 The DMG verifier checks the installed ASAR and retained locales before signature
 verification. New UI languages must also update these packaging settings/checks.
 

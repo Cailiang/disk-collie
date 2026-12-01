@@ -1,3 +1,4 @@
+import { translate } from '../../shared/localization'
 import type { AppLanguage } from '../../shared/app-settings'
 import type { MaintenanceRunRecord } from '../../shared/maintenance-types'
 import type {
@@ -104,7 +105,6 @@ export function localizedDemoOverviewMetrics(): OverviewMetrics {
 }
 
 export function localizedDemoMaintenanceRuns(language: AppLanguage): MaintenanceRunRecord[] {
-  const english = language === 'en-US'
   const createdAt = new Date(Date.now() - 18 * 60_000).toISOString()
   const completedAt = new Date(Date.now() - 17 * 60_000).toISOString()
 
@@ -113,7 +113,7 @@ export function localizedDemoMaintenanceRuns(language: AppLanguage): Maintenance
     source: 'terminal',
     scanId: `demo-scan-${language}`,
     agentRunId: null,
-    title: english ? 'Optimize terminal startup' : '优化终端启动速度',
+    title: translate(language, "runtime.optimize_terminal_startup.bb4539"),
     status: 'completed',
     createdAt,
     completedAt,
@@ -122,7 +122,7 @@ export function localizedDemoMaintenanceRuns(language: AppLanguage): Maintenance
       runId: 'demo-maintenance-terminal',
       operationId: 'demo-terminal-nvm',
       kind: 'terminal-fix',
-      title: english ? 'Disable automatic NVM initialization' : '关闭 NVM 自动初始化',
+      title: translate(language, "runtime.disable_automatic_nvm_initialization.5c4a38"),
       status: 'completed',
       reversible: true,
       estimatedBytes: null,
@@ -130,7 +130,7 @@ export function localizedDemoMaintenanceRuns(language: AppLanguage): Maintenance
       recoveryMode: 'backup',
       recoveryAvailable: true,
       errorCode: null,
-      message: english ? 'Configuration backup is available.' : '配置备份可用。',
+      message: translate(language, "runtime.configuration_backup_is_available.d6133e"),
       createdAt,
       completedAt
     }]
@@ -159,7 +159,7 @@ function demoDiskNode(
 }
 
 export function localizedDemoDiskUsageResult(language: AppLanguage): DiskUsageScanResult {
-  const fang = language === 'en-US' ? 'fangcl' : 'fangcl'
+  const fang = translate(language, "runtime.fangcl.2659b2")
   const applicationSupport = demoDiskNode('disk-app-support', 'Application Support', `/Users/${fang}/Library/Application Support`, 48.6 * GB, [
     demoDiskNode('disk-claude', 'Claude', `/Users/${fang}/Library/Application Support/Claude`, 2.8 * GB),
     demoDiskNode('disk-codex-app', 'Codex', `/Users/${fang}/Library/Application Support/Codex`, 1.6 * GB),
@@ -202,12 +202,12 @@ export function localizedDemoDiskUsageResult(language: AppLanguage): DiskUsageSc
   }
 }
 
-export const demoResult: ScanResult = {
+function createDemoResult(language: AppLanguage): ScanResult { return {
   scanId: 'browser-demo',
   startedAt: new Date(Date.now() - 42_000).toISOString(),
   completedAt: new Date().toISOString(),
   system: {
-    hostname: 'Fang 的 MacBook Pro',
+    hostname: translate(language, 'demo.3620350c9a'),
     osVersion: '15.5',
     diskTotalBytes: 494 * GB,
     diskFreeBytes: 68.4 * GB,
@@ -224,16 +224,16 @@ export const demoResult: ScanResult = {
       name: 'Xcode DerivedData',
       subtitle: '~/Library/Developer/Xcode/DerivedData',
       location: '~/Library/Developer/Xcode/DerivedData',
-      description: '编译中间产物。Xcode 会在下次构建时重新生成。',
+      description: translate(language, 'source.Intermediate build output that Xcode regenerates during the next build.'),
       sizeBytes: 12.8 * GB,
       ageDays: 18,
       risk: 'safe',
-      status: '可清理',
-      evidence: ['占用 12.8 GB', '最近修改于 18 天前'],
+      status: translate(language, 'runtime.reclaimable.320af8'),
+      evidence: [translate(language, 'demo.d3dd12b0ee'), translate(language, 'demo.8d3c2ba500')],
       action: {
         kind: 'delete-storage',
-        label: '永久清理',
-        consequence: '缓存会被永久删除并立即释放空间。下次完整构建会重新生成这些内容。',
+        label: translate(language, 'runtime.clean_permanently.fba2b0'),
+        consequence: translate(language, 'demo.c4d25f4ba7'),
         reversible: false
       }
     },
@@ -242,19 +242,19 @@ export const demoResult: ScanResult = {
       id: 'demo-npm',
       section: 'storage',
       cleanupCategory: 'developer',
-      name: 'npm 内容缓存',
+      name: translate(language, 'source.npm content cache'),
       subtitle: '~/.npm/_cacache',
       location: '~/.npm/_cacache',
-      description: 'npm 下载缓存，后续安装依赖时会重新下载。',
+      description: translate(language, 'source.npm download cache. Future installs may download dependencies again.'),
       sizeBytes: 4.6 * GB,
       ageDays: 37,
       risk: 'safe',
-      status: '可清理',
-      evidence: ['占用 4.6 GB', '最近修改于 37 天前'],
+      status: translate(language, 'runtime.reclaimable.320af8'),
+      evidence: [translate(language, 'demo.5e5dc3011e'), translate(language, 'demo.d468ecbb5e')],
       action: {
         kind: 'delete-storage',
-        label: '永久清理',
-        consequence: '缓存会被永久删除并立即释放空间，后续安装依赖时可能重新下载。',
+        label: translate(language, 'runtime.clean_permanently.fba2b0'),
+        consequence: translate(language, 'demo.4cc05ddfbb'),
         reversible: false
       }
     },
@@ -264,18 +264,18 @@ export const demoResult: ScanResult = {
       section: 'storage',
       cleanupCategory: 'developer',
       name: 'node_modules',
-      subtitle: 'disk-collie · Node.js 依赖目录',
+      subtitle: translate(language, 'demo.55a380b800'),
       location: '~/src/xdd/diskcollie/disk-collie/node_modules',
-      description: '项目中的可重建依赖目录。移到废纸篓后，npm install 会在需要时重新生成；项目源码不会处理。',
+      description: translate(language, 'demo.7a634ee0c5'),
       sizeBytes: 2.1 * GB,
       ageDays: 9,
       risk: 'review',
-      status: '开发者产物',
-      evidence: ['项目：~/src/xdd/diskcollie/disk-collie', '占用 2.1 GB', '最近修改于 9 天前'],
+      status: translate(language, 'runtime.developer_artifact.04525b'),
+      evidence: [translate(language, 'demo.08e90df50d'), translate(language, 'demo.902775969d'), translate(language, 'demo.5d9b101107')],
       action: {
         kind: 'trash-project-artifact',
-        label: '移到废纸篓',
-        consequence: '整个依赖目录会移到废纸篓；下次安装依赖时可能需要重新下载。',
+        label: translate(language, 'deep.method.trash'),
+        consequence: translate(language, 'demo.108c9bfc80'),
         reversible: true,
         estimatedBytes: 2.1 * GB
       }
@@ -285,19 +285,19 @@ export const demoResult: ScanResult = {
       id: 'demo-claude-cache',
       section: 'storage',
       cleanupCategory: 'applications',
-      name: 'Claude 可重建缓存',
-      subtitle: '8 个确定性规则目录',
+      name: translate(language, 'source.Claude rebuildable caches'),
+      subtitle: translate(language, 'demo.0e6c21e22b'),
       location: '~/Library/Application Support/Claude',
-      description: '网页、GPU 与下载缓存；登录、设置、对话和项目都会保留。',
+      description: translate(language, 'demo.e4c8716603'),
       sizeBytes: 2.4 * GB,
       ageDays: 3,
       risk: 'safe',
-      status: '可安全重建',
-      evidence: ['合计占用 2.4 GB', '只匹配内置缓存目录'],
+      status: translate(language, 'runtime.safely_rebuildable.981c5a'),
+      evidence: [translate(language, 'demo.8fa9eacfc5'), translate(language, 'demo.4e07424389')],
       action: {
         kind: 'delete-storage-group',
-        label: '清理所列缓存',
-        consequence: '只会永久删除列出的可重建缓存目录，Claude 下次启动时可能重新下载内容。',
+        label: translate(language, 'runtime.clean_listed_caches.76f27c'),
+        consequence: translate(language, 'demo.fc2f561f9f'),
         reversible: false
       }
     },
@@ -306,19 +306,19 @@ export const demoResult: ScanResult = {
       id: 'demo-safari-cache',
       section: 'storage',
       cleanupCategory: 'browsers',
-      name: 'Safari 网页缓存',
-      subtitle: '2 个确定性规则目录',
+      name: translate(language, 'source.Safari web caches'),
+      subtitle: translate(language, 'demo.477558355e'),
       location: '~/Library/Containers/com.apple.Safari/Data/Library/Caches',
-      description: 'Safari 网页与网络缓存；浏览记录、书签、Cookie 和登录状态都会保留。',
+      description: translate(language, 'demo.653a477bbe'),
       sizeBytes: 1.1 * GB,
       ageDays: 1,
       risk: 'safe',
-      status: '可安全重建',
-      evidence: ['合计占用 1.1 GB', '不包含浏览器 Profile 数据'],
+      status: translate(language, 'runtime.safely_rebuildable.981c5a'),
+      evidence: [translate(language, 'demo.c8bcd8dfbe'), translate(language, 'demo.ac21af9ebd')],
       action: {
         kind: 'delete-storage-group',
-        label: '清理所列缓存',
-        consequence: '只删除 Safari 的缓存目录，浏览器资料不会处理。',
+        label: translate(language, 'runtime.clean_listed_caches.76f27c'),
+        consequence: translate(language, 'demo.c3c14f1ffc'),
         reversible: false
       }
     },
@@ -328,18 +328,18 @@ export const demoResult: ScanResult = {
       section: 'storage',
       cleanupCategory: 'applications',
       name: 'com.tinyspeck.slackmacgap',
-      subtitle: '沙盒应用缓存',
+      subtitle: translate(language, 'runtime.sandboxed_application_cache.d6198e'),
       location: '~/Library/Containers/com.tinyspeck.slackmacgap/Data/Library/Caches',
-      description: 'macOS 沙盒应用的缓存目录；账号、设置和工作区数据不会处理。',
+      description: translate(language, 'demo.59ae4e9f1a'),
       sizeBytes: 786 * MB,
       ageDays: 5,
       risk: 'safe',
-      status: '结构已验证',
-      evidence: ['仅匹配 Caches 目录', '占用 786 MB'],
+      status: translate(language, 'runtime.structure_verified.29803b'),
+      evidence: [translate(language, 'demo.6aef3e1ec2'), translate(language, 'demo.a44eb15cb1')],
       action: {
         kind: 'delete-storage',
-        label: '永久清理',
-        consequence: '只删除这个容器的缓存目录，账号、设置和其他容器数据都会保留。',
+        label: translate(language, 'runtime.clean_permanently.fba2b0'),
+        consequence: translate(language, 'demo.7455b8ea1c'),
         reversible: false
       }
     },
@@ -347,22 +347,22 @@ export const demoResult: ScanResult = {
       id: 'demo-diagnostics',
       section: 'storage',
       cleanupCategory: 'logs',
-      name: '诊断与崩溃报告',
+      name: translate(language, 'source.Diagnostic and crash reports'),
       subtitle: '~/Library/DiagnosticReports',
       location: '~/Library/DiagnosticReports',
-      description: 'macOS 和应用生成的旧诊断报告；清理后将失去这些历史排障记录。',
+      description: translate(language, 'source.Historical diagnostics from macOS and applications. Cleanup removes old troubleshooting records.'),
       sizeBytes: 286 * MB,
       ageDays: 22,
       risk: 'review',
-      status: '建议确认',
-      evidence: ['占用 286 MB', '最近修改于 22 天前'],
+      status: translate(language, 'runtime.review_first.9f736c'),
+      evidence: [translate(language, 'demo.110064f088'), translate(language, 'demo.1d2aa8117c')],
       confidence: 'strong',
       reasonCodes: ['reviewable-application-log', 'registered-local-operation', 'measured-local-target'],
       estimateQuality: 'exact',
       action: {
         kind: 'delete-storage',
-        label: '永久清理报告',
-        consequence: '旧诊断报告会永久删除，文稿和设置不受影响。',
+        label: translate(language, 'demo.d05f1d0cb5'),
+        consequence: translate(language, 'demo.4120c85ec3'),
         reversible: false
       }
     },
@@ -372,18 +372,18 @@ export const demoResult: ScanResult = {
       section: 'storage',
       cleanupCategory: 'applications',
       name: '.lingma',
-      subtitle: 'Home 隐藏项目',
+      subtitle: translate(language, 'source.Hidden Home item'),
       location: '~/.lingma',
-      description: '当前应用清单和可执行命令目录中没有找到明确匹配；AI 分析会继续关联本机服务、配置文件名、软件包收据和 shell 引用。',
+      description: translate(language, 'demo.bfa77b63c2'),
       sizeBytes: 84 * MB,
       ageDays: 64,
       risk: 'review',
-      status: '需确认归属',
-      evidence: ['隐藏位置：~/.lingma', '未匹配到已安装的 macOS 应用或可执行命令', '最近修改于 64 天前'],
+      status: translate(language, 'runtime.ownership_review.50b0dd'),
+      evidence: [translate(language, 'demo.908d5b7ece'), translate(language, 'runtime.no_installed_macos_application_or_executable_com.d5c608'), translate(language, 'demo.d05071f632')],
       action: {
         kind: 'trash-home-artifact',
-        label: '移到废纸篓',
-        consequence: '整个隐藏目录及其中的配置和数据会移到废纸篓；如果仍有应用或命令使用它，相关设置可能会被重置。',
+        label: translate(language, 'deep.method.trash'),
+        consequence: translate(language, 'demo.d0de0272c2'),
         reversible: true
       }
     },
@@ -392,12 +392,12 @@ export const demoResult: ScanResult = {
       id: 'demo-postgres',
       section: 'services',
       name: 'postgresql@14',
-      subtitle: 'Homebrew 后台服务',
-      description: '登录后持续运行。停止后不会卸载软件，之后仍可重新启动。',
+      subtitle: translate(language, 'runtime.homebrew_background_service.6ad675'),
+      description: translate(language, 'runtime.runs_continuously_after_login_stopping_it_does_n.a82f33'),
       location: '/usr/local/opt/postgresql@14',
       risk: 'review',
-      status: '运行中，PID 1148',
-      evidence: ['运行用户：fang', '已连续运行 19 天', 'CPU 34.2% · 内存 1.4 GB'],
+      status: translate(language, 'demo.39fc8e8aaa'),
+      evidence: [translate(language, 'demo.4ba6ab0fff'), translate(language, 'demo.8cc5842a37'), translate(language, 'demo.36918b65b3')],
       serviceAnomalies: ['high-cpu', 'high-memory'],
       serviceMetrics: {
         pid: 1148,
@@ -407,8 +407,8 @@ export const demoResult: ScanResult = {
       },
       action: {
         kind: 'stop-brew-service',
-        label: '停止服务',
-        consequence: '服务将立即停止，并取消登录时自动启动。',
+        label: translate(language, 'runtime.stop_service.4b9075'),
+        consequence: translate(language, 'runtime.the_service_will_stop_immediately_and_no_longer_.df36cd'),
         reversible: true
       }
     },
@@ -417,31 +417,31 @@ export const demoResult: ScanResult = {
       id: 'demo-sunlogin',
       section: 'services',
       name: 'com.oray.sunlogin.desktopagent',
-      subtitle: '向日葵远程控制 · 用户登录启动项',
-      description: '已从启动配置中的可执行路径定位到关联应用，可选择仅停止，或审阅后移除应用与精确匹配的数据。',
+      subtitle: translate(language, 'demo.fb782902be'),
+      description: translate(language, 'runtime.the_associated_application_was_identified_from_t.65040a'),
       location: '/Applications/SunloginClient.app',
       risk: 'review',
-      status: '已加载',
+      status: translate(language, 'runtime.loaded.6f66cf'),
       evidence: [
-        '配置：~/Library/LaunchAgents/com.oray.sunlogin.desktopagent.plist',
-        '程序：/Applications/SunloginClient.app/Contents/MacOS/SunloginClient',
-        '关联应用：/Applications/SunloginClient.app',
+        translate(language, 'demo.aadbf23883'),
+        translate(language, 'demo.d3a9afa277'),
+        translate(language, 'demo.a6432f7c2a'),
         'Bundle ID：com.oray.sunlogin.client',
-        '检测到 4 项精确匹配的用户数据'
+        translate(language, 'demo.f7a8429f40')
       ],
       operations: [
         {
           id: 'demo-sunlogin-stop',
           kind: 'stop-launch-agent',
-          label: '仅停止服务',
-          consequence: '进程将停止，但应用、配置文件和用户数据都会保留。',
+          label: translate(language, 'runtime.stop_service_only.170842'),
+          consequence: translate(language, 'runtime.the_process_will_stop_while_the_application_conf.76e12e'),
           reversible: true
         },
         {
           id: 'demo-sunlogin-cleanup',
           kind: 'trash-service-software',
-          label: '卸载并清理检测到的数据',
-          consequence: '先停止服务，再把向日葵、启动项和 4 项按 Bundle ID 匹配的数据移到废纸篓。文稿和未精确匹配的数据不会处理。',
+          label: translate(language, 'runtime.uninstall_and_clean_detected_data.bc3735'),
+          consequence: translate(language, 'demo.fffa18e287'),
           reversible: true,
           estimatedBytes: 286 * MB,
           requiresAdmin: true
@@ -453,29 +453,29 @@ export const demoResult: ScanResult = {
       id: 'demo-lianghua-webui',
       section: 'services',
       name: 'com.lianghua.webui.fangcl',
-      subtitle: '用户登录启动项',
-      description: '已从启动配置确认服务使用的工作目录。可以只移除当前启动项；确认不再需要同目录中的源码和数据后，也可以移除相关服务并将整个目录移到废纸篓。',
+      subtitle: translate(language, 'runtime.user_login_item.ec3b59'),
+      description: translate(language, 'runtime.the_service_working_directory_was_confirmed_from.6aa8c9'),
       location: '/Users/fangcl/src/du/Lianghua_BTC_pg',
       risk: 'review',
-      status: '已停止',
+      status: translate(language, 'runtime.stopped.2dbfa0'),
       evidence: [
-        '配置：~/Library/LaunchAgents/com.lianghua.webui.fangcl.plist',
-        '程序：/bin/bash',
-        '服务目录：/Users/fangcl/src/du/Lianghua_BTC_pg'
+        translate(language, 'demo.989651e5f7'),
+        translate(language, 'demo.a113250ed3'),
+        translate(language, 'demo.f8e80b41aa')
       ],
       operations: [
         {
           id: 'demo-lianghua-remove-startup',
           kind: 'trash-launch-agent-config',
-          label: '移除启动项',
-          consequence: '将这个已停止服务的启动配置移到废纸篓。程序目录和用户数据都会保留。',
+          label: translate(language, 'runtime.remove_startup_item.a528a3'),
+          consequence: translate(language, 'runtime.move_this_stopped_service_s_launch_configuration.f639b2'),
           reversible: true
         },
         {
           id: 'demo-lianghua-remove-directory',
           kind: 'trash-service-directory',
-          label: '移除相关服务并删除目录',
-          consequence: '停止引用同一目录的服务，将 2 个启动配置和整个目录 /Users/fangcl/src/du/Lianghua_BTC_pg 移到废纸篓。目录中的源码、虚拟环境和数据都会一起移动。',
+          label: translate(language, 'runtime.remove_services_and_directory.471c4d'),
+          consequence: translate(language, 'demo.54d40d5304'),
           reversible: true
         }
       ]
@@ -485,17 +485,17 @@ export const demoResult: ScanResult = {
       id: 'demo-app-android-studio',
       section: 'applications',
       name: 'Android Studio Preview',
-      subtitle: '版本 2023.1 Canary 8',
-      description: '检测到相同 Bundle ID 的多个应用副本。建议核对项目兼容性。',
+      subtitle: translate(language, 'demo.a5fe6bd937'),
+      description: translate(language, 'demo.4af9581343'),
       sizeBytes: 2.1 * GB,
       ageDays: 412,
       risk: 'review',
-      status: '重复版本',
-      evidence: ['旧副本：/Applications/Android Studio Preview.app', '另有当前版本 2025.1'],
+      status: translate(language, 'runtime.duplicate_version.c09657'),
+      evidence: [translate(language, 'demo.e31736950b'), translate(language, 'demo.bb04896ed5')],
       action: {
         kind: 'trash',
-        label: '移到废纸篓',
-        consequence: '应用副本会移到废纸篓，应用数据和偏好设置会保留。',
+        label: translate(language, 'deep.method.trash'),
+        consequence: translate(language, 'demo.f0383e795d'),
         reversible: true
       }
     },
@@ -504,17 +504,17 @@ export const demoResult: ScanResult = {
       id: 'demo-app-postman',
       section: 'applications',
       name: 'Postman',
-      subtitle: '版本 10.21.4',
-      description: 'Spotlight 记录显示该应用已超过 3 个月没有使用。',
+      subtitle: translate(language, 'demo.876225c4b7'),
+      description: translate(language, 'demo.6199e3c1ca'),
       sizeBytes: 713 * MB,
       ageDays: 286,
       risk: 'review',
-      status: '3 个月未使用',
-      evidence: ['286 天未使用', '位置：/Applications/Postman.app'],
+      status: translate(language, 'runtime.not_used_for_3_months.a1c4e1'),
+      evidence: [translate(language, 'demo.d81ba6c4dc'), translate(language, 'demo.bf802df9d0')],
       action: {
         kind: 'trash',
-        label: '移到废纸篓',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'deep.method.trash'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     }
@@ -533,8 +533,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-android-studio',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -551,8 +551,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-postman',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -569,8 +569,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-arc',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -591,14 +591,14 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-vscode',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
     {
       id: 'demo-inventory-dingtalk',
-      name: '钉钉',
+      name: translate(language, 'demo.27389885c9'),
       version: '8.3.5',
       bundleId: '5ZSL2CJU2T.com.dingtalk.mac',
       location: '/Applications/DingTalk.app',
@@ -614,8 +614,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-dingtalk',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -632,14 +632,14 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-miro',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
     {
       id: 'demo-inventory-thunder',
-      name: '迅雷',
+      name: translate(language, 'runtime.thunder.94d46e'),
       version: '5.80.5',
       bundleId: 'com.xunlei.Thunder',
       location: '/Applications/Thunder.app',
@@ -652,8 +652,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-thunder',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -673,8 +673,8 @@ export const demoResult: ScanResult = {
       action: {
         id: 'demo-app-claude-handler',
         kind: 'trash',
-        label: '卸载',
-        consequence: '应用本体会移到废纸篓，其文稿、数据和偏好设置会保留。',
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: true
       }
     },
@@ -690,7 +690,7 @@ export const demoResult: ScanResult = {
       executable: 'App Store',
       urlSchemes: ['itms-apps', 'macappstore'],
       unused: false,
-      protectedReason: 'macOS 系统应用'
+      protectedReason: translate(language, 'runtime.macos_system_application.48e436')
     }
   ],
   ignoredApplications: [],
@@ -709,48 +709,48 @@ export const demoResult: ScanResult = {
       {
         id: 'demo-terminal-total',
         code: 'shell_startup_slow',
-        title: '交互 shell 启动偏慢',
-        detail: '三次测量取中位数，完整配置耗时 1240 ms。',
+        title: translate(language, 'runtime.interactive_shell_startup_is_slow.84bbce'),
+        detail: translate(language, 'demo.375f2562c5'),
         severity: 'slow',
         durationMs: 1240,
         source: '/bin/zsh',
-        recommendation: '优先处理下方命中的同步初始化项，然后重新扫描。'
+        recommendation: translate(language, 'runtime.review_the_synchronous_initialization_findings_b.7d834b')
       },
       {
         id: 'demo-terminal-config',
         code: 'shell_config_cost_high',
-        title: '配置层额外耗时',
-        detail: '无配置基线 34 ms，用户配置增加约 1206 ms。',
+        title: translate(language, 'runtime.additional_configuration_cost.f33707'),
+        detail: translate(language, 'demo.dbdec84d3f'),
         severity: 'slow',
         durationMs: 1206,
-        source: '启动基线对比'
+        source: translate(language, 'runtime.startup_baseline_comparison.50f04e')
       },
       {
         id: 'demo-terminal-nvm',
         code: 'nvm_eager_load',
-        title: 'NVM 在启动阶段加载',
-        detail: 'NVM 的 shell 脚本会同步读取文件系统，常见于启动延迟。',
+        title: translate(language, 'source.NVM loads during shell startup'),
+        detail: translate(language, 'source.The NVM shell script reads the file system synchronously and commonly adds startup delay.'),
         severity: 'notice',
         source: '~/.zshrc:86',
-        recommendation: '改为首次调用 node、npm 或 nvm 时再延迟加载。',
+        recommendation: translate(language, 'source.Load NVM lazily when node, npm, or nvm is first used.'),
         fix: {
           id: 'demo-terminal-nvm',
-          label: '暂停自动初始化',
-          consequence: '注释 NVM 自动初始化配置；修改前会自动备份 .zshrc。'
+          label: translate(language, 'runtime.disable_automatic_initialization.604e26'),
+          consequence: translate(language, 'demo.2290275518')
         }
       },
       {
         id: 'demo-terminal-compinit',
         code: 'compinit_detected',
-        title: 'Zsh 补全系统初始化',
-        detail: '配置中重复调用了 compinit，会明显拖慢终端启动。',
+        title: translate(language, 'source.Zsh completion system initializes at startup'),
+        detail: translate(language, 'demo.7c74d9419e'),
         severity: 'notice',
         source: '~/.zshrc:42',
-        recommendation: '保留第一次 compinit，移除后续重复调用。',
+        recommendation: translate(language, 'demo.1bbc91177a'),
         fix: {
           id: 'demo-terminal-compinit',
-          label: '移除重复初始化',
-          consequence: '保留第一次 compinit，注释其余重复调用；修改前会自动备份 .zshrc。'
+          label: translate(language, 'runtime.remove_duplicate_initialization.a29c9a'),
+          consequence: translate(language, 'demo.aff0933370')
         }
       }
     ]
@@ -767,32 +767,24 @@ export const demoResult: ScanResult = {
   warnings: []
 }
 
+}
+export const demoResult = createDemoResult('zh-CN')
+
 export async function runDemoScan(
   onProgress: (progress: ScanProgress) => void,
   language: AppLanguage,
   duration=1120
 ): Promise<ScanResult> {
-  const english = language === 'en-US'
   const sections: ScanSection[] = ['services', 'storage', 'applications', 'terminal']
-  const steps: ScanProgress[] = english
-    ? [
-        { section: 'system', progress: 4, message: 'Reading system status', activeSections: [], completedSections: [] },
-        { section: 'system', progress: 10, message: 'System status loaded. Checking four modules in parallel', activeSections: sections, completedSections: [] },
-        { section: 'services', progress: 30, message: 'Background services complete. Continuing the remaining checks', activeSections: ['storage', 'applications', 'terminal'], completedSections: ['services'] },
-        { section: 'applications', progress: 50, message: 'App cleanup complete. Continuing the remaining checks', activeSections: ['storage', 'terminal'], completedSections: ['services', 'applications'] },
-        { section: 'storage', progress: 70, message: 'Storage complete. Continuing the remaining checks', activeSections: ['terminal'], completedSections: ['services', 'applications', 'storage'] },
-        { section: 'terminal', progress: 90, message: 'All four modules checked. Preparing the results', activeSections: [], completedSections: ['services', 'storage', 'applications', 'terminal'] },
-        { section: 'system', progress: 100, message: 'Scan complete', activeSections: [], completedSections: ['services', 'storage', 'applications', 'terminal'] }
-      ]
-    : [
-        { section: 'system', progress: 4, message: '读取系统状态', activeSections: [], completedSections: [] },
-        { section: 'system', progress: 10, message: '系统状态已读取，正在并行检查四个模块', activeSections: sections, completedSections: [] },
-        { section: 'services', progress: 30, message: '后台服务检查完成，继续检查其余项目', activeSections: ['storage', 'applications', 'terminal'], completedSections: ['services'] },
-        { section: 'applications', progress: 50, message: '应用清理检查完成，继续检查其余项目', activeSections: ['storage', 'terminal'], completedSections: ['services', 'applications'] },
-        { section: 'storage', progress: 70, message: '存储空间检查完成，继续检查其余项目', activeSections: ['terminal'], completedSections: ['services', 'applications', 'storage'] },
-        { section: 'terminal', progress: 90, message: '四个模块均已检查，正在整理结果', activeSections: [], completedSections: ['services', 'storage', 'applications', 'terminal'] },
-        { section: 'system', progress: 100, message: '扫描完成', activeSections: [], completedSections: ['services', 'storage', 'applications', 'terminal'] }
-      ]
+  const steps: ScanProgress[] = [
+    { section: 'system', progress: 4, message: translate(language, 'runtime.reading_system_status.334d1c'), activeSections: [], completedSections: [] },
+    { section: 'system', progress: 10, message: translate(language, 'runtime.system_status_loaded_checking_four_modules_in_pa.2249ea'), activeSections: sections, completedSections: [] },
+    { section: 'services', progress: 30, message: translate(language, 'scan.sectionComplete', { section: translate(language, 'source.Background services') }), activeSections: ['storage', 'applications', 'terminal'], completedSections: ['services'] },
+    { section: 'applications', progress: 50, message: translate(language, 'scan.sectionComplete', { section: translate(language, 'source.App cleanup') }), activeSections: ['storage', 'terminal'], completedSections: ['services', 'applications'] },
+    { section: 'storage', progress: 70, message: translate(language, 'scan.sectionComplete', { section: translate(language, 'source.Storage') }), activeSections: ['terminal'], completedSections: ['services', 'applications', 'storage'] },
+    { section: 'terminal', progress: 90, message: translate(language, 'runtime.all_four_modules_checked_preparing_the_results.6a8da5'), activeSections: [], completedSections: sections },
+    { section: 'system', progress: 100, message: translate(language, 'runtime.scan_complete.cbb32d'), activeSections: [], completedSections: sections }
+  ]
   for (const step of steps) {
     onProgress(step)
     await new Promise((resolve) => window.setTimeout(resolve, Math.min(90000,Math.max(1120,duration))/steps.length))
@@ -804,147 +796,5 @@ export async function runDemoScan(
 }
 
 export function localizedDemoResult(language: AppLanguage): ScanResult {
-  if (language === 'zh-CN') return demoResult
-
-  const candidateCopy: Record<string, Pick<ScanCandidate, 'name' | 'description' | 'status' | 'evidence'> & { subtitle?: string }> = {
-    'demo-derived-data': {
-      name: 'Xcode DerivedData',
-      subtitle: '~/Library/Developer/Xcode/DerivedData',
-      description: 'Intermediate build products. Xcode recreates them during the next build.',
-      status: 'Reclaimable',
-      evidence: ['Uses 12.8 GB', 'Last modified 18 days ago']
-    },
-    'demo-npm': {
-      name: 'npm content cache',
-      subtitle: '~/.npm/_cacache',
-      description: 'Downloaded npm cache. Dependencies will be downloaded again when needed.',
-      status: 'Reclaimable',
-      evidence: ['Uses 4.6 GB', 'Last modified 37 days ago']
-    },
-    'demo-project-node-modules': {
-      name: 'node_modules',
-      subtitle: 'disk-collie · Node.js dependencies',
-      description: 'Rebuildable project dependencies. The source remains intact and npm can recreate this directory when needed.',
-      status: 'Developer artifact',
-      evidence: ['Project: ~/src/xdd/diskcollie/disk-collie', 'Uses 2.1 GB', 'Last modified 9 days ago']
-    },
-    'demo-claude-cache': {
-      name: 'Claude rebuildable caches',
-      subtitle: '8 deterministic rule targets',
-      description: 'Web, GPU, and download caches. Login, settings, conversations, and projects are preserved.',
-      status: 'Safely rebuildable',
-      evidence: ['Uses 2.4 GB in total', 'Matches only built-in cache paths']
-    },
-    'demo-safari-cache': {
-      name: 'Safari web caches',
-      subtitle: '2 deterministic rule targets',
-      description: 'Safari web and network caches. History, bookmarks, cookies, and sign-in state are preserved.',
-      status: 'Safely rebuildable',
-      evidence: ['Uses 1.1 GB in total', 'Browser profile data is excluded']
-    },
-    'demo-sandbox-cache': {
-      name: 'com.tinyspeck.slackmacgap',
-      subtitle: 'Sandboxed application cache',
-      description: 'Cache storage from a sandboxed macOS app. Accounts, settings, and workspace data are preserved.',
-      status: 'Structure verified',
-      evidence: ['Matches only the Caches folder', 'Uses 786 MB']
-    },
-    'demo-diagnostics': {
-      name: 'Diagnostic and crash reports',
-      subtitle: '~/Library/DiagnosticReports',
-      description: 'Historical diagnostics from macOS and applications. Cleanup removes old troubleshooting records.',
-      status: 'Review first',
-      evidence: ['Uses 286 MB', 'Last modified 22 days ago']
-    },
-    'demo-lingma': {
-      name: '.lingma',
-      subtitle: 'Hidden Home item',
-      description: 'No installed macOS app or executable command was matched. AI analysis can correlate local services, configuration names, package receipts, and shell references.',
-      status: 'Ownership review',
-      evidence: ['Hidden location: ~/.lingma', 'No installed macOS application or executable command was matched', 'Last modified 64 days ago']
-    },
-    'demo-postgres': {
-      name: 'postgresql@14',
-      subtitle: 'Homebrew background service',
-      description: 'Runs continuously after login. Stopping it does not uninstall the software, and it can be started again.',
-      status: 'Running, PID 1148',
-      evidence: ['Running as user: fang', 'Running continuously for 19 days']
-    },
-    'demo-sunlogin': {
-      name: 'com.oray.sunlogin.desktopagent',
-      subtitle: 'Sunlogin remote control · user login item',
-      description: 'The related app was identified from the executable path in its launch configuration. You can stop it only, or review and remove the app and exact-match data.',
-      status: 'Loaded',
-      evidence: [
-        'Config: ~/Library/LaunchAgents/com.oray.sunlogin.desktopagent.plist',
-        'Program: /Applications/SunloginClient.app/Contents/MacOS/SunloginClient',
-        'Related app: /Applications/SunloginClient.app',
-        'Bundle ID: com.oray.sunlogin.client',
-        'Found 4 exact-match user data items'
-      ]
-    },
-    'demo-app-android-studio': {
-      name: 'Android Studio Preview',
-      subtitle: 'Version 2023.1 Canary 8',
-      description: 'Multiple copies with the same bundle ID were found. Review project compatibility before removal.',
-      status: 'Duplicate version',
-      evidence: ['Old copy: /Applications/Android Studio Preview.app', 'Current version 2025.1 is also installed']
-    },
-    'demo-app-postman': {
-      name: 'Postman',
-      subtitle: 'Version 10.21.4',
-      description: 'Spotlight records show that this application has not been used for more than three months.',
-      status: 'Not used for 3+ months',
-      evidence: ['Not used for 286 days', 'Location: /Applications/Postman.app']
-    }
-  }
-  const actionCopy: Record<string, { label: string; consequence: string }> = {
-    'demo-derived-data': { label: 'Clean permanently', consequence: 'The cache will be permanently deleted to release space immediately. Xcode recreates it during the next full build.' },
-    'demo-npm': { label: 'Clean permanently', consequence: 'The cache will be permanently deleted to release space immediately. npm may download dependencies again later.' },
-    'demo-project-node-modules': { label: 'Move to Trash', consequence: 'The project dependency directory will move to the Trash. npm may download dependencies again later.' },
-    'demo-claude-cache': { label: 'Clean listed caches', consequence: 'Only listed rebuildable cache folders are permanently removed. Claude may download content again.' },
-    'demo-safari-cache': { label: 'Clean listed caches', consequence: 'Only Safari cache folders are removed. Browser profile data is preserved.' },
-    'demo-sandbox-cache': { label: 'Clean permanently', consequence: 'Only this container cache folder is removed. Accounts, settings, and other container data are preserved.' },
-    'demo-diagnostics': { label: 'Delete reports permanently', consequence: 'Old diagnostic reports are permanently removed. Documents and settings are not affected.' },
-    'demo-lingma': { label: 'Move to Trash', consequence: 'The hidden directory and its data will move to the Trash. Settings may reset if an app or command still uses it.' },
-    'demo-postgres': { label: 'Stop service', consequence: 'The service will stop immediately and no longer start automatically at login.' },
-    'demo-sunlogin-stop': { label: 'Stop service only', consequence: 'The process will stop, while the app, configuration, and user data remain.' },
-    'demo-sunlogin-cleanup': { label: 'Uninstall and clean detected data', consequence: 'Stops the service, then moves Sunlogin, its login item, and 4 exact-match data items to the Trash. Documents and non-exact matches remain.' },
-    'demo-app-android-studio': { label: 'Move to Trash', consequence: 'The app copy will move to the Trash. Application data and preferences remain.' },
-    'demo-app-postman': { label: 'Move to Trash', consequence: 'The app will move to the Trash. Its documents, data, and preferences remain.' }
-  }
-  const findingCopy: Record<string, Pick<TerminalFinding, 'title' | 'detail'> & { recommendation?: string; source?: string; fix?: TerminalFinding['fix'] }> = {
-    'demo-terminal-total': { title: 'Interactive shell startup is slow', detail: 'The median of three measurements is 1240 ms with the full configuration.', recommendation: 'Address the synchronous initialization findings below, then scan again.', source: '/bin/zsh' },
-    'demo-terminal-config': { title: 'Configuration adds significant startup time', detail: 'The clean baseline is 34 ms. User configuration adds about 1206 ms.', source: 'Startup baseline comparison' },
-    'demo-terminal-nvm': { title: 'NVM loads during startup', detail: 'NVM shell scripts synchronously read the file system and commonly delay startup.', recommendation: 'Load it lazily the first time node, npm, or nvm is called.', source: '~/.zshrc:86', fix: { id: 'demo-terminal-nvm', label: 'Disable automatic initialization', consequence: 'Comment out NVM automatic initialization after backing up .zshrc.' } },
-    'demo-terminal-compinit': { title: 'Zsh completion initializes more than once', detail: 'The configuration calls compinit repeatedly, which can noticeably delay terminal startup.', recommendation: 'Keep the first compinit call and remove later duplicates.', source: '~/.zshrc:42', fix: { id: 'demo-terminal-compinit', label: 'Remove duplicate initialization', consequence: 'Keep the first compinit call and comment out later duplicates after backing up .zshrc.' } }
-  }
-
-  return {
-    ...demoResult,
-    system: { ...demoResult.system, hostname: "Fang's MacBook Pro" },
-    applications: demoResult.applications.map((application) => ({
-      ...application,
-      protectedReason: application.protectedReason ? 'macOS system application' : undefined,
-      action: application.action ? {
-        ...application.action,
-        label: 'Uninstall',
-        consequence: 'The app bundle will move to the Trash. Its documents, data, and preferences remain.'
-      } : undefined
-    })),
-    candidates: demoResult.candidates.map((candidate) => {
-      const copy = candidateCopy[candidate.id]
-      const action = candidate.action && actionCopy[candidate.id]
-      return {
-        ...candidate,
-        ...copy,
-        action: candidate.action && action ? { ...candidate.action, ...action } : candidate.action,
-        operations: candidate.operations?.map((operation) => ({ ...operation, ...actionCopy[operation.id] }))
-      }
-    }),
-    terminal: {
-      ...demoResult.terminal,
-      findings: demoResult.terminal.findings.map((finding) => ({ ...finding, ...findingCopy[finding.id] }))
-    }
-  }
+  return createDemoResult(language)
 }

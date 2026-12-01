@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../../../shared/app-settings'
+import { localizeText } from '../../../shared/localization'
 import { ChevronRight, FolderOpen, History, Search, Trash2, Wrench } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AgentRunRecord } from '../../../shared/agent-types'
@@ -7,7 +9,7 @@ import { formatBytes, formatDateTime, runStatusLabel } from './utils'
 
 type HistoryMode = 'maintenance' | 'agent'
 
-function maintenanceSourceLabel(source: MaintenanceRunRecord['source'], language: 'zh-CN' | 'en-US'): string {
+function maintenanceSourceLabel(source: MaintenanceRunRecord['source'], language: AppLanguage): string {
   const labels: Record<MaintenanceRunRecord['source'], [string, string]> = {
     direct: ['直接操作', 'Direct'],
     agent: ['Agent 计划', 'Agent plan'],
@@ -15,17 +17,17 @@ function maintenanceSourceLabel(source: MaintenanceRunRecord['source'], language
     terminal: ['终端优化', 'Terminal'],
     undo: ['恢复操作', 'Restore']
   }
-  return language === 'en-US' ? labels[source][1] : labels[source][0]
+  return localizeText(language, labels[source][0], labels[source][1])
 }
 
-function maintenanceStatusLabel(status: MaintenanceRunRecord['status'], language: 'zh-CN' | 'en-US'): string {
+function maintenanceStatusLabel(status: MaintenanceRunRecord['status'], language: AppLanguage): string {
   const labels: Record<MaintenanceRunRecord['status'], [string, string]> = {
     running: ['执行中', 'Running'],
     completed: ['已完成', 'Completed'],
     partial: ['部分完成', 'Partial'],
     failed: ['失败', 'Failed']
   }
-  return language === 'en-US' ? labels[status][1] : labels[status][0]
+  return localizeText(language, labels[status][0], labels[status][1])
 }
 
 export function HistoryPage({

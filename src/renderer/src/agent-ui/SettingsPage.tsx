@@ -1,4 +1,4 @@
-import { supportedLocales } from '../../../shared/localization'
+import { supportedLocales, localizeText } from '../../../shared/localization'
 import {
   Check,
   CircleCheck,
@@ -368,7 +368,7 @@ export function SettingsPage({
                 {providers.map((provider) => (
                   <button key={provider.id} type="button" className={`provider-item ${selectedId === provider.id ? 'is-active' : ''}`} disabled={busy!==null} onClick={() => selectExisting(provider.id)} aria-pressed={selectedId === provider.id}>
                     <span className="provider-mark">{provider.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span>
-                    <span><strong>{provider.name}</strong><small>{provider.model}{providerSource(provider.id) ? ` · ${text(...providerSource(provider.id)!)}` : ''}</small></span>
+                    <span><strong>{provider.name}</strong><small>{provider.model}{providerSource(provider.id) ? ` · ${localizeText(settings.language, ...providerSource(provider.id)!)}` : ''}</small></span>
                     {provider.isDefault && <span className="default-chip">{text("legacy.default.58cd59")}</span>}
                   </button>
                 ))}
@@ -385,7 +385,7 @@ export function SettingsPage({
                 {connectionOk === false && connectionMessage && <div className="provider-error-panel" role="alert"><strong>{text("legacy.connection_test_failed.102c4a")}</strong><p>{connectionMessage}</p></div>}
                 {modelState === 'error' && modelMessage && <div className="provider-error-panel" role="alert"><strong>{text("legacy.could_not_fetch_models.5d46ed")}</strong><p>{modelMessage}</p></div>}
                 <fieldset className="provider-fields" disabled={busy!==null}>
-                  <div className="field"><label htmlFor="provider-preset">{text('settings.providerType')}</label><select id="provider-preset" value={presetId} onChange={(event)=>selectPreset(event.target.value as ProviderPresetId)}>{PROVIDER_CATALOG.map((preset)=><option key={preset.id} value={preset.id}>{preset.id==='custom'&&draft.type!=='openai-compatible'?text('legacy.imported_custom_configuration.38fdfa'):text(...preset.label)}</option>)}</select></div>
+                  <div className="field"><label htmlFor="provider-preset">{text('settings.providerType')}</label><select id="provider-preset" value={presetId} onChange={(event)=>selectPreset(event.target.value as ProviderPresetId)}>{PROVIDER_CATALOG.map((preset)=><option key={preset.id} value={preset.id}>{preset.id==='custom'&&draft.type!=='openai-compatible'?text('legacy.imported_custom_configuration.38fdfa'):localizeText(settings.language, ...preset.label)}</option>)}</select></div>
                   <div className="field"><label htmlFor="provider-name">{text('legacy.configuration_name.5c730a')}</label><input id="provider-name" value={draft.name} onChange={(event)=>setDraft({...draft,name:event.target.value})} autoComplete="off"/></div>
                   <div className="field"><label htmlFor="provider-url">{text('settings.serviceUrl')}</label><input id="provider-url" type="url" value={draft.baseUrl} readOnly={presetId!=='custom'} onChange={(event)=>changeConnection({baseUrl:event.target.value})} placeholder="https://api.example.com/v1" autoComplete="url"/></div>
                   <div className="field"><label htmlFor="provider-key">{text('legacy.api_key.0e7ee4')}</label><div className="secret-field"><input id="provider-key" type={secretVisible?'text':'password'} value={draft.apiKey??''} onChange={(event)=>changeConnection({apiKey:event.target.value})} placeholder={storedKeyAvailable?selected?.keyHint||'sk-...':'sk-...'} autoComplete="new-password"/><button type="button" onClick={()=>setSecretVisible((value)=>!value)} title={text('legacy.show_or_hide_key.6662fc')} aria-label={text('legacy.show_or_hide_key.6662fc')}>{secretVisible?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></div>
@@ -431,13 +431,13 @@ export function SettingsPage({
         <section className="settings-section">
           <div className="settings-label"><h2>{text("legacy.appearance.cab005")}</h2></div>
           <div className="theme-options" role="radiogroup" aria-label={text("legacy.appearance.cab005")}>
-            {THEMES.map((theme) => <button key={theme.id} type="button" role="radio" aria-checked={settings.theme === theme.id} className={`theme-option theme-${theme.id} ${settings.theme === theme.id ? 'is-selected' : ''}`} onClick={() => updateSettings({ theme: theme.id })}><span className="theme-swatches"><i /><i /><i /></span><strong>{text(...theme.label)}</strong><Check size={14} /></button>)}
+            {THEMES.map((theme) => <button key={theme.id} type="button" role="radio" aria-checked={settings.theme === theme.id} className={`theme-option theme-${theme.id} ${settings.theme === theme.id ? 'is-selected' : ''}`} onClick={() => updateSettings({ theme: theme.id })}><span className="theme-swatches"><i /><i /><i /></span><strong>{localizeText(settings.language, ...theme.label)}</strong><Check size={14} /></button>)}
           </div>
         </section>
 
         <section className="settings-section">
           <div className="settings-label"><h2>{text("legacy.language.53ceee")}</h2></div>
-          <div className="setting-row"><span><strong>{text("legacy.interface_language.5d69db")}</strong></span><select aria-label="Language" value={settings.language} onChange={(event) => updateSettings({ language: event.target.value as AppLanguage })}>{supportedLocales.map((locale) => <option key={locale.id} value={locale.id}>{locale.name}</option>)}</select></div>
+          <div className="setting-row"><span><strong>{text("legacy.interface_language.5d69db")}</strong></span><select data-testid="language-selector" aria-label={text("legacy.language.53ceee")} value={settings.language} onChange={(event) => updateSettings({ language: event.target.value as AppLanguage })}>{supportedLocales.map((locale) => <option key={locale.id} value={locale.id}>{locale.name}</option>)}</select></div>
         </section>
       </div>
       {pendingDelete && <DeleteProviderDialog provider={pendingDelete} busy={busy === 'delete'} onClose={() => busy !== 'delete' && setPendingDelete(null)} onConfirm={() => void deleteProvider()} />}

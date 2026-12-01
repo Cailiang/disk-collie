@@ -67,6 +67,14 @@ describe('application cleanup threshold', () => {
     expect(plistApplicationName({CFBundleDisplayName:'(null)',CFBundleName:'Valid app name'})).toBe('Valid app name')
   })
 
+  it('reads Japanese app-name resources before falling back to the bundle plist',()=>{
+    const target=path.resolve('Japanese.app')
+    expect(applicationNamePlistPaths(target,'ja-JP')).toEqual([
+      ...['ja.lproj','ja_JP.lproj','Japanese.lproj'].map(locale=>path.join(target,'Contents','Resources',locale,'InfoPlist.strings')),
+      path.join(target,'Contents','Info.plist')
+    ])
+  })
+
   it('extracts background helper and URL-handler capabilities for Agent analysis', () => {
     expect(applicationPlistCapabilities({
       CFBundleExecutable: 'claude',

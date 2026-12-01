@@ -73,7 +73,7 @@ export async function verifyStartup(browser,baseUrl,directory){
     assert.equal(await workspace.getByRole('searchbox').inputValue(),'Microsoft')
     await workspace.getByRole('searchbox').fill('');await page.screenshot({path:`${directory}/startup-changes.png`})
     await workspace.getByRole('button',{name:'启动项操作记录',exact:true}).click();assert.match(await page.getByRole('dialog').innerText(),/Figma/);await page.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).click()
-    await page.locator('.nav-button[title="设置"]').click();await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US')
+    await page.locator('.nav-button[title="设置"]').click();await page.getByTestId('language-selector').selectOption('en-US')
     await page.locator('.nav-button[title="Startup optimization"]').click()
     await group('thunder').locator('.startup-group-name').filter({hasText:'Thunder'}).waitFor()
     assert.doesNotMatch(await group('thunder').locator('.startup-group-name').innerText(),/迅雷/)

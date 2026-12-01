@@ -1,12 +1,12 @@
 {
   "name": "disk-collie",
-  "version": "1.0.53",
+  "version": "1.0.54",
   "private": true,
   "author": {
     "name": "Cailiang",
     "email": "1006980793@qq.com"
   },
-  "description": "DiskCollie \u2014 local disk cleanup, app management and optional AI guidance.",
+  "description": "DiskCollie — local disk cleanup, app management and optional AI guidance.",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "npm run native:build && electron-vite dev",
@@ -112,7 +112,8 @@
     "mac": {
       "electronLanguages": [
         "en",
-        "zh_CN"
+        "zh_CN",
+        "ja"
       ],
       "category": "public.app-category.utilities",
       "icon": "build/icon.icns",
@@ -154,7 +155,8 @@
     "beforePack": "scripts/prepare-native.cjs",
     "electronLanguages": [
       "en-US",
-      "zh-CN"
+      "zh-CN",
+      "ja"
     ],
     "dmg": {
       "writeUpdateInfo": false

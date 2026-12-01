@@ -5,6 +5,7 @@ import {DEFAULT_APP_SETTINGS} from '../../../shared/app-settings'
 import {I18nProvider} from '../i18n'
 import {demoResult} from '../demo'
 import {HealthPage} from './HealthPage'
+import {supportedLocales,translate} from '../../../shared/localization'
 
 const noop=():void=>{}
 function render(overrides:Partial<ComponentProps<typeof HealthPage>>={}){
@@ -21,12 +22,12 @@ describe('terminal scan states',()=>{
     expect(html).not.toContain('cleanup-summary-band')
     expect(html).not.toContain('cleanup-workspace')
   })
-  it('shows failure and retry without inventing scan results in either language',()=>{
-    for(const language of ['zh-CN','en-US'] as const){
+  it('shows failure and retry without inventing scan results in every language',()=>{
+    for(const {id:language} of supportedLocales){
       const html=render({scanError:'Owned scan failure',settings:{...DEFAULT_APP_SETTINGS,language}})
       expect(html).toContain('data-scan-state="failed"')
       expect(html).toContain('Owned scan failure')
-      expect(html).toContain(language==='zh-CN'?'重试':'Try again')
+      expect(html).toContain(translate(language,'common.retry'))
       expect(html).not.toContain('cleanup-workspace')
     }
   })

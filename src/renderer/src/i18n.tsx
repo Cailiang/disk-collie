@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect } from 'react'
 import type { AppLanguage } from '../../shared/app-settings'
-import { translate, localeCatalogs } from '../../shared/localization'
+import { translate } from '../../shared/localization'
 export { translate, localeCatalogs, supportedLocales } from '../../shared/localization'
 
 interface I18nValue {
   language: AppLanguage
   locale: string
-  text: (key: string, valuesOrEnglish?: string | Record<string, string | number>) => string
+  text: (key: string, values?: Record<string, string | number>) => string
   t: (key: string, values?: Record<string, string | number>) => string
 }
 
@@ -30,9 +30,7 @@ export function I18nProvider({
       value={{
         language,
         locale: language,
-        text: (key, valuesOrEnglish) => typeof valuesOrEnglish === 'string'
-          ? localeCatalogs[language]?.[key] ?? (language === 'zh-CN' ? key : valuesOrEnglish)
-          : translate(language, key, valuesOrEnglish),
+        text: (key, values) => translate(language, key, values),
         t: (key, values) => translate(language, key, values)
       }}
     >

@@ -40,7 +40,7 @@ export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports)
       await page.locator('.nav-button[title="设置"]').click()
       assert.match(await page.locator('.software-update-row').innerText(),/退出或重启后会自动安装/)
       if(viewport.width===390){
-        await page.getByRole('combobox',{name:'Language',exact:true}).selectOption('en-US')
+        await page.getByTestId('language-selector').selectOption('en-US')
         const english=page.getByRole('button',{name:'Restart and update',exact:true})
         await english.waitFor();assert(await page.locator('.brand').evaluate(node=>node.scrollWidth<=node.clientWidth+1))
         await english.click();assert.match(await dialog.innerText(),/close, install the update and reopen automatically/)

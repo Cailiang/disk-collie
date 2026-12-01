@@ -30,6 +30,8 @@ macOS 安装包已签名并公证。[SHA-256 校验和](https://github.com/Caili
 
 ![启动项优化：按应用查看启用、禁用和残留的启动配置](docs/screenshots/startup-zh.png)
 
+1.0.54 新增日语（日本語），可在「设置 → 语言」中切换；同时保留简体中文与英文。
+
 截图使用演示数据。还支持大文件、重复文件、隐私清理、启动项优化与可选的 AI 清理顾问。
 
 [详细功能](docs/FEATURES_ZH.md) · [开发文档](docs/LOCAL_AGENT_DEVELOPMENT.md) · [发布流程](docs/RELEASING.md) · [更新记录](CHANGELOG.md) · [MIT 许可](LICENSE)

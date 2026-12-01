@@ -41,6 +41,20 @@ afterEach(() => {
 })
 
 describe('AgentStore', () => {
+  it('retains Japanese settings and task languages after reopening the database',()=>{
+    const directory=temporaryDirectory(),store=new AgentStore(directory)
+    const provider=store.saveProvider(providerInput('Japanese fixture','synthetic-japanese-key'))
+    store.updateAppSettings({language:'ja-JP'})
+    const run=store.createRun('このファイルの用途を説明してください',provider,'ja-JP')
+    store.close()
+    const reopened=new AgentStore(directory)
+    try{
+      expect(reopened.getAppSettings().language).toBe('ja-JP')
+      expect(reopened.getRun(run.id)?.language).toBe('ja-JP')
+      reopened.updateAppSettings({language:'en-US'})
+      expect(reopened.getRun(run.id)?.language).toBe('ja-JP')
+    }finally{reopened.close()}
+  })
   it('lists saved hints without unlocking or decrypting provider credentials',()=>{
     const directory=temporaryDirectory(),store=new AgentStore(directory)
     const saved=store.saveProvider(providerInput('Stored provider','synthetic-secret-1234'));store.close()

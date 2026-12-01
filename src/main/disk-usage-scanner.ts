@@ -1,3 +1,4 @@
+import { translate } from '../shared/localization'
 import {lstat} from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -31,10 +32,6 @@ interface MutableDiskUsageNode extends DiskUsageNode {
 export interface DiskUsageScanBundle {
   result: DiskUsageScanResult
   targets: Map<string, string>
-}
-
-function t(language: AppLanguage, chinese: string, english: string): string {
-  return language === 'en-US' ? english : chinese
 }
 
 export function diskUsageScanRoot(): string {
@@ -201,7 +198,7 @@ export class DiskUsageScanner {
     onProgress: (progress: DiskUsageProgress) => void,
     root = diskUsageScanRoot()
   ): Promise<DiskUsageScanBundle> {
-    if (this.child) throw new Error(t(language, '磁盘扫描已经在进行中', 'A disk scan is already running.'))
+    if (this.child) throw new Error(translate(language, "runtime.a_disk_scan_is_already_running.16748f"))
     this.cancelled = false
     const scanId = randomUUID()
     const startedAt = new Date()
@@ -223,8 +220,8 @@ export class DiskUsageScanner {
         currentLocation: displayLocation(currentTarget, root),
         elapsedMs: now - startedAt.getTime(),
         message: phase === 'organizing'
-          ? t(language, '正在整理磁盘层级', 'Organizing the disk hierarchy')
-          : t(language, '正在异步扫描磁盘', 'Scanning the disk asynchronously')
+          ? translate(language, "runtime.organizing_the_disk_hierarchy.a67382")
+          : translate(language, "legacy.scanning_the_disk_asynchronously.1f77d5")
       })
     }
 
@@ -273,11 +270,11 @@ export class DiskUsageScanner {
         if (errorBuffer) readErrorLine(errorBuffer)
         this.child = null
         if (this.cancelled) {
-          reject(new Error(t(language, '磁盘扫描已取消', 'The disk scan was cancelled.')))
+          reject(new Error(translate(language, "runtime.the_disk_scan_was_cancelled.9e9356")))
           return
         }
         if (code !== 0 && !entries.size) {
-          reject(new Error(t(language, '无法读取磁盘目录', 'Could not read the disk directory.')))
+          reject(new Error(translate(language, "runtime.could_not_read_the_disk_directory.4919ea")))
           return
         }
         resolve()
@@ -286,8 +283,8 @@ export class DiskUsageScanner {
 
     emitProgress('organizing')
     const identified = await identifyEntryKinds([...entries.values()])
-    if (this.cancelled) throw new Error(t(language, '磁盘扫描已取消', 'The disk scan was cancelled.'))
-    const rootName = t(language, 'Macintosh HD', 'Macintosh HD')
+    if (this.cancelled) throw new Error(translate(language, "runtime.the_disk_scan_was_cancelled.9e9356"))
+    const rootName = translate(language, "runtime.macintosh_hd.9bf2db")
     const tree = buildDiskUsageTree(identified, root, rootName)
     return {
       result: {

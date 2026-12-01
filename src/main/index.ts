@@ -5,7 +5,7 @@ import {normalizeScanExcludedDirectories,isScanPathExcluded} from '../shared/sca
 import {migrateLegacyProfile} from './profile-migration'
 import {readApplicationIcon,clearApplicationIconCache} from './application-icon'
 import { applicationProcessBundle, terminateUserProcess } from './process-control'
-import { translate as processText } from '../shared/localization'
+import { translate, translate as processText } from '../shared/localization'
 import { collectPortableOverview, terminatePortableProcess, stopPortableOverview } from './portable-overview'
 import { StorageService } from './storage-service'
 import { runPortableScan } from './portable-scan'
@@ -166,10 +166,6 @@ const backgroundUpdateCheck=new BackgroundUpdateCheck({
   download:()=>checkAndDownloadAppUpdate({currentVersion:app.getVersion(),updater:autoUpdater,onCurrent:version=>nextUpdateState({type:'not-available',version})})
 })
 
-function mainText(chinese: string, english: string): string {
-  return appSettings.language === 'en-US' ? english : chinese
-}
-
 function homebrewExecutable(): string | null {
   return ['/opt/homebrew/bin/brew', '/usr/local/bin/brew', '/home/linuxbrew/.linuxbrew/bin/brew']
     .find((candidate) => existsSync(candidate)) ?? null
@@ -246,7 +242,7 @@ function appleScriptString(value: string): string {
 
 async function openSparkleUpdater(target: string): Promise<boolean> {
   const openError = await shell.openPath(target)
-  if (openError) throw new Error(mainText(`无法打开应用：${openError}`, `Could not open the application: ${openError}`))
+  if (openError) throw new Error(translate(appSettings.language, "runtime.could_not_open_the_application.76caa9", { p0: openError }))
   const processName = appleScriptString(path.basename(target, '.app'))
   const script = `
 tell application "System Events"
@@ -294,14 +290,14 @@ function terminalFindingConfigTarget(source: string | undefined): string {
 
 function validateOverviewProcessName(name: unknown): string {
   if (typeof name !== 'string' || !name.trim() || name.length > 256) {
-    throw new Error(mainText('进程名称无效', 'The process name is invalid.'))
+    throw new Error(translate(appSettings.language, "runtime.the_process_name_is_invalid.136a42"))
   }
   return name.trim()
 }
 
 function validateOverviewProcessPid(pid: unknown): number {
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid < 1 || pid > 9_999_999) {
-    throw new Error(mainText('进程 PID 无效', 'The process PID is invalid.'))
+    throw new Error(translate(appSettings.language, "runtime.the_process_pid_is_invalid.dd05cf"))
   }
   return pid
 }
@@ -319,14 +315,14 @@ async function inspectOverviewProcess(pid: number): Promise<{ user: string; comm
     if (!user || !command) throw new Error('missing process details')
     return { user, command }
   } catch {
-    throw new Error(mainText('进程已经退出，请刷新列表', 'The process has already exited. Refresh the list.'))
+    throw new Error(translate(appSettings.language, "runtime.the_process_has_already_exited_refresh_the_list.69acf6"))
   }
 }
 
 async function terminateOverviewProcess(pidInput: unknown, forceInput: unknown): Promise<void> {
   const pid = validateOverviewProcessPid(pidInput)
   if (pid <= 1 || pid === process.pid) {
-    throw new Error(mainText('不能退出 DiskCollie 自身', 'DiskCollie cannot terminate itself.'))
+    throw new Error(translate(appSettings.language, "runtime.diskcollie_cannot_terminate_itself.e9c5ca"))
   }
   if (process.platform !== 'darwin') return terminatePortableProcess(pid, forceInput === true)
   try {
@@ -348,11 +344,11 @@ function isAgentProcessContext(input: unknown): input is AgentProcessContext {
 
 async function prepareOverviewProcessAgentActions(input: unknown): Promise<AgentProcessContext> {
   if (!isAgentProcessContext(input)) {
-    throw new Error(mainText('进程信息无效，请刷新列表', 'The process information is invalid. Refresh the list.'))
+    throw new Error(translate(appSettings.language, "runtime.the_process_information_is_invalid_refresh_the_l.20dbd1"))
   }
   const pid = validateOverviewProcessPid(input.pid)
   if (pid <= 1 || pid === process.pid) {
-    throw new Error(mainText('不能操作 DiskCollie 自身', 'DiskCollie cannot operate on itself.'))
+    throw new Error(translate(appSettings.language, "runtime.diskcollie_cannot_operate_on_itself.afd1b0"))
   }
   const processInfo = await inspectOverviewProcess(pid)
   const currentUser = (() => {
@@ -363,7 +359,7 @@ async function prepareOverviewProcessAgentActions(input: unknown): Promise<Agent
     }
   })()
   if (!currentUser || processInfo.user !== currentUser || isSystemProcess(processInfo.user, processInfo.command)) {
-    throw new Error(mainText('系统进程或其他用户的进程不能从这里操作', 'System and other users\' processes cannot be operated here.'))
+    throw new Error(translate(appSettings.language, "runtime.system_and_other_users_processes_cannot_be_opera.e46871"))
   }
   const processContext: AgentProcessContext = {
     ...input,
@@ -395,10 +391,10 @@ function defaultMaintenanceOptions(source: MaintenanceOperationSource): Maintena
   return {
     source,
     title: source === 'terminal'
-      ? mainText('终端优化', 'Terminal optimization')
+      ? translate(appSettings.language, "runtime.terminal_optimization.3745a7")
       : source === 'undo'
-        ? mainText('恢复终端配置', 'Restore terminal configuration')
-        : mainText('直接维护', 'Direct maintenance')
+        ? translate(appSettings.language, "runtime.restore_terminal_configuration.719730")
+        : translate(appSettings.language, "runtime.direct_maintenance.613579")
   }
 }
 
@@ -423,7 +419,7 @@ function describeRegisteredOperation(
     return {
       operationId: id,
       kind: action.kind,
-      title: `${action.processName} · ${force ? mainText('强制退出进程', 'Force quit process') : mainText('退出进程', 'Quit process')}`,
+      title: `${action.processName} · ${force ? translate(appSettings.language, "runtime.force_quit_process.32c0a2") : translate(appSettings.language, "legacy.quit_process.3b2954")}`,
       reversible: false,
       estimatedBytes: null,
       recoveryMode: 'none'
@@ -457,7 +453,7 @@ function describeRegisteredOperation(
   return {
     operationId: id,
     kind: action?.kind ?? 'expired-operation',
-    title: mainText('已过期的维护操作', 'Expired maintenance operation'),
+    title: translate(appSettings.language, "runtime.expired_maintenance_operation.bcfd0a"),
     reversible: registeredActionRecoveryMode(action) === 'trash',
     estimatedBytes: null,
     recoveryMode: registeredActionRecoveryMode(action)
@@ -488,16 +484,16 @@ function discardDiskUsageTarget(target: string): void {
 
 async function prepareDiskUsageAgentFocus(nodeId: string): Promise<string> {
   if (!currentScanResult || typeof nodeId !== 'string' || nodeId.length > 100) {
-    throw new Error(mainText('磁盘项目入口无效，请重新扫描', 'The disk item is invalid. Scan again.'))
+    throw new Error(translate(appSettings.language, "runtime.the_disk_item_is_invalid_scan_again.e925ca"))
   }
   const node = registeredDiskUsageNodes.get(nodeId)
   const target = registeredDiskUsageTargets.get(nodeId)
   if (!node || !target || node.kind !== 'directory' || !existsSync(target)) {
-    throw new Error(mainText('磁盘目录已经不存在，请重新扫描', 'The disk directory no longer exists. Scan again.'))
+    throw new Error(translate(appSettings.language, "runtime.the_disk_directory_no_longer_exists_scan_again.0d8184"))
   }
   const stats = lstatSync(target)
   if (stats.isSymbolicLink() || !stats.isDirectory()) {
-    throw new Error(mainText('所选项目不是可分析的目录', 'The selected item is not an analyzable directory.'))
+    throw new Error(translate(appSettings.language, "runtime.the_selected_item_is_not_an_analyzable_directory.df45cd"))
   }
 
   const candidateId = randomUUID()
@@ -508,22 +504,19 @@ async function prepareDiskUsageAgentFocus(nodeId: string): Promise<string> {
     id: candidateId,
     section: 'storage',
     name: node.name,
-    subtitle: mainText('磁盘浏览所选目录', 'Directory selected in Disk browser'),
-    description: mainText(
-      '这是从磁盘浏览中选择的目录。AI 会结合目录内容、已安装应用、后台服务、软件包收据和 shell 引用判断归属及是否可以删除。',
-      'This directory was selected in Disk browser. AI will correlate its contents, installed apps, background services, package receipts, and shell references to assess ownership and whether it can be deleted.'
-    ),
+    subtitle: translate(appSettings.language, "runtime.directory_selected_in_disk_browser.fc54c2"),
+    description: translate(appSettings.language, "runtime.this_directory_was_selected_in_disk_browser_ai_w.65e466"),
     sizeBytes: node.sizeBytes,
     ageDays: Math.max(0, Math.floor((Date.now() - stats.mtimeMs) / 86_400_000)),
     risk: action ? 'review' : 'protected',
     status: action
-      ? mainText('等待 AI 判断', 'Awaiting AI assessment')
-      : mainText('受保护，仅分析', 'Protected, analysis only'),
+      ? translate(appSettings.language, "runtime.awaiting_ai_assessment.393184")
+      : translate(appSettings.language, "runtime.protected_analysis_only.7e5752"),
     location: mainDisplayPath(target),
     evidence: [
-      mainText(`扫描位置：${mainDisplayPath(target)}`, `Scanned location: ${mainDisplayPath(target)}`),
-      mainText(`扫描大小：${node.sizeBytes.toLocaleString()} 字节`, `Scanned size: ${node.sizeBytes.toLocaleString()} bytes`),
-      mainText('仅检查一级目录内容，不读取文件正文', 'Only shallow directory entries are inspected; file contents are not read')
+      translate(appSettings.language, "runtime.scanned_location.c02d15", { p0: mainDisplayPath(target) }),
+      translate(appSettings.language, "runtime.scanned_size_bytes.995278", { p0: node.sizeBytes.toLocaleString() }),
+      translate(appSettings.language, "runtime.only_shallow_directory_entries_are_inspected_fil.0b7083")
     ],
     ...inferFindingTrust({
       section: 'storage',
@@ -578,17 +571,12 @@ async function offerCcSwitchImportOnce(): Promise<void> {
   const language = agentStore!.getAppSettings().language
   const response = await dialog.showMessageBox({
     type: 'question',
-    title: mainText('发现 CC Switch 配置', 'CC Switch configuration found'),
-    message: language === 'en-US'
-      ? `DiskCollie found ${candidates.length} CC Switch provider${candidates.length === 1 ? '' : 's'}. Import a copy into DiskCollie?`
-      : `检测到 ${candidates.length} 个 CC Switch 供应商配置，要复制到 DiskCollie 吗？`,
-    detail: mainText(
-      '导入后会保存为 DiskCollie 自己的配置。之后修改 DiskCollie 中的名称、地址、模型或密钥，不会回写或跟随 CC Switch。',
-      'DiskCollie saves an independent copy. Later edits to its name, URL, model, or key stay in DiskCollie and are not written back to or synchronized with CC Switch.'
-    ),
+    title: translate(appSettings.language, "runtime.cc_switch_configuration_found.c1415b"),
+    message: translate(language, 'runtime.importFound', { count: candidates.length }),
+    detail: translate(appSettings.language, "runtime.diskcollie_saves_an_independent_copy_later_edits.bdbc4a"),
     buttons: [
-      mainText('导入配置', 'Import configuration'),
-      mainText('暂不导入', 'Not now')
+      translate(appSettings.language, "runtime.import_configuration.1381b4"),
+      translate(appSettings.language, "runtime.not_now.45d80f")
     ],
     defaultId: 0,
     cancelId: 1,
@@ -637,15 +625,9 @@ function nextUpdateState(event: Parameters<typeof reduceUpdateState>[1]): AppUpd
 
 function updaterErrorMessage(error: unknown): string {
   if (isMissingUpdateManifestError(error)) {
-    return mainText(
-      '新版本的更新文件暂未就绪，请稍后重试。',
-      'The update files for the new version are not ready yet. Try again later.'
-    )
+    return translate(appSettings.language, "runtime.the_update_files_for_the_new_version_are_not_rea.f7e0b2")
   }
-  return mainText(
-    '检查或下载更新时出现问题，请稍后重试。',
-    'There was a problem checking or downloading the update. Try again later.'
-  )
+  return translate(appSettings.language, "runtime.there_was_a_problem_checking_or_downloading_the_.71a818")
 }
 
 function configureAppUpdater(): void {
@@ -687,7 +669,7 @@ function checkForAppUpdate(): AppUpdateState {
 
 function installAppUpdate(): void {
   if (updateState?.phase !== 'downloaded') {
-    throw new Error(mainText('新版本尚未下载完成', 'The update has not finished downloading.'))
+    throw new Error(translate(appSettings.language, "runtime.the_update_has_not_finished_downloading.6ad612"))
   }
   // quitAndInstall closes the BrowserWindow before the app's before-quit event.
   // Mark the quit first so the close-to-tray handler cannot hide the window and
@@ -788,20 +770,14 @@ async function trashServiceSoftwareWithAdmin(
     await rmdir(stagingDirectory).catch(() => undefined)
     const detail = commandErrorDetail(adminError)
     throw new Error(
-      mainText(
-        `macOS 未能移动 ${remainingTargets.length} 个清理目标${detail ? `：${detail}` : '，请重试'}`,
-        `macOS could not move ${remainingTargets.length} cleanup target(s)${detail ? `: ${detail}` : '. Try again.'}`
-      )
+      translate(appSettings.language, 'runtime.moveTargetsFailed', { count: remainingTargets.length, detail: detail ? translate(appSettings.language, 'runtime.errorDetail', { detail }) : translate(appSettings.language, 'runtime.retrySuffix') })
     )
   }
 
   const missingStagedTargets = moves.filter(({ destination }) => !existsSync(destination))
   if (missingStagedTargets.length > 0) {
     throw new Error(
-      mainText(
-        `启动项已从原位置移除，但有 ${missingStagedTargets.length} 个暂存项目无法确认，请重新扫描`,
-        `The startup item left its original location, but ${missingStagedTargets.length} staged item(s) could not be verified. Scan again.`
-      )
+      translate(appSettings.language, "runtime.the_startup_item_left_its_original_location_but_.6d246d", { p0: missingStagedTargets.length })
     )
   }
 
@@ -810,10 +786,7 @@ async function trashServiceSoftwareWithAdmin(
       await shell.trashItem(destination)
     } catch {
       throw new Error(
-        mainText(
-          `启动项已移除，但无法移到废纸篓；项目暂存在 ${stagingDirectory}`,
-          `The startup item was removed but could not be moved to Trash. It remains staged at ${stagingDirectory}.`
-        )
+        translate(appSettings.language, "runtime.the_startup_item_was_removed_but_could_not_be_mo.3c7a96", { p0: stagingDirectory })
       )
     }
   }
@@ -825,7 +798,7 @@ async function moveApplicationToTrashWithAdmin(
   destination: string
 ): Promise<void> {
   const uid = process.getuid?.()
-  if (uid === undefined) throw new Error(mainText('无法确定当前用户', 'The current user could not be determined.'))
+  if (uid === undefined) throw new Error(translate(appSettings.language, "runtime.the_current_user_could_not_be_determined.8737d3"))
   try {
     await execFileAsync(
       '/usr/bin/osascript',
@@ -839,10 +812,7 @@ async function moveApplicationToTrashWithAdmin(
     )
   } catch (error) {
     const detail = commandErrorDetail(error)
-    throw new Error(mainText(
-      `macOS 未能将应用移到废纸篓${detail ? `：${detail}` : '，请重试'}`,
-      `macOS could not move the application to Trash${detail ? `: ${detail}` : '. Try again.'}`
-    ))
+    throw new Error(translate(appSettings.language, 'runtime.macTrashFailed', { detail: detail ? translate(appSettings.language, 'runtime.errorDetail', { detail }) : translate(appSettings.language, 'runtime.retrySuffix') }))
   }
 }
 
@@ -853,10 +823,7 @@ async function trashApplication(target: string): Promise<void> {
     !existsSync(target) ||
     !lstatSync(target).isDirectory()
   ) {
-    throw new Error(mainText(
-      '应用目标未通过本地安全校验，请重新扫描',
-      'The application target did not pass local safety checks. Scan again.'
-    ))
+    throw new Error(translate(appSettings.language, "runtime.the_application_target_did_not_pass_local_safety.1b666b"))
   }
 
   try {
@@ -868,7 +835,7 @@ async function trashApplication(target: string): Promise<void> {
 
   const trashDirectory = path.join(home, '.Trash')
   if (!existsSync(trashDirectory) || !lstatSync(trashDirectory).isDirectory()) {
-    throw new Error(mainText('无法访问当前用户的废纸篓', 'The current user Trash is unavailable.'))
+    throw new Error(translate(appSettings.language, "runtime.the_current_user_trash_is_unavailable.ede85a"))
   }
   const destination = applicationTrashDestination(target, trashDirectory)
   try {
@@ -876,25 +843,17 @@ async function trashApplication(target: string): Promise<void> {
   } catch (error) {
     if (!isPermissionError(error)) {
       const detail = commandErrorDetail(error)
-      throw new Error(mainText(
-        `无法将应用移到废纸篓${detail ? `：${detail}` : ''}`,
-        `The application could not be moved to Trash${detail ? `: ${detail}` : ''}`
-      ))
+      throw new Error(translate(appSettings.language, 'runtime.appTrashFailed', { detail: detail ? translate(appSettings.language, 'runtime.errorDetail', { detail }) : '' }))
     }
     await moveApplicationToTrashWithAdmin(target, destination)
   }
   if (existsSync(target) || !existsSync(destination)) {
-    throw new Error(mainText(
-      '应用仍在原位置，卸载未完成',
-      'The application is still in its original location. Uninstall did not complete.'
-    ))
+    throw new Error(translate(appSettings.language, "runtime.the_application_is_still_in_its_original_locatio.1ee7aa"))
   }
 }
 
 function trayCopy(language: AppLanguage): { open: string; quit: string; tooltip: string } {
-  return language === 'en-US'
-    ? { open: 'Open DiskCollie', quit: 'Quit DiskCollie', tooltip: 'DiskCollie is running' }
-    : { open: '打开 DiskCollie', quit: '退出 DiskCollie', tooltip: 'DiskCollie 正在后台运行' }
+  return { open: translate(language, "runtime.open_diskcollie.ff2bcb"), quit: translate(language, "runtime.quit_diskcollie.fc3d22"), tooltip: translate(language, "runtime.diskcollie_is_running.6f58ab") }
 }
 
 function showMainWindow(): void {
@@ -1011,10 +970,10 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       return
     }
     if (!isAllowedStorageCleanupTarget(action.target, os.homedir())) {
-      throw new Error(mainText('存储目标未通过本地安全校验，请重新扫描', 'The storage target did not pass local validation. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_storage_target_did_not_pass_local_validation.9c31f1"))
     }
     if (!existsSync(action.target)) {
-      throw new Error(mainText('缓存已经不存在，请重新扫描', 'The cache no longer exists. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_cache_no_longer_exists_scan_again.3e6f5a"))
     }
     await deleteStorageTarget(action.target)
     return
@@ -1026,7 +985,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       !action.targets.includes(action.target) ||
       action.targets.some((target) => !isAllowedStorageCleanupTarget(target, os.homedir()))
     ) {
-      throw new Error(mainText('存储目标未通过本地安全校验，请重新扫描', 'A storage target did not pass local validation. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.a_storage_target_did_not_pass_local_validation_s.e315a6"))
     }
     await deleteStorageTargets(action.targets)
     return
@@ -1040,10 +999,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     )
     await shell.trashItem(target)
     if (existsSync(target)) {
-      throw new Error(mainText(
-        '隐藏项目仍在原位置，请重新扫描',
-        'The hidden item is still in its original location. Scan again.'
-      ))
+      throw new Error(translate(appSettings.language, "runtime.the_hidden_item_is_still_in_its_original_locatio.821c3f"))
     }
     return
   }
@@ -1057,18 +1013,15 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     )
     await shell.trashItem(target)
     if (existsSync(target)) {
-      throw new Error(mainText(
-        '项目构建产物仍在原位置，请重新扫描',
-        'The project artifact is still in its original location. Scan again.'
-      ))
+      throw new Error(translate(appSettings.language, "runtime.the_project_artifact_is_still_in_its_original_lo.6d9514"))
     }
     return
   }
 
-  if (action.kind === 'trash-disk-usage') throw new Error(mainText('请在空间探索中审阅并移除项目。', 'Review and remove this item in Space explorer.'))
+  if (action.kind === 'trash-disk-usage') throw new Error(translate(appSettings.language, "runtime.review_and_remove_this_item_in_space_explorer.7de922"))
 
   if (action.kind === 'trash') {
-    if (!existsSync(action.target)) throw new Error(mainText('项目已不存在，可能已经被移动或删除', 'The item no longer exists. It may have been moved or deleted.'))
+    if (!existsSync(action.target)) throw new Error(translate(appSettings.language, "runtime.the_item_no_longer_exists_it_may_have_been_moved.a6f593"))
     await trashApplication(action.target)
     return
   }
@@ -1083,7 +1036,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
 
   if (action.kind === 'stop-launch-agent') {
     const uid = process.getuid?.()
-    if (uid === undefined) throw new Error(mainText('无法确定当前用户', 'The current user could not be determined.'))
+    if (uid === undefined) throw new Error(translate(appSettings.language, "runtime.the_current_user_could_not_be_determined.8737d3"))
     await execFileAsync('/bin/launchctl', ['bootout', `gui/${uid}`, action.target], {
       timeout: 15_000
     })
@@ -1096,7 +1049,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     action.kind === 'trash-service-directory'
   ) {
     const uid = process.getuid?.()
-    if (uid === undefined) throw new Error(mainText('无法确定当前用户', 'The current user could not be determined.'))
+    if (uid === undefined) throw new Error(translate(appSettings.language, "runtime.the_current_user_could_not_be_determined.8737d3"))
     const validTargets = action.kind === 'trash-service-directory'
       ? action.targets.includes(action.directoryTarget) &&
         isAllowedUserSelectedServiceDirectory(action.directoryTarget, os.homedir()) &&
@@ -1115,11 +1068,11 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       action.serviceTargets.some((target) => !action.targets.includes(target)) ||
       !validTargets
     ) {
-      throw new Error(mainText('清理目标未通过本地安全校验，请重新扫描', 'The cleanup target did not pass local safety checks. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_cleanup_target_did_not_pass_local_safety_che.216d67"))
     }
 
     if (action.targets.some((target) => !existsSync(target))) {
-      throw new Error(mainText('清理目标在扫描后发生变化，请重新扫描', 'The cleanup target changed after the scan. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_cleanup_target_changed_after_the_scan_scan_a.781143"))
     }
 
     if (action.requiresAdmin) {
@@ -1136,7 +1089,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     for (const target of action.targets) {
       await shell.trashItem(target)
       if (existsSync(target)) {
-        throw new Error(mainText('清理目标仍在原位置，请重新扫描', 'A cleanup target is still in its original location. Scan again.'))
+        throw new Error(translate(appSettings.language, "runtime.a_cleanup_target_is_still_in_its_original_locati.a2feb6"))
       }
     }
     return
@@ -1150,7 +1103,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       !action.removableVersions.length ||
       action.removableVersions.some((version) => !isSafeBrewVersion(version))
     ) {
-      throw new Error(mainText('Homebrew 清理目标无效，请重新扫描', 'The Homebrew cleanup target is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_homebrew_cleanup_target_is_invalid_scan_agai.81cf1f"))
     }
 
     const commandOptions = {
@@ -1164,7 +1117,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
     )
     const currentFormulaRoot = String(cellarOutput).trim()
     if (path.resolve(currentFormulaRoot) !== path.resolve(action.formulaRoot)) {
-      throw new Error(mainText('Homebrew 目录在扫描后发生变化，请重新扫描', 'The Homebrew directory changed after the scan. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_homebrew_directory_changed_after_the_scan_sc.312662"))
     }
 
     const { stdout, stderr } = await execFileAsync(
@@ -1180,7 +1133,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       )
     )
     if (action.removableVersions.some((version) => !stillRemovable.has(version))) {
-      throw new Error(mainText('Homebrew 的可清理版本已经变化，请重新扫描', 'Homebrew cleanup candidates changed after the scan. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.homebrew_cleanup_candidates_changed_after_the_sc.39246c"))
     }
 
     await execFileAsync(brew, ['cleanup', action.target], commandOptions)
@@ -1188,10 +1141,7 @@ async function executeRegisteredAction(action: RegisteredAction): Promise<void> 
       existsSync(path.join(action.formulaRoot, version))
     )
     if (remaining.length) {
-      throw new Error(mainText(
-        `Homebrew 未移除版本 ${remaining.join(', ')}，未将本次操作标记为完成`,
-        `Homebrew did not remove ${remaining.join(', ')}. This action was not marked complete.`
-      ))
+      throw new Error(translate(appSettings.language, "runtime.homebrew_did_not_remove_this_action_was_not_mark.20c7e5", { p0: remaining.join(', ') }))
     }
     return
   }
@@ -1246,7 +1196,7 @@ async function executeTerminalFixBatchClaimed(
       return {
         operationId: id,
         kind: registeredTerminalFixes.get(id)?.kind ?? 'expired-terminal-fix',
-        title: finding ? `${finding.title} · ${finding.fix!.label}` : mainText('已过期的终端优化', 'Expired terminal optimization'),
+        title: finding ? `${finding.title} · ${finding.fix!.label}` : translate(appSettings.language, "runtime.expired_terminal_optimization.9ac4fc"),
         reversible: true,
         estimatedBytes: null,
         recoveryMode: 'backup' as const
@@ -1263,7 +1213,7 @@ async function executeTerminalFixBatchClaimed(
       const result = {
         id,
         ok: false,
-        message: mainText('优化操作已过期，请重新扫描', 'This optimization has expired. Scan again.')
+        message: translate(appSettings.language, "runtime.this_optimization_has_expired_scan_again.9a159f")
       }
       results.push(result)
       const record = ledgerOperations.get(id)
@@ -1288,10 +1238,7 @@ async function executeTerminalFixBatchClaimed(
         const result = {
           id: item.id,
           ok: true,
-          message: mainText(
-            `已自动优化，原配置备份在 ${mainDisplayPath(backup.backup)}`,
-            `Optimized automatically. The original configuration is backed up at ${mainDisplayPath(backup.backup)}.`
-          )
+          message: translate(appSettings.language, "runtime.optimized_automatically_the_original_configurati.36512a", { p0: mainDisplayPath(backup.backup) })
         }
         results.push(result)
         const record = ledgerOperations.get(item.id)
@@ -1307,7 +1254,7 @@ async function executeTerminalFixBatchClaimed(
     } catch (error) {
       const message = error instanceof Error
         ? error.message
-        : mainText('自动优化失败', 'Automatic optimization failed.')
+        : translate(appSettings.language, "runtime.automatic_optimization_failed.22ec2b")
       for (const item of group) {
         results.push({ id: item.id, ok: false, message })
         const record = ledgerOperations.get(item.id)
@@ -1331,11 +1278,11 @@ async function undoLastTerminalFixes(): Promise<ActionResult[]> {
   const maintenanceRun = backups.length ? agentStore!.createMaintenanceRun({
     source: 'undo',
     scanId: currentScanResult?.scanId ?? null,
-    title: mainText('恢复终端配置', 'Restore terminal configuration'),
+    title: translate(appSettings.language, "runtime.restore_terminal_configuration.719730"),
     operations: backups.map(([target]) => ({
       operationId: target,
       kind: 'restore-terminal-backup',
-      title: mainText(`恢复 ${mainDisplayPath(target)}`, `Restore ${mainDisplayPath(target)}`),
+      title: translate(appSettings.language, "runtime.restore.6413db", { p0: mainDisplayPath(target) }),
       reversible: false,
       recoveryMode: 'none'
     }))
@@ -1350,10 +1297,7 @@ async function undoLastTerminalFixes(): Promise<ActionResult[]> {
       results.push({
         id: target,
         ok: true,
-        message: mainText(
-          `已恢复 ${mainDisplayPath(target)}`,
-          `Restored ${mainDisplayPath(target)}.`
-        )
+        message: translate(appSettings.language, "runtime.restored.d361b4", { p0: mainDisplayPath(target) })
       })
       const record = ledgerOperations.get(target)
       if (record) agentStore!.completeMaintenanceOperation(record.id, {
@@ -1366,7 +1310,7 @@ async function undoLastTerminalFixes(): Promise<ActionResult[]> {
         ok: false,
         message: error instanceof Error
           ? error.message
-          : mainText('无法恢复终端配置', 'The terminal configuration could not be restored.')
+          : translate(appSettings.language, "runtime.the_terminal_configuration_could_not_be_restored.e919d6")
       }
       results.push(result)
       const record = ledgerOperations.get(target)
@@ -1386,7 +1330,7 @@ async function executeActionBatchClaimed(
   options: MaintenanceExecutionOptions = defaultMaintenanceOptions('direct')
 ): Promise<ActionResult[]> {
   if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || id.length > 100)) {
-    throw new Error(mainText('操作请求无效', 'The action request is invalid.'))
+    throw new Error(translate(appSettings.language, "runtime.the_action_request_is_invalid.ee6b31"))
   }
   const uniqueIds = [...new Set(ids)].slice(0, 100)
   const results: ActionResult[] = []
@@ -1406,7 +1350,7 @@ async function executeActionBatchClaimed(
       const result = {
         id,
         ok: false,
-        message: mainText('操作已过期，请重新扫描', 'This action has expired. Scan again.')
+        message: translate(appSettings.language, "runtime.this_action_has_expired_scan_again.bb0439")
       }
       results.push(result)
       const record = ledgerOperations.get(id)
@@ -1421,7 +1365,7 @@ async function executeActionBatchClaimed(
       await executeRegisteredAction(action)
       updateRegisteredActionsAfterExecution(action)
       registeredActions.delete(id)
-      const result = { id, ok: true, message: mainText('操作完成', 'Action completed') }
+      const result = { id, ok: true, message: translate(appSettings.language, "message.success") }
       results.push(result)
       const record = ledgerOperations.get(id)
       if (record) agentStore!.completeMaintenanceOperation(record.id, {
@@ -1435,7 +1379,7 @@ async function executeActionBatchClaimed(
       const result = {
         id,
         ok: false,
-        message: error instanceof Error ? error.message : mainText('操作失败', 'Action failed')
+        message: error instanceof Error ? error.message : translate(appSettings.language, "runtime.action_failed.44c2d1")
       }
       results.push(result)
       const record = ledgerOperations.get(id)
@@ -1454,7 +1398,7 @@ async function performScan(
   language: AppLanguage,
   onProgress?: (progress: ScanProgress) => void
 ): Promise<ScanResult> {
-  if (scanInProgress) throw new Error(mainText('扫描正在进行中', 'A scan is already in progress.'))
+  if (scanInProgress) throw new Error(translate(appSettings.language, "runtime.a_scan_is_already_in_progress.3c8523"))
   scanInProgress = true
   try {
     const scannedBundle = reconcileScanCapabilities(
@@ -1560,7 +1504,7 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle('diskcollie:open-application', async (_event, id: string) => {
     if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('应用入口无效，请重新扫描', 'The application is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_application_is_invalid_scan_again.ef5fc5"))
     }
     const application = currentScanResult?.applications.find((item) => item.id === id)
     const target = application ? registeredRevealTargets.get(id) : null
@@ -1571,16 +1515,16 @@ app.whenReady().then(async () => {
       !existsSync(target) ||
       !lstatSync(target).isDirectory()
     ) {
-      throw new Error(mainText('应用已经不存在，请重新扫描', 'The application no longer exists. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_application_no_longer_exists_scan_again.d46c59"))
     }
     const error = await shell.openPath(target)
     if (error) {
-      throw new Error(mainText(`无法打开应用：${error}`, `Could not open the application: ${error}`))
+      throw new Error(translate(appSettings.language, "runtime.could_not_open_the_application.76caa9", { p0: error }))
     }
   })
   ipcMain.handle('diskcollie:update-application', async (_event, id: string): Promise<ApplicationUpdateResult> => {
     if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('应用入口无效，请重新扫描', 'The application is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_application_is_invalid_scan_again.ef5fc5"))
     }
     const application = currentScanResult?.applications.find((item) => item.id === id)
     const brew = homebrewExecutable()
@@ -1588,13 +1532,13 @@ app.whenReady().then(async () => {
     const token = application?.updateToken
     const target = application ? registeredRevealTargets.get(id) : null
     if (!application?.updateAvailable || !application.updateSource || !token) {
-      throw new Error(mainText('这个应用没有可执行的更新来源，请先重新扫描', 'This application has no executable update source. Scan again first.'))
+      throw new Error(translate(appSettings.language, "runtime.this_application_has_no_executable_update_source.1a41fa"))
     }
     if (application.updateSource === 'homebrew-cask') {
       if (!/^[A-Za-z0-9@._+/-]+$/.test(token)) {
-        throw new Error(mainText('更新来源无效，已停止操作', 'The update source is invalid, so the operation was stopped.'))
+        throw new Error(translate(appSettings.language, "runtime.the_update_source_is_invalid_so_the_operation_wa.70ed89"))
       }
-      if (!brew) throw new Error(mainText('未找到 Homebrew，请先安装 Homebrew', 'Homebrew is not installed.'))
+      if (!brew) throw new Error(translate(appSettings.language, "runtime.homebrew_is_not_installed.978180"))
       await execFileAsync(brew, ['upgrade', '--cask', token], {
         timeout: 10 * 60_000,
         maxBuffer: 4 * 1024 * 1024,
@@ -1604,7 +1548,7 @@ app.whenReady().then(async () => {
     }
     if (application.updateSource === 'mac-app-store') {
       if (mas && application.updateMode === 'direct') {
-        if (!/^\d+$/.test(token)) throw new Error(mainText('App Store 更新编号无效', 'The App Store update identifier is invalid.'))
+        if (!/^\d+$/.test(token)) throw new Error(translate(appSettings.language, "runtime.the_app_store_update_identifier_is_invalid.f490d3"))
         await execFileAsync(mas, ['upgrade', token], { timeout: 10 * 60_000, maxBuffer: 4 * 1024 * 1024 })
         return { status: 'updated' }
       }
@@ -1612,10 +1556,10 @@ app.whenReady().then(async () => {
       return { status: 'opened', destination: 'app-store' }
     }
     if (!/^https?:\/\//i.test(token)) {
-      throw new Error(mainText('应用更新地址无效', 'The application update URL is invalid.'))
+      throw new Error(translate(appSettings.language, "runtime.the_application_update_url_is_invalid.447b85"))
     }
     if (!target || !existsSync(target)) {
-      throw new Error(mainText('应用已经不存在，请重新扫描', 'The application no longer exists. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_application_no_longer_exists_scan_again.d46c59"))
     }
     if (application.updateUrl) {
       await installSparkleUpdate({ target, downloadUrl: application.updateUrl, expectedVersion: application.latestVersion })
@@ -1628,10 +1572,7 @@ app.whenReady().then(async () => {
     }
     const updaterMenuSelected = await openSparkleUpdater(target)
     if (!updaterMenuSelected) {
-      throw new Error(mainText(
-        '应用已打开。若要自动点击“检查更新”，请在“系统设置 → 隐私与安全性 → 辅助功能”中允许 DiskCollie；此权限仅用于控制更新菜单。',
-        'The application is open. To click “Check for Updates” automatically, allow DiskCollie in System Settings → Privacy & Security → Accessibility. This permission is only used to control the updater menu.'
-      ))
+      throw new Error(translate(appSettings.language, "runtime.the_application_is_open_to_click_check_for_updat.bd4cd3"))
     }
     return { status: 'opened', destination: 'application' }
   })
@@ -1641,7 +1582,7 @@ app.whenReady().then(async () => {
       network: 'x-apple.systempreferences:com.apple.Network-Settings.extension'
     }
     const target = urls[section]
-    if (!target) throw new Error(mainText('系统设置入口无效', 'The System Settings section is invalid.'))
+    if (!target) throw new Error(translate(appSettings.language, "runtime.the_system_settings_section_is_invalid.94a76a"))
     try {
       await shell.openExternal(target)
     } catch {
@@ -1672,7 +1613,7 @@ app.whenReady().then(async () => {
     const directories:string[]=[]
     for(const selectedPath of selected.filePaths){
       const directory=await realpath(selectedPath)
-      if(!(await lstat(directory)).isDirectory())throw new Error(mainText('请选择目录','Choose a folder.'))
+      if(!(await lstat(directory)).isDirectory())throw new Error(translate(appSettings.language, "runtime.choose_a_folder.9ba1d9"))
       directories.push(directory)
     }
     return saveScanDirectories(normalizeScanExcludedDirectories([...appSettings.scanExcludedDirectories,...directories]))
@@ -1736,7 +1677,7 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('diskcollie:disk-usage:scan', async (event) => {
     if (diskUsageScanner) {
-      throw new Error(mainText('磁盘扫描已经在进行中', 'A disk scan is already running.'))
+      throw new Error(translate(appSettings.language, "runtime.a_disk_scan_is_already_running.16748f"))
     }
     const scanner = new DiskUsageScanner()
     diskUsageScanner = scanner
@@ -1758,11 +1699,11 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('diskcollie:disk-usage:reveal', async (_event, id: string) => {
     if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('磁盘项目入口无效，请重新扫描', 'The disk item is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_disk_item_is_invalid_scan_again.e925ca"))
     }
     const target = registeredDiskUsageTargets.get(id)
     if (!target || !existsSync(target)) {
-      throw new Error(mainText('磁盘项目已经不存在，请重新扫描', 'The disk item no longer exists. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_disk_item_no_longer_exists_scan_again.066f41"))
     }
     if (target === diskUsageScanRoot()) {
       const error = await shell.openPath('/')
@@ -1808,38 +1749,38 @@ app.whenReady().then(async () => {
   ipcMain.handle('diskcollie:agent:runs:delete', (_event, runId: string) => {
     const run = agentStore!.getRun(typeof runId === 'string' ? runId : '')
     if (run && ['preparing', 'analyzing', 'plan-ready', 'executing', 'verifying'].includes(run.status)) {
-      throw new Error(mainText('任务仍在运行，完成后才能删除记录', 'The task is still running. Delete it after it finishes.'))
+      throw new Error(translate(appSettings.language, "runtime.the_task_is_still_running_delete_it_after_it_fin.cf37e6"))
     }
     agentStore!.deleteRun(runId)
   })
   ipcMain.handle('diskcollie:agent:runs:delete-many', (_event, runIds: string[]) => {
     if (!Array.isArray(runIds) || runIds.length === 0 || runIds.length > 500) {
-      throw new Error(mainText('请选择有效的任务记录', 'Select valid task history records.'))
+      throw new Error(translate(appSettings.language, "runtime.select_valid_task_history_records.95770c"))
     }
     const uniqueIds = [...new Set(runIds)]
     const runs = uniqueIds.map((id) => agentStore!.getRun(typeof id === 'string' ? id : ''))
     if (runs.some((run) => !run)) {
-      throw new Error(mainText('部分任务记录已经不存在', 'Some task history records no longer exist.'))
+      throw new Error(translate(appSettings.language, "runtime.some_task_history_records_no_longer_exist.462d1c"))
     }
     if (runs.some((run) => run && ['preparing', 'analyzing', 'plan-ready', 'executing', 'verifying'].includes(run.status))) {
-      throw new Error(mainText('所选记录中有任务仍在运行，完成后才能删除', 'A selected task is still running. Delete it after it finishes.'))
+      throw new Error(translate(appSettings.language, "runtime.a_selected_task_is_still_running_delete_it_after.d09097"))
     }
     agentStore!.deleteRuns(uniqueIds)
   })
   ipcMain.handle('diskcollie:maintenance:runs:list', () => agentStore!.listMaintenanceRuns())
   ipcMain.handle('diskcollie:maintenance:runs:delete-many', (_event, runIds: string[]) => {
     if (!Array.isArray(runIds)) {
-      throw new Error(mainText('请选择有效的维护记录', 'Select valid maintenance records.'))
+      throw new Error(translate(appSettings.language, "runtime.select_valid_maintenance_records.224e16"))
     }
     agentStore!.deleteMaintenanceRuns(runIds)
   })
   ipcMain.handle('diskcollie:maintenance:recovery:reveal', async (_event, operationRecordId: string) => {
     if (typeof operationRecordId !== 'string' || operationRecordId.length > 100) {
-      throw new Error(mainText('恢复入口无效', 'The recovery location is invalid.'))
+      throw new Error(translate(appSettings.language, "runtime.the_recovery_location_is_invalid.2dbcef"))
     }
     const recovery = agentStore!.getMaintenanceRecovery(operationRecordId)
     if (!recovery || !existsSync(recovery.reference)) {
-      throw new Error(mainText('恢复位置已经不存在', 'The recovery location no longer exists.'))
+      throw new Error(translate(appSettings.language, "runtime.the_recovery_location_no_longer_exists.a02432"))
     }
     if (recovery.mode === 'trash') {
       const error = await shell.openPath(recovery.reference)
@@ -1853,13 +1794,10 @@ app.whenReady().then(async () => {
       if(!event.sender.isDestroyed())event.sender.send('diskcollie:agent-run-event',agentEvent)
     })
     if (!currentScanResult) {
-      throw new Error(mainText('请先完成一次电脑体检', 'Complete a computer health scan first.'))
+      throw new Error(translate(appSettings.language, "runtime.complete_a_computer_health_scan_first.8c2a07"))
     }
     if (scanInProgress) {
-      throw new Error(mainText(
-        '电脑体检正在进行，请完成后再启动 Agent',
-        'The computer health scan is still running. Start the Agent after it completes.'
-      ))
+      throw new Error(translate(appSettings.language, "runtime.the_computer_health_scan_is_still_running_start_.266541"))
     }
     const processContext = input?.process
       ? await prepareOverviewProcessAgentActions(input.process)
@@ -1877,34 +1815,34 @@ app.whenReady().then(async () => {
   })
   ipcMain.handle('diskcollie:agent:plans:add', async (_event, input: AddAgentPlanItemsInput) => {
     if (!currentScanResult) {
-      throw new Error(mainText('请先完成一次电脑体检', 'Complete a computer health scan first.'))
+      throw new Error(translate(appSettings.language, "runtime.complete_a_computer_health_scan_first.8c2a07"))
     }
     return (await getAgentRuntime()).addPlanItems(input, currentScanResult)
   })
 
   ipcMain.handle('diskcollie:reveal-candidate-location', async (_event, id: string) => {
     if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('目录入口无效，请重新扫描', 'The location is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_location_is_invalid_scan_again.aa2786"))
     }
     const target = registeredRevealTargets.get(id)
     if (!target || !existsSync(target)) {
-      throw new Error(mainText('目录已经不存在，请重新扫描', 'The location no longer exists. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_location_no_longer_exists_scan_again.5274d1"))
     }
     shell.showItemInFolder(target)
   })
 
   ipcMain.handle('diskcollie:reveal-terminal-finding', async (_event, id: string) => {
     if (typeof id !== 'string' || id.length > 100) {
-      throw new Error(mainText('终端诊断入口无效，请重新扫描', 'The terminal diagnostic is invalid. Scan again.'))
+      throw new Error(translate(appSettings.language, "runtime.the_terminal_diagnostic_is_invalid_scan_again.5c249e"))
     }
     const finding = currentScanResult?.terminal.findings.find((item) => item.id === id)
-    if (!finding) throw new Error(mainText('终端诊断已过期，请重新扫描', 'This terminal diagnostic has expired. Scan again.'))
+    if (!finding) throw new Error(translate(appSettings.language, "runtime.this_terminal_diagnostic_has_expired_scan_again.159cd4"))
     shell.showItemInFolder(terminalFindingConfigTarget(finding.source))
   })
 
   ipcMain.handle('diskcollie:run-terminal-fixes', async (_event, ids: string[]) => {
     if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || id.length > 100)) {
-      throw new Error(mainText('终端优化请求无效', 'The terminal optimization request is invalid.'))
+      throw new Error(translate(appSettings.language, "runtime.the_terminal_optimization_request_is_invalid.74f546"))
     }
     return executeTerminalFixBatch(ids)
   })
@@ -1932,7 +1870,7 @@ app.whenReady().then(async () => {
 
     let results: ActionResult[] = []
     try {
-      sendStatus('executing', mainText('正在执行已确认的操作', 'Executing confirmed operations'))
+      sendStatus('executing', translate(appSettings.language, "runtime.executing_confirmed_operations.f018aa"))
       const actionResults = await executeActionBatch(
         selected.filter((item) => item.kind === 'action').map((item) => item.id),
         { source: 'agent', title: run.prompt, agentRunId: run.id }
@@ -1942,7 +1880,7 @@ app.whenReady().then(async () => {
         { source: 'agent', title: run.prompt, agentRunId: run.id }
       )
       results = [...actionResults, ...terminalResult.results]
-      sendStatus('verifying', mainText('正在重新体检并验证结果', 'Scanning again to verify results'))
+      sendStatus('verifying', translate(appSettings.language, "runtime.scanning_again_to_verify_results.2d5402"))
       const scan = await performScan(appSettings.language, (progress) => {
         if (!event.sender.isDestroyed()) event.sender.send('diskcollie:scan-progress', progress)
       })
@@ -1952,7 +1890,7 @@ app.whenReady().then(async () => {
         status: 'completed',
         results: [...combinedResults.values()],
         error: results.some((result) => !result.ok)
-          ? mainText('部分操作未能完成', 'Some operations could not be completed.')
+          ? translate(appSettings.language, "runtime.some_operations_could_not_be_completed.9e6226")
           : null
       })
       if (!event.sender.isDestroyed()) {
@@ -1965,7 +1903,7 @@ app.whenReady().then(async () => {
         results,
         error: error instanceof Error
           ? error.message
-          : mainText('执行后复检失败', 'The post-action verification scan failed.')
+          : translate(appSettings.language, "runtime.the_post_action_verification_scan_failed.a92435")
       })
       if (!event.sender.isDestroyed()) {
         event.sender.send('diskcollie:agent-run-event', { type: 'failed', run: failed })

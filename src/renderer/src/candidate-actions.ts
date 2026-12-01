@@ -1,3 +1,4 @@
+import { translate } from '../../shared/localization'
 import type { AppLanguage } from '../../shared/app-settings'
 import type { CandidateOperation, ScanCandidate } from '../../shared/types'
 
@@ -60,24 +61,16 @@ export function applyCompletedCandidateActions(
     if (startupItemRemoved && !remaining.length) return []
 
     const evidence = startupItemRemoved
-      ? language === 'en-US'
-        ? 'The startup item was removed in this session; the program directory and user data remain.'
-        : '已在本次操作中移除启动项，程序目录和用户数据仍然保留。'
-      : language === 'en-US'
-        ? 'Stopped in this session; the software and its data remain.'
-        : '已在本次操作中停止，软件和数据仍然保留。'
+      ? translate(language, "runtime.the_startup_item_was_removed_in_this_session_the.5c2be0")
+      : translate(language, "runtime.stopped_in_this_session_the_software_and_its_dat.89a4b7")
     return [{
       ...candidate,
       status: startupItemRemoved
-        ? language === 'en-US' ? 'Startup item removed' : '已移除启动项'
-        : language === 'en-US' ? 'Stopped' : '已停止',
+        ? translate(language, "runtime.startup_item_removed.9d1b9a")
+        : translate(language, "runtime.stopped.2dbfa0"),
       description: startupItemRemoved
-        ? language === 'en-US'
-          ? 'The startup item is gone, but the program directory and user data remain. You can still remove the related directory if that option is available.'
-          : '启动项已移除，但程序目录和用户数据仍然保留。如果提供了目录删除选项，可以继续处理。'
-        : language === 'en-US'
-          ? 'The service is stopped. You can still remove the related software if that option is available.'
-          : '服务已停止。如果提供了卸载选项，你仍可以继续删除相关软件。',
+        ? translate(language, "runtime.the_startup_item_is_gone_but_the_program_directo.9fa5ad")
+        : translate(language, "runtime.the_service_is_stopped_you_can_still_remove_the_.ec55e7"),
       evidence: candidate.evidence.includes(evidence)
         ? candidate.evidence
         : [...candidate.evidence, evidence],

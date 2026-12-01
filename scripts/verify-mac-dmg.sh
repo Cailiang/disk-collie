@@ -91,9 +91,9 @@ assert(!entries.some(entry => /\/node_modules\/.*\.(map|ts|cts|mts|mdx)$/.test(e
 assert(!entries.some(entry => /\/node_modules\/(@ai-sdk|ai|zod|smol-toml)\//.test(entry)), 'Bundled main-process dependencies must not ship twice')
 assert(!entries.some(entry => /\/node_modules\/(lucide-react|react|react-dom|react-markdown|remark-breaks|remark-gfm)\//.test(entry)), 'Renderer dependencies must only ship in compiled assets')
 const locales = readdirSync(path.join(app, 'Contents/Frameworks/Electron Framework.framework/Versions/A/Resources')).filter(name => name.endsWith('.lproj')).sort()
-assert(locales.includes('en.lproj') && locales.includes('zh_CN.lproj'), 'Keep working English and Simplified Chinese runtime locales')
+assert(locales.includes('en.lproj') && locales.includes('zh_CN.lproj') && locales.includes('ja.lproj'), 'Keep working English, Simplified Chinese and Japanese runtime locales')
 // Electron now ships grammatical variants alongside each macOS language family.
-assert(locales.every(name => /^(?:en(?:_(?:US|GB))?|zh_CN)(?:_(?:FEMININE|MASCULINE|NEUTER))?\.lproj$/.test(name)), 'Exclude unrelated runtime language families')
+assert(locales.every(name => /^(?:en(?:_(?:US|GB))?|zh_CN|ja)(?:_(?:FEMININE|MASCULINE|NEUTER))?\.lproj$/.test(name)), 'Exclude unrelated runtime language families')
 console.log('Verified lean application payload and runtime locales')
 NODE
 

@@ -1,3 +1,4 @@
+import { localizeText, translate } from '../../../shared/localization'
 import type { AppLanguage } from '../../../shared/app-settings'
 import type { AgentRunStatus } from '../../../shared/agent-types'
 
@@ -18,10 +19,17 @@ export function formatStorageBytes(bytes: number): string {
 }
 
 export function relativeDate(value: string | null, language: AppLanguage): string {
-  if (!value) return language === 'zh-CN' ? '无使用记录' : 'No usage record'
+  if (!value) return translate(language, "runtime.no_usage_record.ce3fd0")
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return language === 'zh-CN' ? '无使用记录' : 'No usage record'
+  if (Number.isNaN(date.getTime())) return translate(language, "runtime.no_usage_record.ce3fd0")
   const days = Math.max(0, Math.floor((Date.now() - date.getTime()) / 86_400_000))
+  if (language === 'ja-JP') {
+    const format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' })
+    if (days < 7) return format.format(-days, 'day')
+    if (days < 30) return format.format(-Math.floor(days / 7), 'week')
+    if (days < 365) return format.format(-Math.floor(days / 30), 'month')
+    return format.format(-Math.floor(days / 365), 'year')
+  }
   if (language === 'zh-CN') {
     if (days === 0) return '今天'
     if (days === 1) return '昨天'
@@ -60,5 +68,5 @@ export function runStatusLabel(status: AgentRunStatus, language: AppLanguage): s
     cancelled: ['已取消', 'Cancelled'],
     failed: ['失败', 'Failed']
   }
-  return labels[status][language === 'zh-CN' ? 0 : 1]
+  return localizeText(language, labels[status][0], labels[status][1])
 }

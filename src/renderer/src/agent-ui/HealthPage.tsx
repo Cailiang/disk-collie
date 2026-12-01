@@ -338,18 +338,8 @@ export function HealthPage({
         <div>
           <h1>{standaloneTerminal ? text("legacy.terminal_startup.54e632") : text("legacy.cleanup.6f8a1f")}</h1>
           <span className="page-command-summary">{result
-            ? text(
-                standaloneTerminal
-                  ? `最后检查 ${formatDateTime(result.completedAt, language)} · ${terminalSelectable.length} 项可优化`
-                  : `最后扫描 ${formatDateTime(result.completedAt, language)} · ${exactRuleCount} 项确定性结果`,
-                standaloneTerminal
-                  ? `Last checked ${formatDateTime(result.completedAt, language)} · ${terminalSelectable.length} optimizations available`
-                  : `Last scanned ${formatDateTime(result.completedAt, language)} · ${exactRuleCount} deterministic findings`
-              )
-            : text(
-                standaloneTerminal ? '检查 shell 启动配置和 PATH，找出可以安全优化的启动项' : '运行本机规则扫描，查找可以稳定重建的缓存与临时文件',
-                standaloneTerminal ? 'Inspect shell startup configuration and PATH for safe optimizations' : 'Run local rules to find caches and temporary files that can be reliably rebuilt'
-              )}</span>
+            ? text(standaloneTerminal ? 'terminal.lastChecked' : 'cleanup.lastScanned', { date: formatDateTime(result.completedAt, language), count: standaloneTerminal ? terminalSelectable.length : exactRuleCount })
+            : text(standaloneTerminal ? 'terminal.scanDescription' : 'cleanup.scanDescription')}</span>
         </div>
         <button type="button" className="secondary-button cleanup-scan-button" onClick={onScan} disabled={scanBusy}>
           {scanBusy ? <LoaderCircle className="spinner" size={16} /> : <RefreshCw size={16} />}

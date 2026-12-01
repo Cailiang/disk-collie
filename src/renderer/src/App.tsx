@@ -1,3 +1,4 @@
+import { translate } from '../../shared/localization'
 import {MessageProvider,useMessages} from './Messages'
 import type { StorageView } from './StorageWorkspace'
 import { HomeWorkspace as HomeWorkspaceContent } from './HomeWorkspace'
@@ -127,26 +128,22 @@ function demoOperationCopy(
   fallbackConsequence: string
 ): { label: string; consequence: string } {
   if (kind === 'terminate-process') {
-    return language === 'en-US'
-      ? { label: 'Quit process', consequence: 'Send SIGTERM and allow the process to clean up and exit.' }
-      : { label: '退出进程', consequence: '发送 SIGTERM，让进程自行清理后退出。' }
+    return { label: translate(language, "legacy.quit_process.3b2954"), consequence: translate(language, "runtime.send_sigterm_and_allow_the_process_to_clean_up_a.dd8fe2") }
   }
   if (kind === 'terminate-process-force') {
-    return language === 'en-US'
-      ? { label: 'Force quit process', consequence: 'Send SIGKILL; unsaved data may be lost.' }
-      : { label: '强制退出进程', consequence: '发送 SIGKILL，未保存的数据可能丢失。' }
+    return { label: translate(language, "runtime.force_quit_process.32c0a2"), consequence: translate(language, "runtime.send_sigkill_unsaved_data_may_be_lost.2c5c36") }
   }
-  if (language !== 'en-US') return { label: fallbackLabel, consequence: fallbackConsequence }
+  if (language === 'zh-CN') return { label: fallbackLabel, consequence: fallbackConsequence }
   if (kind.startsWith('stop-')) {
-    return { label: 'Stop service', consequence: 'Stop the registered background service.' }
+    return { label: translate(language, 'runtime.stop_service.4b9075'), consequence: translate(language, 'demo.action.stop') }
   }
   if (kind === 'trash' || kind === 'trash-home-artifact' || kind === 'trash-project-artifact') {
-    return { label: 'Move to Trash', consequence: 'Move the registered item to the Trash.' }
+    return { label: translate(language, 'common.trash'), consequence: translate(language, 'demo.action.trash') }
   }
   if (kind === 'brew-cleanup') {
-    return { label: 'Clean old versions', consequence: 'Remove old versions registered by Homebrew.' }
+    return { label: translate(language, 'runtime.clean_old_versions.aae9bd'), consequence: translate(language, 'demo.action.brew') }
   }
-  return { label: 'Clean permanently', consequence: 'Remove the registered rebuildable content.' }
+  return { label: translate(language, 'runtime.clean_permanently.fba2b0'), consequence: translate(language, 'demo.action.delete') }
 }
 
 function demoProcessResult(process: AgentProcessContext, language: AppSettings['language']): AgentProcessResultItem {
@@ -218,12 +215,10 @@ function demoPresentation(
   if (process) {
     const item = demoProcessResult(process, language)
     return {
-      summary: language === 'en-US'
-        ? `I found the focused process ${process.name} (PID ${process.pid}). Its registered quit actions are shown below.`
-        : `已定位到进程 ${process.name}（PID ${process.pid}），下面展示可执行的退出操作。`,
+      summary: translate(language, "runtime.i_found_the_focused_process_pid_its_registered_q.afba3a", { p0: process.name, p1: process.pid }),
       sections: [{
         kind: 'processes',
-        title: language === 'en-US' ? 'Process' : '进程',
+        title: translate(language, "legacy.process.17f9ae"),
         items: [item]
       }]
     }
@@ -260,27 +255,19 @@ function demoPresentation(
       unused: item.unused,
       operation: item.action ? {
         id: item.action.id,
-        label: language === 'en-US' ? 'Uninstall' : item.action.label,
-        consequence: language === 'en-US'
-          ? 'Move the application bundle to the Trash after confirmation.'
-          : item.action.consequence,
+        label: translate(language, 'runtime.uninstall.3eb038'),
+        consequence: translate(language, 'runtime.the_app_bundle_will_move_to_the_trash_its_docume.ddd53f'),
         reversible: item.action.reversible,
         estimatedBytes: item.action.estimatedBytes ?? item.sizeBytes
       } : null
     }))
     return {
-      summary: language === 'en-US'
-        ? directApplication
-          ? `I found the exact application ${directApplication.name}. Its verified local metadata and available actions are shown below.`
-          : 'I found applications that have not been used for three months. You can open one to review it or add its uninstall action to the confirmation plan.'
-        : directApplication
-          ? `已定位到 ${directApplication.name}，下面展示它经过核对的本机信息和可用操作。`
-          : '我找到了超过 3 个月未使用的应用。你可以先打开核对，或把卸载操作加入右侧确认计划。',
+      summary: (directApplication ? translate(language, "runtime.i_found_the_exact_application_its_verified_local.f7c1a9", { p0: directApplication.name }) : translate(language, "runtime.i_found_applications_that_have_not_been_used_for.9186ba")),
       sections: [{
         kind: 'applications',
         title: directApplication
-          ? language === 'en-US' ? 'Application analysis' : '应用分析'
-          : language === 'en-US' ? 'Unused applications' : '长期未使用的应用',
+          ? translate(language, "legacy.application_analysis.4683fa")
+          : translate(language, "runtime.unused_applications.173958"),
         items: applications
       }]
     }
@@ -321,16 +308,14 @@ function demoPresentation(
   return {
     summary: matchingCandidate
       ? matchingCandidate.description
-      : language === 'en-US'
-        ? 'Inspection complete. Review the relevant items below and add only the actions you want to the confirmation plan.'
-        : '检查完成。请核对下面的相关项目，只把需要处理的操作加入确认计划。',
+      : translate(language, "runtime.inspection_complete_review_the_relevant_items_be.61151f"),
     sections: [{
       kind,
       title: matchingCandidate
-        ? language === 'en-US' ? 'Identified item' : '项目识别'
+        ? translate(language, "runtime.identified_item.a32d21")
         : serviceTask
-          ? language === 'en-US' ? 'Background services' : '后台服务'
-          : language === 'en-US' ? 'Reclaimable storage' : '可清理的存储空间',
+          ? translate(language, "legacy.background_services.69bf02")
+          : translate(language, "runtime.reclaimable_storage.53c215"),
       items: candidates
     }]
   }
@@ -514,7 +499,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     } catch (error) {
       setOverviewError(error instanceof Error
         ? error.message
-        : settings.language === 'en-US' ? 'Could not refresh system status.' : '无法刷新系统状态')
+        : translate(settings.language, "runtime.could_not_refresh_system_status.84c7d0"))
     } finally {
       overviewRequestInFlight.current = false
     }
@@ -570,7 +555,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     } catch (error) {
       const message = error instanceof Error
         ? error.message
-        : (languageOverride ?? settings.language) === 'en-US' ? 'Computer health scan failed.' : '电脑体检失败'
+        : translate((languageOverride ?? settings.language), "runtime.computer_health_scan_failed.913a5f")
       setScanError(message)
       setToast(message)
       return null
@@ -627,7 +612,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       if (event.run.id === activeRunId.current) {
         setActiveRun(event.run)
         setRunStatusMessage(event.type === 'failed'
-          ? event.run.error ?? (event.run.language === 'en-US' ? 'Task failed' : '任务失败')
+          ? event.run.error ?? (translate(event.run.language, "runtime.task_failed.dad63f"))
           : '')
         setSelectedPlanIds(new Set())
       }
@@ -643,9 +628,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
               const result = event.run.results.find((candidate) => candidate.id === item.id)
               return result ? { ...item, status: result.ok ? 'completed' as const : 'failed' as const, message: result.message } : item
             }),
-            detail: event.run.error ?? (event.run.language === 'en-US'
-              ? 'Verification finished.'
-              : '复检已经完成。')
+            detail: event.run.error ?? (translate(event.run.language, "runtime.verification_finished.acaaa5"))
           }
         : current)
     })
@@ -671,7 +654,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       inaccessibleEntries: 0,
       currentLocation: '/',
       elapsedMs: 0,
-      message: settings.language === 'en-US' ? 'Scanning the disk asynchronously' : '正在异步扫描磁盘'
+      message: translate(settings.language, "legacy.scanning_the_disk_asynchronously.1f77d5")
     })
     try {
       const next = window.diskCollie
@@ -686,7 +669,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       if (!diskUsageCancelRequested.current) {
         setDiskUsageError(error instanceof Error
           ? error.message
-          : settings.language === 'en-US' ? 'Disk scan failed.' : '磁盘扫描失败')
+          : translate(settings.language, "runtime.disk_scan_failed.a05d86"))
       }
     } finally {
       setDiskUsageBusy(false)
@@ -809,24 +792,21 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   }
 
   const startAgentRun = (prompt: string, options: { isolated?: boolean; origin?: AgentOrigin; diskUsageNodeId?: string; process?: AgentProcessContext } = {}): void => {
-    const uiText = (chinese: string, english: string): string => (
-      settings.language === 'en-US' ? english : chinese
-    )
     const activeResult = resultRef.current
     if (!activeResult) {
-      setToast(uiText('请先完成一次电脑体检', 'Complete a computer health scan first.'))
+      setToast(translate(settings.language, "runtime.complete_a_computer_health_scan_first.8c2a07"))
       return
     }
     if (!defaultProvider) {
       setView('settings')
-      setToast(uiText('请先配置模型供应商', 'Configure a model provider first.'))
+      setToast(translate(settings.language, "runtime.configure_a_model_provider_first.ddbcb6"))
       return
     }
     if (options.origin) setAgentOrigin(options.origin)
     const startToken = latestAgentStartToken.current + 1
     latestAgentStartToken.current = startToken
     setView('agent')
-    setRunStatusMessage(uiText('正在准备设备信息', 'Preparing device information'))
+    setRunStatusMessage(translate(settings.language, "runtime.preparing_device_information.da4cee"))
     setSelectedPlanIds(new Set())
 
     if (!window.diskCollie) {
@@ -871,7 +851,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
           setActiveRun(completed)
           activeRunId.current = completed.id
           setSelectedPlanIds(new Set(plan.map((item) => item.id)))
-          setRunStatusMessage(uiText('处理计划已经准备好', 'The action plan is ready'))
+          setRunStatusMessage(translate(settings.language, "runtime.the_action_plan_is_ready.5ecff1"))
         }
       }, 900)
       return
@@ -894,7 +874,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       }
     }).catch((error) => setToast(error instanceof Error
       ? error.message
-      : uiText('无法启动 Agent', 'Could not start the Agent.')))
+      : translate(settings.language, "runtime.could_not_start_the_agent.a10693")))
   }
 
   const submitAdvisor=async(prompt:string):Promise<boolean>=>{
@@ -952,10 +932,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const terminateOverviewProcess = useCallback(async (process: OverviewProcess, force: boolean): Promise<boolean> => {
     try {
       if (window.diskCollie) await window.diskCollie.terminateOverviewProcess({ pid: process.pid, force })
-      setToast(appText(
-        force ? `已强制退出 ${process.name}` : `已请求退出 ${process.name}`,
-        force ? `${process.name} was force quit` : `Quit requested for ${process.name}`
-      ))
+      setToast(appText(force ? 'process.forceQuitDone' : 'process.quitRequested', { name: process.name }))
       await refreshOverview()
       return true
     } catch (error) {
@@ -986,9 +963,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       progress: 8,
       itemIds,
       items: pendingExecutionItems(itemLabels),
-      detail: settings.language === 'en-US'
-        ? 'Running the actions you confirmed.'
-        : '正在执行你已经确认的操作。',
+      detail: translate(settings.language, "runtime.running_the_actions_you_confirmed.0d03ad"),
       runId
     })
     await waitForNextPaint()
@@ -999,9 +974,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
           ...current,
           phase: 'verifying',
           progress: 44,
-          detail: settings.language === 'en-US'
-            ? 'Scanning again to verify the results.'
-            : '正在重新体检并验证结果。'
+          detail: translate(settings.language, "runtime.scanning_again_to_verify_the_results.758a4f")
         } : current)
         await new Promise<void>((resolve) => window.setTimeout(resolve, 520))
         const completed: AgentRunRecord = {
@@ -1010,7 +983,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
           results: [...selectedPlanIds].map((id) => ({
             id,
             ok: true,
-            message: settings.language === 'en-US' ? 'Operation completed' : '操作完成'
+            message: translate(settings.language, "legacy.operation_completed.4a9496")
           })),
           updatedAt: new Date().toISOString()
         }
@@ -1025,14 +998,10 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
           progress: 100,
           itemIds,
           items: itemLabels.map((item) => ({ ...item, status: 'completed' as const })),
-          detail: settings.language === 'en-US'
-            ? 'The actions completed and verification passed.'
-            : '操作已经完成，复检结果正常。',
+          detail: translate(settings.language, "runtime.the_actions_completed_and_verification_passed.92415f"),
           runId
         })
-        setToast(settings.language === 'en-US'
-          ? 'The plan completed and the computer was scanned again.'
-          : '计划执行完成并已重新体检')
+        setToast(translate(settings.language, "runtime.the_plan_completed_and_the_computer_was_scanned_.38b572"))
         return
       }
       const executed = await window.diskCollie.executeAgentPlan({
@@ -1056,18 +1025,14 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
           const result = selectedResults.find((candidate) => candidate.id === item.id)
           return { ...item, status: result?.ok ? 'completed' as const : 'failed' as const, message: result?.message }
         }),
-        detail: executed.run.error ?? (settings.language === 'en-US'
-          ? 'The actions completed and verification passed.'
-          : '操作已经完成，复检结果正常。'),
+        detail: executed.run.error ?? (translate(settings.language, "runtime.the_actions_completed_and_verification_passed.92415f")),
         runId
       })
-      setToast(executed.run.error ?? (settings.language === 'en-US'
-        ? 'The plan completed and the computer was scanned again.'
-        : '计划执行完成并已重新体检'))
+      setToast(executed.run.error ?? (translate(settings.language, "runtime.the_plan_completed_and_the_computer_was_scanned_.38b572")))
     } catch (error) {
       const message = error instanceof Error
         ? error.message
-        : settings.language === 'en-US' ? 'The action plan failed.' : '处理计划执行失败'
+        : translate(settings.language, "runtime.the_action_plan_failed.f047c5")
       setExecutionState((current) => current?.runId === runId ? {
         ...current,
         phase: 'failed',
@@ -1246,24 +1211,10 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
               }
             })()
           : undefined,
-        detail: failure?.message ?? appText(
-          action.verificationMode === 'local'
-            ? `“${action.label}”已完成，当前列表已经更新。`
-            : `“${action.label}”已完成，复检结果正常。`,
-          action.verificationMode === 'local'
-            ? `"${action.label}" completed and the current list was updated.`
-            : `"${action.label}" completed and verification passed.`
-        )
+        detail: failure?.message ?? appText(action.verificationMode === 'local' ? 'execution.listUpdated' : 'execution.verificationPassed', { label: action.label })
       })
       if (!failure) {
-        setToast(appText(
-          action.verificationMode === 'local'
-            ? `“${action.subject}”已处理并从列表移除`
-            : `“${action.subject}”处理完成`,
-          action.verificationMode === 'local'
-            ? `"${action.subject}" was processed and removed from the list.`
-            : `"${action.subject}" completed.`
-        ))
+        setToast(appText(action.verificationMode === 'local' ? 'execution.itemRemoved' : 'execution.itemCompleted', { subject: action.subject }))
       }
     } catch (error) {
       const message = error instanceof Error
@@ -1335,7 +1286,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
     setActiveRun(cancelled)
     setRuns((current) => [cancelled, ...current.filter((run) => run.id !== cancelled.id)])
     setSelectedPlanIds(new Set())
-    setRunStatusMessage(settings.language === 'en-US' ? 'Plan cancelled' : '计划已取消')
+    setRunStatusMessage(translate(settings.language, "runtime.plan_cancelled.38fbf9"))
   }
 
   const addAgentPlanItem = async (id: string): Promise<void> => {
@@ -1352,7 +1303,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       } else {
         const item = demoPlanItemFromPresentation(activeRun, id) ??
           (result ? demoPlan(result, settings.language).find((candidate) => candidate.id === id) : null)
-        if (!item) throw new Error(settings.language === 'en-US' ? 'The action is no longer available.' : '操作已经失效')
+        if (!item) throw new Error(translate(settings.language, "runtime.the_action_is_no_longer_available.d0dcee"))
         updated = {
           ...activeRun,
           status: 'awaiting-confirmation',
@@ -1366,11 +1317,11 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       setSelectedPlanIds(wasFinished
         ? new Set([id])
         : new Set(updated.plan.filter((item) => !completedIds.has(item.id)).map((item) => item.id)))
-      setRunStatusMessage(settings.language === 'en-US' ? 'Added to the confirmation plan' : '已加入确认计划')
+      setRunStatusMessage(translate(settings.language, "runtime.added_to_the_confirmation_plan.123633"))
     } catch (error) {
       setToast(error instanceof Error
         ? error.message
-        : settings.language === 'en-US' ? 'Could not add the action to the plan.' : '无法加入处理计划')
+        : translate(settings.language, "runtime.could_not_add_the_action_to_the_plan.2b32f3"))
     } finally {
       setAddingOperationId(null)
     }
@@ -1858,9 +1809,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const openAgentApplication = (id: string): void => {
     const application = result?.applications.find((item) => item.id === id)
     if (!application) {
-      setToast(settings.language === 'en-US'
-        ? 'The application is no longer available. Scan again.'
-        : '应用已经不存在，请重新体检')
+      setToast(translate(settings.language, "runtime.the_application_is_no_longer_available_scan_agai.6b7053"))
       return
     }
     void openApplication(application)

@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../../../shared/app-settings'
+import { translate } from '../../../shared/localization'
 import {
   ChevronRight,
   File,
@@ -21,16 +23,14 @@ import type {
 import { useI18n } from '../i18n'
 import { formatBytes } from './utils'
 
-function elapsedLabel(milliseconds: number, language: 'zh-CN' | 'en-US'): string {
+function elapsedLabel(milliseconds: number, language: AppLanguage): string {
   const seconds = Math.max(1, Math.round(milliseconds / 1000))
-  return language === 'en-US' ? `${seconds}s elapsed` : `已用 ${seconds} 秒`
+  return translate(language, "legacy.s_elapsed.59dc02", { p0: seconds })
 }
 
-function childLabel(node: DiskUsageNode, language: 'zh-CN' | 'en-US'): string {
-  if (node.kind === 'file') return language === 'en-US' ? 'File' : '文件'
-  return language === 'en-US'
-    ? `${node.childCount} visible ${node.childCount === 1 ? 'item' : 'items'}`
-    : `${node.childCount} 个可见项目`
+function childLabel(node: DiskUsageNode, language: AppLanguage): string {
+  if (node.kind === 'file') return translate(language, "file.regular")
+  return translate(language, 'disk.visibleItems', { count: node.childCount })
 }
 
 function canTrashNode(node: DiskUsageNode): boolean {

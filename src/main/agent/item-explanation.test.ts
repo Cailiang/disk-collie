@@ -11,6 +11,15 @@ let directory:string,store:AgentStore,runtime:LocalAgentRuntime
 beforeEach(()=>{directory=mkdtempSync(path.join(os.tmpdir(),'diskcollie-item-ai-'));store=new AgentStore(directory);store.saveProvider({name:'Owned provider',type:'openai-compatible',baseUrl:'http://127.0.0.1:9/v1',model:'owned-model',apiKey:'owned-test-secret'});runtime=new LocalAgentRuntime(store);state.options=[];state.requests=[];state.reply=async()=>({text:'The Unarchiver is an archive extraction application.'})})
 afterEach(()=>{store.close();rmSync(directory,{recursive:true,force:true})})
 describe('item explanation without a computer health scan',()=>{
+  it('instructs the model to answer in Japanese and emits localized progress',async()=>{
+    const events:AgentRunEvent[]=[]
+    state.reply=async()=>({text:'このアプリはアーカイブを展開します。'})
+    const initial=runtime.startExplanation({prompt:'Explain The Unarchiver'},'ja-JP',event=>events.push(event))
+    await vi.waitFor(()=>expect(store.getRun(initial.id)?.status).toBe('completed'))
+    expect(state.options[0].instructions).toContain('日本語で回答してください。')
+    expect(events[0]).toMatchObject({type:'status',message:'選択した項目を解説中'})
+    expect(store.getRun(initial.id)).toMatchObject({language:'ja-JP',response:'このアプリはアーカイブを展開します。',plan:[]})
+  })
   it('completes and persists a scoped application explanation with no tools or executable plan',async()=>{
     const events:AgentRunEvent[]=[]
     const initial=runtime.startExplanation({prompt:'Explain The Unarchiver, version 4.3, path /Applications/The Unarchiver.app'},'en-US',event=>events.push(event))

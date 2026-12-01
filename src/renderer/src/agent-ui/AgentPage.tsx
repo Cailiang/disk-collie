@@ -194,7 +194,7 @@ export function AgentPage({
         {workspaceRuns.length > 1 && (
           <div className="agent-task-switcher" aria-label={text("legacy.analysis_tasks.e6adbe")}>
             <strong>{busyWorkspaceCount
-              ? text(`正在处理 ${busyWorkspaceCount} 项任务`, `${busyWorkspaceCount} ${busyWorkspaceCount === 1 ? 'task' : 'tasks'} running`)
+              ? text(busyWorkspaceCount === 1 ? 'agent.taskRunning' : 'agent.tasksRunning', { count: busyWorkspaceCount })
               : text("legacy.recent_tasks.e92f2a", { p0: workspaceRuns.length })}</strong>
             <div className="agent-task-list">
               {workspaceRuns.map((workspaceRun) => {

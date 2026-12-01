@@ -210,7 +210,7 @@ export function ExecutionProgressDialog({
             <small>{text("legacy.current_stage.48e735")}</small>
             <strong>{stage}</strong>
             <span>{phase === 'executing'
-              ? text(`正在处理 ${itemCount} 项已确认操作`, `Running ${itemCount} confirmed ${itemCount === 1 ? 'action' : 'actions'}`)
+              ? text(itemCount === 1 ? 'execution.runningAction' : 'execution.runningActions', { count: itemCount })
               : phase === 'verifying'
                 ? verificationMode === 'local'
                   ? text("legacy.confirming_the_deletion_and_updating_the_c.152bb4")
@@ -367,7 +367,7 @@ export function DeleteHistoryDialog({
   const { text } = useI18n()
   const multiple = runs.length > 1
   return (
-    <DialogFrame title={text(multiple ? `删除 ${runs.length} 条任务记录？` : '删除任务记录？', multiple ? `Delete ${runs.length} task records?` : 'Delete task history?')} description={text("legacy.this_permanently_deletes_the_locally_store.4a4ff4")} busy={busy} onClose={onClose} actions={<><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{text("legacy.cancel.d94a8e")}</button><button type="button" className="danger-button" onClick={onConfirm} disabled={busy}>{busy ? <LoaderCircle className="spinner" size={15} /> : <Trash2 size={15} />}{busy ? text("legacy.deleting.b065ce") : text(multiple ? '全部删除' : '删除记录', multiple ? 'Delete all' : 'Delete history')}</button></>}>
+    <DialogFrame title={text(multiple ? 'history.deleteTasks' : 'history.deleteTask', { count: runs.length })} description={text("legacy.this_permanently_deletes_the_locally_store.4a4ff4")} busy={busy} onClose={onClose} actions={<><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{text("legacy.cancel.d94a8e")}</button><button type="button" className="danger-button" onClick={onConfirm} disabled={busy}>{busy ? <LoaderCircle className="spinner" size={15} /> : <Trash2 size={15} />}{busy ? text("legacy.deleting.b065ce") : text(multiple ? 'history.deleteAll' : 'legacy.delete_history.10cfc7')}</button></>}>
       <div className="dialog-body"><div className="confirm-row"><span><Archive size={13} /></span><div><strong>{multiple ? text("legacy.selected_records.f8c3e4", { p0: runs.length }) : runs[0]?.prompt}</strong><small>{text("legacy.completed_system_changes_are_not_undone.01020b")}</small></div><span className="risk-label review">{text("legacy.permanent.0178ad")}</span></div></div>
     </DialogFrame>
   )
@@ -387,7 +387,7 @@ export function DeleteMaintenanceHistoryDialog({
   const { text } = useI18n()
   const multiple = runs.length > 1
   return (
-    <DialogFrame title={text(multiple ? `删除 ${runs.length} 条维护记录？` : '删除维护记录？', multiple ? `Delete ${runs.length} maintenance records?` : 'Delete maintenance history?')} description={text("legacy.only_local_audit_records_are_deleted_trash.d064b9")} busy={busy} onClose={onClose} actions={<><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{text("legacy.cancel.d94a8e")}</button><button type="button" className="danger-button" onClick={onConfirm} disabled={busy}>{busy ? <LoaderCircle className="spinner" size={15} /> : <Trash2 size={15} />}{busy ? text("legacy.deleting.b065ce") : text("legacy.delete_history.10cfc7")}</button></>}>
+    <DialogFrame title={text(multiple ? 'history.deleteMaintenanceRecords' : 'history.deleteMaintenanceRecord', { count: runs.length })} description={text("legacy.only_local_audit_records_are_deleted_trash.d064b9")} busy={busy} onClose={onClose} actions={<><button type="button" className="secondary-button" onClick={onClose} disabled={busy}>{text("legacy.cancel.d94a8e")}</button><button type="button" className="danger-button" onClick={onConfirm} disabled={busy}>{busy ? <LoaderCircle className="spinner" size={15} /> : <Trash2 size={15} />}{busy ? text("legacy.deleting.b065ce") : text("legacy.delete_history.10cfc7")}</button></>}>
       <div className="dialog-body"><div className="confirm-row"><span><Archive size={13} /></span><div><strong>{multiple ? text("legacy.selected_records.f8c3e4", { p0: runs.length }) : runs[0]?.title}</strong><small>{text("legacy.file_system_targets_and_recovery_materials.03ad7f")}</small></div><span className="risk-label review">{text("legacy.records_only.574712")}</span></div></div>
     </DialogFrame>
   )
