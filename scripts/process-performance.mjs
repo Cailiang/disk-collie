@@ -32,6 +32,8 @@ for (let index = 0; index < repeats; index++) {
   try {
     const startup = path.join(root, 'startup')
     await mkdir(startup)
+    await mkdir(path.join(root, 'profile'))
+    await writeFile(path.join(root, 'profile', 'app-settings.json'), JSON.stringify({language:'zh-CN'}))
     const largeFile = path.join(fixture, 'owned-perf.bin')
     await writeFile(largeFile, Buffer.alloc(12 * 1024 ** 2, 17))
     application = await electron.launch({ executablePath: executable, args: [...(process.env.DISKCOLLIE_PERF_UNPACKAGED ? ['.'] : []), `--user-data-dir=${path.join(root, 'profile')}`], env: { ...process.env, DISKCOLLIE_TEST_RUN: '1', DISKCOLLIE_TEST_STORAGE_ROOT: fixture, DISKCOLLIE_TEST_STARTUP_ROOT: startup } })

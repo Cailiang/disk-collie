@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -42,6 +42,7 @@ export async function verifyTerminalFirstScanUi(browser,baseUrl,viewport,directo
 
 async function verifyTerminalElectron(){
   const profile=mkdtempSync(path.join(tmpdir(),'diskcollie-terminal-regression-'))
+  writeFileSync(path.join(profile,'app-settings.json'),JSON.stringify({language:'zh-CN'}))
   let app
   try{
     const executablePath=process.env.DISKCOLLIE_SMOKE_EXECUTABLE

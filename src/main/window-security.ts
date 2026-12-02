@@ -1,5 +1,5 @@
 import {pathToFileURL} from 'node:url'
-import type {BrowserWindow, IpcMain, IpcMainInvokeEvent, Session} from 'electron'
+import type {BrowserWindow, IpcMain, IpcMainEvent, IpcMainInvokeEvent, Session} from 'electron'
 
 export function trustedRendererUrl(url: string, entry: string, developmentUrl?: string): boolean {
   try {
@@ -21,13 +21,16 @@ export function protectSession(session: Session): void {
   session.setPermissionCheckHandler(() => false)
 }
 
+export function trustedRendererEvent(event: IpcMainEvent | IpcMainInvokeEvent, current: BrowserWindow | null, trusted: (url: string) => boolean): boolean {
+  return !!current && !current.isDestroyed() && event.sender === current.webContents &&
+    !!event.senderFrame && event.senderFrame === current.webContents.mainFrame && trusted(event.senderFrame.url)
+}
+
 /** Wrap registration once, including handlers registered by feature services. */
 export function protectIpc(ipc: IpcMain, window: () => BrowserWindow | null, trusted: (url: string) => boolean): void {
   const handle = ipc.handle.bind(ipc)
   ipc.handle = (channel, listener) => handle(channel, (event: IpcMainInvokeEvent, ...args: any[]) => {
-    const current = window()
-    if (!current || current.isDestroyed() || event.sender !== current.webContents ||
-        !event.senderFrame || event.senderFrame !== current.webContents.mainFrame || !trusted(event.senderFrame.url)) {
+    if (!trustedRendererEvent(event, window(), trusted)) {
       throw new Error('Untrusted application request')
     }
     return listener(event, ...args)

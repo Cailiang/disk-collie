@@ -1,6 +1,7 @@
 import { preferredLocale } from '../shared/localization'
 import {ActionExecution} from './action-execution'
 import {protectIpc,protectSession,protectWindow,trustedRendererUrl} from './window-security'
+import {registerBootstrapSettings} from './bootstrap-settings'
 import {StartupService} from './startup-service'
 import {normalizeScanExcludedDirectories,isScanPathExcluded} from '../shared/scan-exclusions'
 import {migrateLegacyProfile} from './profile-migration'
@@ -156,6 +157,7 @@ const rendererEntry=path.join(__dirname,'../renderer/index.html')
 const trustedRenderer=(url:string):boolean=>trustedRendererUrl(url,rendererEntry,app.isPackaged?undefined:process.env.ELECTRON_RENDERER_URL)
 const maintenanceExecution=new ActionExecution()
 protectIpc(ipcMain,()=>mainWindow,trustedRenderer)
+registerBootstrapSettings(ipcMain,()=>mainWindow,trustedRenderer,()=>appSettings)
 app.on('second-instance',()=>{if(mainWindow)showMainWindow()})
 let tray: Tray | null = null
 let isQuitting = false

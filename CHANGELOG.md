@@ -4,12 +4,19 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
-## 1.0.56 - 2026-12-02
+## 1.0.57 - 2026-12-02
 
 - Read macOS login item properties in one native call per item and allow 30 seconds for System Events, preventing startup actions from failing against larger login lists.
 - Verify readable login changes despite unrelated broken aliases, while blocking ambiguous same-name or unidentified records; retain native-property fallback coverage.
 - 合并 macOS 登录项属性读取并将系统调用超时调整为 30 秒，修复登录项较多时操作超时并提示“启动项操作未完成”的问题。
 - 不再让无关的失效登录项阻止操作核验；同名失效项或无法识别的条目仍安全阻止核验，并增加回归覆盖。
+
+## 1.0.56 - 2026-12-02
+
+- Initialize Chinese smoke and performance profiles explicitly, fixing verification on English and Japanese systems without changing first-install language detection.
+- Read current language and theme before rendering on every window reload, with a restricted bootstrap IPC and regression coverage for trusted senders and startup text.
+- 中文冒烟及性能测试显式设置测试语言，修复英文、日文系统上的自动化验证失败。
+- 每次窗口重载前读取当前语言及主题，避免启动屏短暂恢复旧设置；增加 IPC 来源校验和真实重载回归。
 
 ## 1.0.55 - 2026-12-02
 
