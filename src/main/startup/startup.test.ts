@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import {mkdtemp,mkdir,readFile,rm,writeFile,symlink} from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import {macStartup,backgroundRecords,disabledServices,launchTarget} from './macos'
+import {macStartup,macLoginReader,backgroundRecords,disabledServices,launchTarget} from './macos'
 import {macStartupSettingsUrl} from './macos-compat'
 import {linuxStartup,desktopFields,hiddenDesktop} from './linux'
 import {baseItem,digest,command} from './common'
@@ -16,6 +16,13 @@ const fixtures:string[]=[]
 async function fixture():Promise<string>{const root=await mkdtemp(path.join(os.tmpdir(),'diskcollie-startup-test-'));fixtures.push(root);return root}
 afterEach(async()=>{await Promise.all(fixtures.splice(0).map(root=>rm(root,{recursive:true,force:true})))})
 describe('startup source semantics',()=>{
+  it('reads each login item in one native property call and retains isolated-property fallbacks',()=>{
+    const properties=vi.fn(()=>({name:'Readable',path:'/Applications/Readable.app',hidden:true}))
+    const broken={properties:()=>{throw new Error('Unavailable properties')},name:()=> 'Broken',path:()=>{throw new Error('Unresolved alias')},hidden:()=>false}
+    const result=runInNewContext(macLoginReader+';run()', {Application:()=>({loginItems:()=>[{properties},broken]})})
+    expect(JSON.parse(result)).toEqual([{name:'Readable',path:'/Applications/Readable.app',hidden:true},{name:'Broken',hidden:false}])
+    expect(properties).toHaveBeenCalledTimes(1)
+  })
   it('isolates failed native property reads while preserving deletion errors and the saved hidden setting',async()=>{
     const root=await fixture(),target=path.join(root,'program');await writeFile(target,'owned program')
     const readable={name:()=> 'Readable login',path:()=>target,hidden:()=>true},broken={name:()=> 'Unreadable login',path:()=>{throw new Error('Unresolved alias')},hidden:()=>{throw new Error('Missing property')}}
@@ -34,6 +41,12 @@ describe('startup source semantics',()=>{
       await record.change('disable')
       expect(rows).toEqual([broken]);expect(app.delete).toHaveBeenCalledTimes(1)
       expect(JSON.parse(await readFile(path.join(root,'disabled-login-items.json'),'utf8'))).toEqual([{name:'Readable login',path:target,hidden:true}])
+      const disabled=await record.readBack!()
+      expect(disabled?.item.state).toBe('disabled')
+      expect(await disabled!.validate()).toBe(disabled!.signature)
+      await disabled!.change('remove')
+      expect(await disabled!.readBack!()).toBeNull()
+      expect(await readFile(target,'utf8')).toBe('owned program')
       rows=[readable,broken];failDelete=true
       await expect(record.change('remove')).rejects.toThrow('Native deletion denied')
       expect(rows).toContain(readable);expect(await readFile(target,'utf8')).toBe('owned program')
@@ -59,9 +72,15 @@ describe('startup source semantics',()=>{
       expect(result.coverage).toContainEqual({source:'login',status:'partial',message:'startup.partial',count:3})
       const readable=result.records.find(record=>record.item.name==='Readable login')!
       expect(await readable.validate()).toBe(readable.signature)
-      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null}]))
+      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null},{name:'Unavailable alias',path:null}]))
+      expect(await readable.validate()).not.toBe(readable.signature)
+      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null},{name:'Unavailable alias',path:null}]))
+      expect(await readable.readBack!()).toBeNull()
+      run.mockResolvedValueOnce(JSON.stringify([{name:'Readable login',path:null}]))
+      await expect(readable.readBack!()).rejects.toThrow('startup.loginIncomplete')
+      run.mockResolvedValueOnce(JSON.stringify([null]))
       await expect(readable.validate()).rejects.toThrow('startup.loginIncomplete')
-      run.mockResolvedValueOnce(JSON.stringify([{name:'Missing alias',path:null}]))
+      run.mockResolvedValueOnce(JSON.stringify([{name:'New unknown alias',path:null}]))
       await expect(readable.readBack!()).rejects.toThrow('startup.loginIncomplete')
       await writeFile(path.join(root,'disabled-login-items.json'),JSON.stringify([{name:'Previously disabled',path:path.join(root,'saved-program'),hidden:true}]))
       const refreshed=await macStartup({home:root,profile:root,uid:501,run,trash:async()=>{throw new Error('Read-only scan')}}).scan()
