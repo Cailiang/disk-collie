@@ -97,6 +97,13 @@ npm run ui:smoke -- http://127.0.0.1:4174
 
 `--strictPort` makes an occupied port fail visibly instead of silently starting Vite on another port while the smoke test connects to an older server. Confirm that the server on `4174` serves the checkout being verified.
 
+Chinese UI smoke and performance fixtures explicitly save `zh-CN` before their first launch,
+so selectors do not depend on the runner's OS language. `locale-smoke.mjs` separately
+uses fresh profiles to verify system-language selection, saved preferences and the
+preload boot screen after changing language and reloading the same window. Preload
+reads only current language/theme from an in-memory IPC handler guarded by the same
+window, main-frame and document checks as the rest of the application IPC.
+
 On headless Linux, install `openbox`, `x11-utils`, `gnome-keyring` and `dbus-x11`, then run the Electron smoke
 with `xvfb-run --auto-servernum dbus-run-session -- bash scripts/electron-linux-smoke.sh`. Xvfb alone
 does not provide a window manager to handle the native minimize/restore checks.

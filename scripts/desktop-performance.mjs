@@ -15,6 +15,8 @@ for (let index = 0; index < 3; index++) {
   try {
     const fixture = path.join(root, 'files'), startup = path.join(root, 'startup')
     await mkdir(fixture); await mkdir(startup)
+    await mkdir(path.join(root, 'profile'))
+    await writeFile(path.join(root, 'profile', 'app-settings.json'), JSON.stringify({language:'zh-CN'}))
     const started = performance.now()
     application = await electron.launch({ executablePath: executable, args: [`--user-data-dir=${path.join(root, 'profile')}`], env: { ...process.env, DISKCOLLIE_TEST_RUN: '1', DISKCOLLIE_TEST_STORAGE_ROOT: fixture, DISKCOLLIE_TEST_STARTUP_ROOT: startup } })
     const page = await application.firstWindow()

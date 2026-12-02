@@ -3,7 +3,9 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AgentRunEvent } from '../shared/agent-types'
 import type { AppUpdateState, DiskUsageProgress, DiskCollieApi, ScanProgress } from '../shared/types'
 
-const bootTheme = process.argv
+// A new preload runs on every reload; argv only reflects the original window.
+const bootSettings = ipcRenderer.sendSync('diskcollie:settings:bootstrap')
+const bootTheme = bootSettings?.theme ?? process.argv
   .find((argument) => argument.startsWith('--diskcollie-theme='))
   ?.slice('--diskcollie-theme='.length)
 const allowedBootThemes = new Set([
@@ -24,7 +26,7 @@ if (bootTheme && allowedBootThemes.has(bootTheme)) {
   else window.addEventListener('DOMContentLoaded', applyBootTheme, { once: true })
 }
 
-const languageArgument = process.argv.find(value => value.startsWith('--diskcollie-language='))?.split('=')[1]
+const languageArgument = bootSettings?.language ?? process.argv.find(value => value.startsWith('--diskcollie-language='))?.split('=')[1]
 const initialLanguage: AppLanguage = languageArgument === 'ja-JP' || languageArgument === 'en-US' ? languageArgument : 'zh-CN'
 function applyBootLanguage(): void {
   document.documentElement.lang = initialLanguage

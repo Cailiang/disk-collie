@@ -23,7 +23,20 @@ if (!process.env.DISKCOLLIE_SMOKE_EXECUTABLE) {
       assert.equal((await page.evaluate(()=>window.diskCollie.getAppSettings())).language,expected)
       if(expected==='ja-JP') {
         assert.match(await page.locator('.sidebar').innerText(),/概要/)
-        await page.evaluate(()=>window.diskCollie.updateAppSettings({language:'en-US'}))
+        await page.evaluate(()=>window.diskCollie.updateAppSettings({language:'en-US',theme:'graphite'}))
+        // Block the renderer bundle so the assertions observe preload's boot screen,
+        // before React or the asynchronous settings request can correct it.
+        await page.route('**/assets/*.js',route=>route.abort())
+        await page.reload({waitUntil:'domcontentloaded'})
+        assert.equal(await page.evaluate(()=>window.diskCollie.initialLanguage),'en-US')
+        assert.equal(await page.locator('html').getAttribute('lang'),'en-US')
+        assert.equal(await page.locator('html').getAttribute('data-theme'),'graphite')
+        assert.equal(await page.locator('.boot-screen').getAttribute('aria-label'),'Starting DiskCollie')
+        assert.equal(await page.locator('.boot-status span').innerText(),'Preparing your local workspace')
+        await page.unroute('**/assets/*.js')
+        await page.reload()
+        await page.locator('.brand-version').waitFor()
+        assert.match(await page.locator('.sidebar').innerText(),/Overview/)
         await app.close();app=null
         const reopened=await launch(profile,'zh-CN')
         await reopened.locator('.brand-version').waitFor()
@@ -32,6 +45,6 @@ if (!process.env.DISKCOLLIE_SMOKE_EXECUTABLE) {
       }
       await app.close();app=null
     }
-    console.log('First-launch language passed: Japanese, English, unsupported-language fallback and persisted choice override.')
+    console.log('First-launch language passed: Japanese, English, unsupported-language fallback, reload boot screen and persisted choice override.')
   } finally {await app?.close().catch(()=>undefined);rmSync(root,{recursive:true,force:true})}
 }

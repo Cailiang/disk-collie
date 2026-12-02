@@ -4,6 +4,13 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.56 - 2026-12-02
+
+- Initialize Chinese smoke and performance profiles explicitly, fixing verification on English and Japanese systems without changing first-install language detection.
+- Read current language and theme before rendering on every window reload, with a restricted bootstrap IPC and regression coverage for trusted senders and startup text.
+- 中文冒烟及性能测试显式设置测试语言，修复英文、日文系统上的自动化验证失败。
+- 每次窗口重载前读取当前语言及主题，避免启动屏短暂恢复旧设置；增加 IPC 来源校验和真实重载回归。
+
 ## 1.0.55 - 2026-12-02
 
 - Follow supported system languages on a fresh install, preserving saved and migrated choices; localize the boot screen and use Japanese font fallbacks.

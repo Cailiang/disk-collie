@@ -79,6 +79,7 @@ async function verifyPrivacyFixture(page,owned){
   const refreshed=await page.evaluate(()=>window.diskCollie.storagePrivacyScan('all'));assert(refreshed.filter((item)=>item.source.key===browser.source.key&&['history','search','downloads'].includes(item.kind)).every((item)=>item.capability==='empty'&&item.count===0));return {selected,traces}
 }
 const profile=mkdtempSync(path.join(tmpdir(),'diskcollie-electron-smoke-'))
+writeFileSync(path.join(profile,'app-settings.json'),JSON.stringify({language:'zh-CN'}))
 const fixture=mkdtempSync(path.join(homedir(),'diskcollie-smoke-'))
 const analysisOnly=path.join(fixture,'diskcollie-smoke-analysis-only.bin')
 writeFileSync(analysisOnly,Buffer.alloc(1024*1024,17))
