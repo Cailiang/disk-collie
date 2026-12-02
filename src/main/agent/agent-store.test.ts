@@ -59,7 +59,7 @@ describe('AgentStore', () => {
     const directory=temporaryDirectory(),store=new AgentStore(directory)
     const saved=store.saveProvider(providerInput('Stored provider','synthetic-secret-1234'));store.close()
     const locked=new SecureAgentStore(directory,{...testKeyProtection,available:()=>false,decrypt:()=>{throw new Error('unexpected decryption')}})
-    try{expect(locked.listProviders()[0]).toMatchObject({id:saved.id,keyPresent:true,keyHint:'••••1234'});expect(()=>locked.getPrivateProvider(saved.id)).toThrow('unavailable')}finally{locked.close()}
+    try{expect(locked.listProviders()[0]).toMatchObject({id:saved.id,keyPresent:true,keyHint:'••••1234'});expect(()=>locked.getPrivateProvider(saved.id)).toThrow('系统凭据存储不可用')}finally{locked.close()}
   })
   it('prunes only whole expired finished conversations while preserving cleanup context', () => {
     const directory = temporaryDirectory(), store = new AgentStore(directory)
@@ -469,4 +469,17 @@ describe('AgentStore', () => {
     })
     store.close()
   })
+})
+
+it('uses the system preference only for a fresh profile and preserves migrated or saved choices',()=>{
+  const directory=temporaryDirectory()
+  const store=new SecureAgentStore(directory,testKeyProtection,'ja-JP')
+  expect(store.getAppSettings().language).toBe('ja-JP')
+  store.updateAppSettings({language:'en-US'});store.close()
+  const reopened=new SecureAgentStore(directory,testKeyProtection,'zh-CN')
+  expect(reopened.getAppSettings().language).toBe('en-US');reopened.close()
+  const legacy=temporaryDirectory()
+  writeFileSync(path.join(legacy,'app-settings.json'),JSON.stringify({language:'zh-CN'}))
+  const migrated=new SecureAgentStore(legacy,testKeyProtection,'ja-JP')
+  expect(migrated.getAppSettings().language).toBe('zh-CN');migrated.close()
 })

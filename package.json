@@ -1,6 +1,6 @@
 {
   "name": "disk-collie",
-  "version": "1.0.54",
+  "version": "1.0.55",
   "private": true,
   "author": {
     "name": "Cailiang",
@@ -18,7 +18,7 @@
     "dist:linux": "npm run build && electron-builder --linux AppImage deb --publish never",
     "preview": "electron-vite preview",
     "scan:smoke": "vite-node scripts/smoke-scan.ts && node scripts/native-smoke.mjs",
-    "electron:smoke": "node scripts/electron-smoke.mjs && node scripts/terminal-scan-smoke.mjs",
+    "electron:smoke": "node scripts/electron-smoke.mjs && node scripts/terminal-scan-smoke.mjs && node scripts/locale-smoke.mjs",
     "ui:smoke": "node scripts/visual-smoke.mjs",
     "release:collect": "vite-node --script scripts/collect-release-artifacts.ts",
     "audit": "npm audit --registry=https://registry.npmjs.org",

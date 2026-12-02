@@ -159,6 +159,9 @@ describe('LocalAgentRuntime boundaries', () => {
       [],
       [waiting]
     )).toEqual(focus)
+    for(const prompt of ['これは削除しても大丈夫？','そのサービスを停止できますか？','このフォルダの用途は？']) expect(resolveContextualFocus(prompt,[],[waiting])).toEqual(focus)
+    expect(resolveContextualFocus('空き容量を教えてください',[],[waiting])).toEqual([])
+    expect(resolveContextualFocus('これを確認',[],[])).toEqual([])
     expect(store.listConversationRuns('conversation-cisco')).toEqual([waiting])
 
     const runtime = new LocalAgentRuntime(store)

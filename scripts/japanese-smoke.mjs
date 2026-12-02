@@ -18,6 +18,8 @@ export async function verifyJapaneseUi(browser,baseUrl,viewport,directory){
     await navigate(page,'设置')
     await page.getByTestId('language-selector').selectOption('ja-JP')
     await page.waitForFunction(()=>document.documentElement.lang==='ja-JP')
+    const fonts=await page.evaluate(()=>getComputedStyle(document.body).fontFamily)
+    assert(fonts.includes('Hiragino Sans')&&!/PingFang SC|Microsoft YaHei/.test(fonts),'Japanese UI must use Japanese font fallbacks')
     assert.equal(await page.getByTestId('language-selector').getAttribute('aria-label'),'言語')
     await page.getByRole('combobox',{name:'AI の会話の保存期間',exact:true}).waitFor()
     await page.getByRole('radio',{name:'ポーセリンレッド',exact:true}).waitFor()

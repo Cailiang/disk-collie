@@ -404,7 +404,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
   const [appVersion, setAppVersion] = useState(__DISKCOLLIE_VERSION__)
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null)
   const updateInstallRequested = useRef(false)
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS)
+  const [settings, setSettings] = useState<AppSettings>({ ...DEFAULT_APP_SETTINGS, language: window.diskCollie?.initialLanguage ?? DEFAULT_APP_SETTINGS.language })
   const [providers, setProviders] = useState<AgentProvider[]>([])
   const [runs, setRuns] = useState<AgentRunRecord[]>([])
   const [maintenanceRuns, setMaintenanceRuns] = useState<MaintenanceRunRecord[]>([])
@@ -1883,6 +1883,6 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
 }
 
 export default function App(): React.JSX.Element {
-  const [language, setLanguage] = useState(DEFAULT_APP_SETTINGS.language)
+  const [language, setLanguage] = useState(window.diskCollie?.initialLanguage ?? DEFAULT_APP_SETTINGS.language)
   return <I18nProvider language={language}><MessageProvider><AppContent onLanguageChange={setLanguage} /></MessageProvider></I18nProvider>
 }

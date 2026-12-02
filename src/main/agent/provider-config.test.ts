@@ -151,3 +151,16 @@ describe('model provider configuration', () => {
     )
   })
 })
+
+it.each(['ja-JP','en-US'] as const)('localizes model discovery failures in %s',async(language)=>{
+  for(const status of [401,403,404,405,429,500,400]){
+    const request=()=>Promise.resolve(new Response('',{status}))
+    const error=await discoverProviderModels(discoveryInput(),request,15000,language).catch(error=>error as Error)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain(`HTTP ${status}`)
+    expect((error as Error).message).toContain('https://code.tczor.cn/v1/models')
+    expect((error as Error).message).not.toMatch(/请求|模型|服务/)
+    if(language==='ja-JP')expect((error as Error).message).toContain('リクエスト URL')
+  }
+  await expect(discoverProviderModels(discoveryInput(),()=>Promise.resolve(new Response('not json')),15000,language)).rejects.toThrow(language==='ja-JP'?'認識できない':'unrecognized')
+})

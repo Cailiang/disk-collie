@@ -20,7 +20,10 @@ describe('registered application updates',()=>{
     expect(mocks.open).toHaveBeenCalledWith('/Applications/Fixture.app')
   })
   it('delegates downloaded updates to the existing identity and signature verifier',async()=>{
-    await updateRegisteredApplication('/Applications/Fixture.app',{source:'sparkle',token:'https://example.org/feed',downloadUrl:'https://example.org/fixture.zip',mode:'direct',latestVersion:'2.1'})
-    expect(mocks.install).toHaveBeenCalledWith({target:'/Applications/Fixture.app',downloadUrl:'https://example.org/fixture.zip',expectedVersion:'2.1'})
+    await updateRegisteredApplication('/Applications/Fixture.app',{source:'sparkle',token:'https://example.org/feed',downloadUrl:'https://example.org/fixture.zip',mode:'direct',latestVersion:'2.1'},'ja-JP')
+    expect(mocks.install).toHaveBeenCalledWith({target:'/Applications/Fixture.app',downloadUrl:'https://example.org/fixture.zip',expectedVersion:'2.1'},'ja-JP')
+    mocks.updaterCommand.mockReturnValue('/Applications/Fixture.app/Updater')
+    await updateRegisteredApplication('/Applications/Fixture.app',{source:'sparkle',token:'https://example.org/feed',mode:'external',latestVersion:'2.1'},'ja-JP')
+    expect(mocks.updater).toHaveBeenCalledWith('/Applications/Fixture.app','/Applications/Fixture.app/Updater','ja-JP')
   })
 })

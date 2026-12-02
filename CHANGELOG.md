@@ -4,6 +4,15 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.55 - 2026-12-02
+
+- Follow supported system languages on a fresh install, preserving saved and migrated choices; localize the boot screen and use Japanese font fallbacks.
+- Localize model discovery, secure credential storage and Sparkle errors, plus imported AI configuration names; retain focus for Japanese follow-up questions and recognize Japanese macOS menu labels.
+- Pause large-file filter queries while replacing the scan index, preventing stale-index errors during a rescan.
+- 新安装根据系统语言选择日语、中文或英文，保留已有设置；启动屏与字体同步适配日语。
+- 补齐模型列表、凭据存储、应用更新及导入名称的翻译，修复日语追问焦点、缓存图标与 macOS 菜单匹配。
+- 重新扫描期间暂停旧索引的筛选请求，避免切换大文件筛选条件时弹出扫描已变化错误。
+
 ## 1.0.54 - 2026-12-01
 
 ### Added / 新增

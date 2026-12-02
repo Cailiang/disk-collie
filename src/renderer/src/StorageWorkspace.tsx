@@ -199,6 +199,9 @@ export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren
   },[activity])
   useEffect(()=>{setGroups(null);setSelected(new Set());setOffset(0);setBreadcrumbs([]);setFolder(null);setMapFile(null);if(index&&duplicateAfterScan.current===index.generation){duplicateAfterScan.current=null;void findDuplicates(index)}},[index?.generation,index?.root?.path])
   const scan=async():Promise<void>=>{
+    // A replacement scan retires the previous native index. Invalidate pending
+    // filters before the IPC call, and resume queries only after the scan settles.
+    ++querySequence.current
     const result=await runTask('scan',async()=>{
       if(window.diskCollie)return window.diskCollie.storageScan({mode:view==='disk'||view==='overview'?'analysis':view==='duplicates'?'duplicates':'large',minimum:duplicateMinimum,includeHidden})
       await new Promise((resolve)=>setTimeout(resolve,demoScanMs));return {...demoIndex,generation:(index?.generation||0)+1}
@@ -219,14 +222,15 @@ export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren
     if(view==='privacy'&&privacy===null){attempted.current.add(view);void loadCleanup(true)}
   },[active,view,cleanup,privacy,applications,busy,loadCleanup,loadApps])
   useEffect(()=>{
-    if(view!=='large'||!active||!index)return
+    if(view!=='large'||!active||!index||busy)return
     const sequence=++querySequence.current
     const timeout=setTimeout(()=>{
+      if(sequence!==querySequence.current)return
       const work=window.diskCollie?window.diskCollie.storageLarge({generation:index.generation,minimum,search,offset,category}):Promise.resolve({items:demoLarge.filter((e)=>!removedPaths.some((p)=>e.path===p||e.path.startsWith(p+'/'))&&e.size>=minimum&&e.name.toLowerCase().includes(search.toLowerCase())&&(category==='all'||fileCategory(e.name)===category)),count:demoLarge.filter((e)=>!removedPaths.some((p)=>e.path===p||e.path.startsWith(p+'/'))&&e.size>=minimum&&e.name.toLowerCase().includes(search.toLowerCase())&&(category==='all'||fileCategory(e.name)===category)).length,categories:demoLarge.filter((e)=>!removedPaths.some((p)=>e.path===p||e.path.startsWith(p+'/'))&&e.size>=minimum&&e.name.toLowerCase().includes(search.toLowerCase())).reduce<Record<string,number>>((counts,e)=>{const key=fileCategory(e.name);counts[key]=(counts[key]||0)+1;return counts},{})})
       void work.then((r)=>{if(sequence!==querySequence.current)return;setLarge((prev)=>offset?[...new Map([...prev,...r.items].map((item)=>[item.id,item])).values()]:r.items);setLargeCount(r.count);setCategoryCounts(r.categories||{})}).catch((e)=>{if(sequence===querySequence.current)setError(readableTaskError(e))})
     },150)
     return ()=>{clearTimeout(timeout);++querySequence.current}
-  },[index,view,active,minimum,search,offset,category,activity,removedPaths])
+  },[index,view,active,busy,minimum,search,offset,category,activity,removedPaths])
   const openFolder=useCallback(async(entry:StorageEntry,trail:StorageEntry[]):Promise<void>=>{
     if(!index||unavailablePathsRef.current.some((location)=>pathContains(location,entry.path)))return
     const sequence=++querySequence.current

@@ -50,7 +50,7 @@ function ResultIcon({ item }: { item: AgentResultItem }): React.JSX.Element {
   if (item.kind === 'services') return <RadioTower size={15} />
   if (item.kind === 'processes') return <Cpu size={15} />
   if (item.kind === 'terminal') return <SquareTerminal size={15} />
-  return item.name.toLocaleLowerCase().includes('cache') || item.name.includes('缓存')
+  return item.name.toLocaleLowerCase().includes('cache') || item.name.includes('缓存') || item.name.includes('キャッシュ')
     ? <FolderCog size={15} />
     : <HardDrive size={15} />
 }

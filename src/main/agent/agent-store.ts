@@ -191,18 +191,18 @@ export class AgentStore {
   private readonly database: InstanceType<typeof DatabaseSync>
   private readonly masterKey: MasterKey
 
-  constructor(userDataDirectory: string, protection: KeyProtection) {
+  constructor(userDataDirectory: string, protection: KeyProtection, initialLanguage: AppLanguage = 'zh-CN') {
     mkdirSync(userDataDirectory, { recursive: true, mode: 0o700 })
     const databasePath=currentDatabasePath(userDataDirectory)
-    this.masterKey = new MasterKey(path.join(userDataDirectory, 'agent-master.key'),protection)
-    this.masterKey.migrate()
     this.database = new DatabaseSync(databasePath)
     this.database.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL')
     this.database.exec('PRAGMA foreign_keys = ON')
     this.migrate()
+    this.initializeAppSettings(path.join(userDataDirectory, 'app-settings.json'), initialLanguage)
+    this.masterKey = new MasterKey(path.join(userDataDirectory, 'agent-master.key'), protection, () => this.getAppSettings().language)
+    this.masterKey.migrate()
     if(protection.available())for(const row of this.database.prepare('SELECT * FROM ai_providers WHERE key_hint IS NULL').all() as unknown as ProviderRow[])this.database.prepare('UPDATE ai_providers SET key_hint=? WHERE id=?').run(this.keyHint(this.decryptKey(row)),row.id)
     this.recoverInterruptedMaintenanceRuns()
-    this.initializeAppSettings(path.join(userDataDirectory, 'app-settings.json'))
   }
 
   close(): void {
@@ -918,17 +918,17 @@ export class AgentStore {
     }
   }
 
-  private initializeAppSettings(legacyPath: string): void {
+  private initializeAppSettings(legacyPath: string, language: AppLanguage): void {
     const existing = this.database.prepare(`
       SELECT 1 AS present FROM app_settings WHERE key = 'general'
     `).get()
     if (existing) return
-    let initial: AppSettings = { ...DEFAULT_APP_SETTINGS }
+    let initial: AppSettings = { ...DEFAULT_APP_SETTINGS, language }
     if (existsSync(legacyPath)) {
       try {
         initial = normalizeAppSettings(JSON.parse(readFileSync(legacyPath, 'utf8')))
       } catch {
-        initial = { ...DEFAULT_APP_SETTINGS }
+        initial = { ...DEFAULT_APP_SETTINGS, language }
       }
     }
     this.updateAppSettings(initial)

@@ -674,3 +674,5 @@ summary::-webkit-details-marker { display:none; }
 @media(max-width:700px) { .provider-state.settings-entry { display:flex; align-items:center; justify-content:center; padding:0; } }
 
 @media(max-width:700px) { .provider-state.settings-entry { width:34px; height:34px; min-height:34px; }.provider-state.settings-entry>div { display:none; }.provider-state.settings-entry>svg { width:18px; height:18px; } }
+
+html:lang(ja) body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", sans-serif; }

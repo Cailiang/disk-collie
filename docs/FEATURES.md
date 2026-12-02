@@ -122,3 +122,5 @@ Settings → App storage shows profile and log bytes separately from the install
 AI conversation retention defaults to forever. Optional 30/90/180-day policies apply on the next launch to whole expired, finished conversations only. Recent or active conversations, pending plans, conversations linked to maintenance records, and the cleanup ledger remain. This is separate from cache clearing.
 
 The desktop shell has no floating “Skip to content” link, including after window restoration; navigation buttons and the main-content landmark remain available.
+
+Fresh desktop profiles follow supported system language preferences, falling back to English. Saved and migrated language choices take precedence, including on the startup screen. Japanese uses native Japanese font fallbacks.

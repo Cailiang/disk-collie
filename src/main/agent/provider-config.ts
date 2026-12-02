@@ -1,3 +1,4 @@
+import { translate, type LocaleId } from '../../shared/localization'
 import type {
   AgentProviderModelsResult,
   AgentProviderType
@@ -167,27 +168,26 @@ function responseSummary(source: string): string {
   return compact.slice(0, 1_600)
 }
 
-async function responseError(response: Response, requestUrl: URL): Promise<Error> {
+async function responseError(response: Response, requestUrl: URL, language: LocaleId): Promise<Error> {
   const status = response.status
   const displayUrl = new URL(requestUrl)
   displayUrl.searchParams.delete('key')
   const responseDetail = responseSummary(await response.text().catch(() => ''))
-  const context = `请求地址：${displayUrl.toString()}${responseDetail ? `。服务响应：${responseDetail}` : ''}`
-  if (status === 401 || status === 403) {
-    return new Error(`请求密钥无效，或没有读取模型列表的权限（HTTP ${status}）。${context}`)
-  }
-  if (status === 404 || status === 405) {
-    return new Error(`服务没有提供模型列表接口（HTTP ${status}）。${context}`)
-  }
-  if (status === 429) return new Error(`模型服务请求过于频繁，请稍后重试（HTTP 429）。${context}`)
-  if (status >= 500) return new Error(`模型服务暂时不可用，请稍后重试（HTTP ${status}）。${context}`)
-  return new Error(`获取模型列表失败（HTTP ${status}）。${context}`)
+  const key = status === 401 || status === 403 ? 'provider.discoveryUnauthorized'
+    : status === 404 || status === 405 ? 'provider.discoveryUnsupported'
+    : status === 429 ? 'provider.discoveryRateLimited'
+    : status >= 500 ? 'provider.discoveryUnavailable' : 'provider.discoveryFailed'
+  const summary = translate(language, key, { status })
+  const context = translate(language, 'provider.requestUrl', { url: displayUrl.toString() })
+  const detail = responseDetail ? translate(language, 'provider.responseDetail', { detail: responseDetail }) : ''
+  return new Error(`${summary} ${context}${detail}`)
 }
 
 export async function discoverProviderModels(
   input: PrivateModelDiscoveryInput,
   fetchProvider: FetchProvider = fetch,
-  timeoutMs = 15_000
+  timeoutMs = 15_000,
+  language: LocaleId = 'zh-CN'
 ): Promise<AgentProviderModelsResult> {
   const resolvedBaseUrl = normalizeProviderBaseUrl(input.type, input.baseUrl)
   const controller = new AbortController()
@@ -200,19 +200,19 @@ export async function discoverProviderModels(
       headers: discoveryHeaders(input),
       signal: controller.signal
     })
-    if (!response.ok) throw await responseError(response, endpoint)
+    if (!response.ok) throw await responseError(response, endpoint, language)
     let payload: unknown
     try {
       payload = await response.json()
     } catch {
-      throw new Error('模型列表接口返回了无法识别的数据')
+      throw new Error(translate(language, 'provider.invalidResponse'))
     }
     const { models, excludedModelCount } = parseModels(input.type, payload)
-    if (!models.length) throw new Error('服务已连接，但没有返回可用模型')
+    if (!models.length) throw new Error(translate(language, 'provider.noModels'))
     return { models, resolvedBaseUrl, excludedModelCount }
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error('获取模型列表超时，请检查服务地址或网络后重试')
+      throw new Error(translate(language, 'provider.discoveryTimeout'))
     }
     throw error
   } finally {

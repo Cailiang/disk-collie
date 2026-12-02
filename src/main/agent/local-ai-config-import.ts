@@ -1,3 +1,4 @@
+import { translate, type LocaleId } from '../../shared/localization'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse as parseToml } from 'smol-toml'
@@ -100,11 +101,11 @@ function candidate(
   }
 }
 
-function claudeCandidate(homeDirectory: string): ImportedProviderCandidate | null {
+function claudeCandidate(homeDirectory: string, language: LocaleId): ImportedProviderCandidate | null {
   const settings = readJson(path.join(homeDirectory, '.claude', 'settings.json'))
   const environment = record(settings.env)
   return candidate('claude', 'settings', {
-    name: 'Claude 本机配置',
+    name: translate(language, 'provider.localConfig', { name: 'Claude' }),
     type: 'anthropic',
     baseUrl: firstText(environment, ['ANTHROPIC_BASE_URL']) || 'https://api.anthropic.com/v1',
     model: firstText(environment, [
@@ -148,12 +149,12 @@ function codexCandidate(
   })
 }
 
-function geminiCandidate(homeDirectory: string): ImportedProviderCandidate | null {
+function geminiCandidate(homeDirectory: string, language: LocaleId): ImportedProviderCandidate | null {
   const environment = readDotEnv(path.join(homeDirectory, '.gemini', '.env'))
   const baseUrl = firstText(environment, ['GOOGLE_GEMINI_BASE_URL']) ||
     'https://generativelanguage.googleapis.com/v1beta'
   return candidate('gemini', 'environment', {
-    name: 'Gemini 本机配置',
+    name: translate(language, 'provider.localConfig', { name: 'Gemini' }),
     type: providerTypeForEndpoint('google', baseUrl),
     baseUrl,
     model: firstText(environment, ['GEMINI_MODEL']) || 'gemini-2.5-pro',
@@ -163,7 +164,8 @@ function geminiCandidate(homeDirectory: string): ImportedProviderCandidate | nul
 
 function grokCandidate(
   homeDirectory: string,
-  environment: NodeJS.ProcessEnv
+  environment: NodeJS.ProcessEnv,
+  language: LocaleId
 ): ImportedProviderCandidate | null {
   const config = readToml(path.join(homeDirectory, '.grok', 'config.toml'))
   const configuredModels = record(config.model)
@@ -171,7 +173,7 @@ function grokCandidate(
   const selected = record(configuredModels[defaultModelId])
   const environmentKey = firstText(selected, ['env_key'])
   return candidate('grok', defaultModelId || 'default', {
-    name: firstText(selected, ['name']) || 'Grok 本机配置',
+    name: firstText(selected, ['name']) || translate(language, 'provider.localConfig', { name: 'Grok' }),
     type: 'openai-compatible',
     baseUrl: firstText(selected, ['base_url']),
     model: firstText(selected, ['model']),
@@ -181,12 +183,13 @@ function grokCandidate(
 
 export function discoverLocalAiProviders(
   homeDirectory: string,
-  environment: NodeJS.ProcessEnv = process.env
+  environment: NodeJS.ProcessEnv = process.env,
+  language: LocaleId = 'zh-CN'
 ): LocalAiProviderDiscovery {
   const sources = [
     {
       found: existsSync(path.join(homeDirectory, '.claude', 'settings.json')),
-      read: (): ImportedProviderCandidate | null => claudeCandidate(homeDirectory)
+      read: (): ImportedProviderCandidate | null => claudeCandidate(homeDirectory, language)
     },
     {
       found: existsSync(path.join(homeDirectory, '.codex', 'auth.json')) ||
@@ -196,12 +199,12 @@ export function discoverLocalAiProviders(
     {
       found: existsSync(path.join(homeDirectory, '.gemini', '.env')) ||
         existsSync(path.join(homeDirectory, '.gemini', 'settings.json')),
-      read: (): ImportedProviderCandidate | null => geminiCandidate(homeDirectory)
+      read: (): ImportedProviderCandidate | null => geminiCandidate(homeDirectory, language)
     },
     {
       found: existsSync(path.join(homeDirectory, '.grok', 'config.toml')) ||
         existsSync(path.join(homeDirectory, '.grok', 'auth.json')),
-      read: (): ImportedProviderCandidate | null => grokCandidate(homeDirectory, environment)
+      read: (): ImportedProviderCandidate | null => grokCandidate(homeDirectory, environment, language)
     }
   ].filter((source) => source.found)
   const candidates = sources
@@ -232,9 +235,10 @@ export async function validateLocalAiProviderDiscovery(
 
 export async function discoverUsableLocalAiProviders(
   homeDirectory: string,
-  environment: NodeJS.ProcessEnv = process.env
+  environment: NodeJS.ProcessEnv = process.env,
+  language: LocaleId = 'zh-CN'
 ): Promise<LocalAiProviderDiscovery> {
   return validateLocalAiProviderDiscovery(
-    discoverLocalAiProviders(homeDirectory, environment)
+    discoverLocalAiProviders(homeDirectory, environment, language)
   )
 }

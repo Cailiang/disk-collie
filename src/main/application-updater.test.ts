@@ -13,6 +13,7 @@ describe('application update authorization',()=>{
       writeFileSync(path.join(bundle,'Contents/Info.plist'),'<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>local.audit.fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>')
       execFileSync('/usr/bin/codesign',['--force','--sign','-',bundle],{stdio:'pipe'})
       await expect(installSparkleUpdate({target:bundle,downloadUrl:'https://invalid.example/update.zip'})).rejects.toThrow('无法验证当前应用身份')
+      await expect(installSparkleUpdate({target:bundle,downloadUrl:'https://invalid.example/update.zip'},'ja-JP')).rejects.toThrow('アプリの識別情報')
     }finally{rmSync(root,{recursive:true,force:true})}
   })
   it.skipIf(process.platform==='win32')('rejects a framework updater symlink escaping the target bundle',()=>{

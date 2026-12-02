@@ -450,7 +450,7 @@ export function resolveContextualFocus(
   priorRuns: AgentRunRecord[]
 ): AgentFocus[] {
   if (directFocus.length) return directFocus
-  const followsFocusedReference = /(?:这个|这个服务|这个应用|该项|该服务|它|上述|this\s+(?:service|app|item)|that\s+(?:service|app|item)|\bit\b)/i
+  const followsFocusedReference = /(?:这个|这个服务|这个应用|该项|该服务|它|上述|(?:この|その)(?:サービス|アプリ|項目|ファイル|フォルダ)|これ|それ|this\s+(?:service|app|item)|that\s+(?:service|app|item)|\bit\b)/i
     .test(prompt)
   if (!followsFocusedReference) return []
   return [...priorRuns].reverse().find((run) => run.focus.length)?.focus ?? []

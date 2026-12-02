@@ -504,7 +504,7 @@ export class StorageService {
       const update=this.updates.get(id)
       if(!update){await this.openApplication(id);return {status:'opened' as const,destination:'application' as const}}
       if((await this.privacyProcesses())(application.location))throw new Error(translate(this.language(),'apps.closeBeforeChanging',{application:application.name}))
-      const result=await updateRegisteredApplication(application.location,update)
+      const result=await updateRegisteredApplication(application.location,update,this.language())
       let current=this.applications.get(id)||application
       if(result.status==='updated') {
         const metadata=await inspectApplication(application.location,this.language(),false)

@@ -1,5 +1,5 @@
 import { describe,expect,it } from 'vitest'
-import { localeCatalogs,supportedLocales,translate,normalizeLocale,localizeText } from './localization'
+import { localeCatalogs,supportedLocales,translate,normalizeLocale,localizeText,preferredLocale } from './localization'
 import {normalizeAppSettings} from './app-settings'
 describe('language resources',()=>{
   it('ships complete catalogs with matching interpolation variables',()=>{
@@ -27,4 +27,12 @@ describe('language resources',()=>{
     expect(localizeText('ja-JP','NVM 在启动阶段加载','NVM loads during shell startup')).toBe('シェル起動時に NVM を読み込んでいます')
     expect(translate('ja-JP','runtime.write_every_user_visible_summary_title_explanati.857d7a')).toContain('すべて日本語')
   })
+})
+
+it('selects supported system languages with English fallback',()=>{
+  expect(preferredLocale(['ja-JP','en-US'])).toBe('ja-JP')
+  expect(preferredLocale(['zh-TW'])).toBe('zh-CN')
+  expect(preferredLocale(['en-GB','ja'])).toBe('en-US')
+  expect(preferredLocale(['de-DE'])).toBe('en-US')
+  expect(preferredLocale([])).toBe('en-US')
 })

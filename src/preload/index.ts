@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../shared/app-settings'
 import { contextBridge, ipcRenderer } from 'electron'
 import type { AgentRunEvent } from '../shared/agent-types'
 import type { AppUpdateState, DiskUsageProgress, DiskCollieApi, ScanProgress } from '../shared/types'
@@ -23,7 +24,21 @@ if (bootTheme && allowedBootThemes.has(bootTheme)) {
   else window.addEventListener('DOMContentLoaded', applyBootTheme, { once: true })
 }
 
+const languageArgument = process.argv.find(value => value.startsWith('--diskcollie-language='))?.split('=')[1]
+const initialLanguage: AppLanguage = languageArgument === 'ja-JP' || languageArgument === 'en-US' ? languageArgument : 'zh-CN'
+function applyBootLanguage(): void {
+  document.documentElement.lang = initialLanguage
+  const copy = initialLanguage === 'ja-JP' ? ['DiskCollie を起動中', 'ローカルワークスペースを準備中']
+    : initialLanguage === 'en-US' ? ['Starting DiskCollie', 'Preparing your local workspace'] : ['DiskCollie 正在启动', '正在准备本地工作区']
+  document.querySelector('.boot-screen')?.setAttribute('aria-label', copy[0])
+  const status = document.querySelector('.boot-status span')
+  if (status) status.textContent = copy[1]
+}
+window.addEventListener('DOMContentLoaded', applyBootLanguage, { once: true })
+if (document.documentElement) document.documentElement.lang = initialLanguage
+
 const api: DiskCollieApi = {
+  initialLanguage,
   getAppStorageUsage: () => ipcRenderer.invoke('diskcollie:app-storage:get'),
   clearAppCache: () => ipcRenderer.invoke('diskcollie:app-storage:clear-cache'),
   getWindowVisibility: () => ipcRenderer.invoke('diskcollie:window:visible'),

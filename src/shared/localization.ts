@@ -10,6 +10,17 @@ export function normalizeLocale(value: unknown): LocaleId {
   return supportedLocales.find(locale => locale.id === value)?.id ?? 'zh-CN'
 }
 
+/** Resolve the first supported system preference; persisted choices are handled by the store. */
+export function preferredLocale(languages: readonly string[]): LocaleId {
+  for (const value of languages) {
+    const prefix = value.toLowerCase().split(/[-_]/)[0]
+    if (prefix === 'ja') return 'ja-JP'
+    if (prefix === 'zh') return 'zh-CN'
+    if (prefix === 'en') return 'en-US'
+  }
+  return 'en-US'
+}
+
 /** Localize static scanner definitions and status tables without changing their identifiers. */
 export function localizeText(language: LocaleId, chinese: string, english: string): string {
   if (language === 'zh-CN') return chinese

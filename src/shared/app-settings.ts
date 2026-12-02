@@ -26,6 +26,7 @@ export interface AppSettings {
 export type UpdateAppSettingsInput = Partial<AppSettings>
 
 export interface DiskCollieSettingsApi {
+  readonly initialLanguage: AppLanguage
   getWindowVisibility: () => Promise<boolean>
   onWindowVisibility: (callback: (visible: boolean) => void) => () => void
   addScanExcludedDirectory:()=>Promise<AppSettings>

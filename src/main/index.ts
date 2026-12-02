@@ -1,3 +1,4 @@
+import { preferredLocale } from '../shared/localization'
 import {ActionExecution} from './action-execution'
 import {protectIpc,protectSession,protectWindow,trustedRendererUrl} from './window-security'
 import {StartupService} from './startup-service'
@@ -214,7 +215,7 @@ tell application "System Events"
       try
         repeat with toolbarButton in (every button of toolbar 1 of window 1)
           set buttonDescription to description of toolbarButton
-          if buttonDescription is "Network" or buttonDescription is "网络" then
+          if buttonDescription is "Network" or buttonDescription is "网络" or buttonDescription is "ネットワーク" then
             click toolbarButton
             set selectedNetwork to true
             exit repeat
@@ -253,7 +254,7 @@ tell application "System Events"
         repeat with menuBarItem in (every menu bar item of menu bar 1)
           repeat with menuItem in (every menu item of menu 1 of menuBarItem)
             set itemName to name of menuItem
-            if itemName is "Check for Updates…" or itemName is "Check for Updates..." or itemName is "检查更新…" or itemName is "检查更新..." then
+            if itemName is "Check for Updates…" or itemName is "Check for Updates..." or itemName is "检查更新…" or itemName is "检查更新..." or itemName is "アップデートを確認…" or itemName is "アップデートを確認..." then
               click menuItem
               set selectedUpdater to true
               exit repeat
@@ -591,7 +592,7 @@ async function offerCcSwitchImportOnce(): Promise<void> {
 }
 
 async function importLocalAiConfigurations(): Promise<LocalAiImportResult> {
-  const discovery = await discoverUsableLocalAiProviders(app.getPath('home'))
+  const discovery = await discoverUsableLocalAiProviders(app.getPath('home'), process.env, appSettings.language)
   const synchronized = agentStore!.syncLocalImportedProviders(discovery.candidates)
   return {
     sourcesFound: discovery.sourcesFound,
@@ -925,7 +926,7 @@ function createWindow(): void {
     backgroundColor: themeBackground(appSettings.theme),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
-      additionalArguments: [`--diskcollie-theme=${appSettings.theme}`],
+      additionalArguments: [`--diskcollie-theme=${appSettings.theme}`, `--diskcollie-language=${appSettings.language}`],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
@@ -1439,7 +1440,7 @@ app.whenReady().then(async () => {
     migrateLegacyProfile(app.getPath('userData'),['Memento','memento'].map(name=>path.join(app.getPath('appData'),name)))
   }
   await appStorage.maintain().catch(error => console.error('App cache maintenance failed', error))
-  agentStore = new AgentStore(app.getPath('userData'),{available:()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),encrypt:value=>safeStorage.encryptString(value),decrypt:value=>safeStorage.decryptString(value)})
+  agentStore = new AgentStore(app.getPath('userData'),{available:()=>safeStorage.isEncryptionAvailable()&&(process.platform!=='linux'||safeStorage.getSelectedStorageBackend()!=='basic_text'),encrypt:value=>safeStorage.encryptString(value),decrypt:value=>safeStorage.decryptString(value)}, preferredLocale(app.getPreferredSystemLanguages().length ? app.getPreferredSystemLanguages() : [app.getLocale()]))
   appSettings = agentStore.getAppSettings()
   try { agentStore.pruneCompletedHistory(appSettings.aiHistoryRetentionDays) } catch (error) { console.error('History retention failed', error) }
   applyWindowSettings()
@@ -1562,12 +1563,12 @@ app.whenReady().then(async () => {
       throw new Error(translate(appSettings.language, "runtime.the_application_no_longer_exists_scan_again.d46c59"))
     }
     if (application.updateUrl) {
-      await installSparkleUpdate({ target, downloadUrl: application.updateUrl, expectedVersion: application.latestVersion })
+      await installSparkleUpdate({ target, downloadUrl: application.updateUrl, expectedVersion: application.latestVersion }, appSettings.language)
       return { status: 'updated' }
     }
     const sparkle = sparkleUpdaterCommand(target)
     if (sparkle) {
-      await runSparkleUpdater(target, sparkle)
+      await runSparkleUpdater(target, sparkle, appSettings.language)
       return { status: 'opened', destination: 'application' }
     }
     const updaterMenuSelected = await openSparkleUpdater(target)
@@ -1719,7 +1720,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('diskcollie:agent:providers:models', async (_event, input: DiscoverAgentModelsInput) => {
     const provider = agentStore!.resolveModelDiscoveryInput(input)
     try {
-      return await discoverProviderModels(provider)
+      return await discoverProviderModels(provider, undefined, undefined, appSettings.language)
     } catch (error) {
       throw new Error((await import('./agent/provider-factory')).providerErrorMessage(error, provider.apiKey, appSettings.language))
     }

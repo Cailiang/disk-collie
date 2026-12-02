@@ -66,6 +66,9 @@ describe('local AI provider discovery', () => {
     const result = discoverLocalAiProviders(home, { GROK_RELAY_KEY: 'grok-test-key' })
 
     expect(result).toMatchObject({ sourcesFound: 4, detected: 4, rejected: 0 })
+    const japanese=discoverLocalAiProviders(home,{GROK_RELAY_KEY:'grok-test-key'},'ja-JP')
+    expect(japanese.candidates.map(item=>item.id)).toEqual(result.candidates.map(item=>item.id))
+    expect(japanese.candidates.map(item=>item.name)).toEqual(['Claude のローカル設定','Codex · relay','Gemini のローカル設定','Grok Relay'])
     expect(result.candidates.map(({ apiKey: _apiKey, ...provider }) => provider)).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^local-config-claude-/),

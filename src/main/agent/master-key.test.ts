@@ -22,6 +22,7 @@ describe('system-protected AI key migration', () => {
       writeFileSync(filename, legacy)
       const unavailable = new MasterKey(filename, {...testKeyProtection, available: () => false})
       unavailable.migrate(); expect(() => unavailable.get()).toThrow('unavailable')
+      expect(() => new MasterKey(filename, {...testKeyProtection, available: () => false}, () => 'ja-JP').get()).toThrow('キーチェーン')
       expect(() => new MasterKey(filename, {...testKeyProtection, encrypt: () => { throw new Error('locked') }}).get()).toThrow('locked')
       expect(readFileSync(filename)).toEqual(legacy)
     } finally { rmSync(directory, {recursive: true, force: true}) }
