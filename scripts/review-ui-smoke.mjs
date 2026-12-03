@@ -48,8 +48,18 @@ export async function verifyReviewUi(browser,baseUrl,viewport,directory){
           const scan=panel.getByRole('button',{name:t['common.scan'],exact:true});if(await scan.count())await scan.click()
           await panel.locator('.review-row').first().waitFor();await panel.getByRole('button',{name:t['review.viewFiles'],exact:true}).first().click()
           const files=page.locator('.review-files-dialog');await files.locator('.review-row').first().waitFor()
+          const fileDialogBounds=await files.boundingBox(),footerBounds=await files.locator('footer').boundingBox();assert(footerBounds.y>=0&&footerBounds.y+footerBounds.height<=viewport.height+1,'File actions remain visible without scrolling the dialog');assert(fileDialogBounds.x>=0)
           assert.equal(await files.locator('.review-row input:checked').count(),language==='zh-CN'?0:1,'Cancelled local selection survives language changes')
           await page.screenshot({path:`${directory}/${viewport.width}-review-local-${language}.png`})
+          if(language==='zh-CN'){
+            await files.getByRole('checkbox',{name:t['review.selectGroup'].replace('{name}',t['review.group.images']).replace('{count}','120'),exact:true}).check()
+            assert.equal(await files.locator('.review-row input:checked').count(),100)
+            assert.match(await files.locator('footer').innerText(),/120/)
+            await files.getByRole('button',{name:t['common.more'],exact:true}).click()
+            assert.equal(await files.locator('.review-row input:checked').count(),120,'Type selection includes files beyond the first page')
+            await files.getByRole('button',{name:t['review.clearSelection'],exact:true}).click()
+          }
+          const reveal=files.locator('.review-row .icon-button').first();await reveal.hover();await page.getByRole('tooltip').filter({hasText:t['common.reveal']}).waitFor();await page.mouse.move(0,0)
           const paths=await files.locator('.review-row code').allTextContents();assert(paths.every(path=>/Media|Database|Caches|Preferences/.test(path)))
           await files.locator('.review-row input').first().check();await files.getByRole('button',{name:t['common.trash'],exact:true}).click()
           const confirm=page.getByRole('dialog');assert(await confirm.getByRole('button',{name:t['review.execute'],exact:true}).isDisabled())
@@ -59,8 +69,12 @@ export async function verifyReviewUi(browser,baseUrl,viewport,directory){
           const scan=panel.getByRole('button',{name:t['common.scan'],exact:true});if(await scan.count())await scan.click()
           await panel.locator('.review-photo img').first().waitFor()
           assert.equal(await panel.locator('input:checked').count(),0,'Similar photos must not auto-select copies');assert.equal(await panel.locator('input[type=checkbox]').count(),2)
+          for(const [index,key] of ['common.reveal','file.ignore','common.trash'].entries()){
+            const action=panel.locator('.review-photo').first().locator('.review-photo-actions button').nth(index);await action.hover();await page.getByRole('tooltip').filter({hasText:t[key]}).waitFor();await page.mouse.move(0,0)
+          }
           await panel.getByRole('button',{name:t['review.comparePhotos'],exact:true}).click()
           const dialog=page.locator('.review-photo-dialog .space-dialog');await dialog.waitFor();assert.equal(await dialog.locator('img').count(),2)
+          const pairTrash=dialog.locator('.review-photo-actions button').last();await pairTrash.focus();await page.getByRole('tooltip').filter({hasText:t['common.trash']}).waitFor();await pairTrash.blur()
           const box=await dialog.boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width+1)
           await page.screenshot({path:`${directory}/${viewport.width}-review-photos-${language}.png`});await page.keyboard.press('Escape')
           await panel.getByRole('button',{name:t['review.selectOtherPhotos'],exact:true}).click()

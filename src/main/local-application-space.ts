@@ -1,15 +1,32 @@
 import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {lstat,readdir,realpath} from './physical-fs'
-import {isScanPathExcluded} from '../shared/scan-exclusions'
-import type {LocalSpaceItem,LocalSpaceScan,LocalSpaceFile,LocalSpaceFiles} from '../shared/review-types'
+import {isScanPathExcluded,scanPathMatcher} from '../shared/scan-exclusions'
+import type {LocalSpaceItem,LocalSpaceScan,LocalSpaceFile,LocalSpaceFiles,LocalFileGroup} from '../shared/review-types'
 
+const fileGroups:Record<Exclude<LocalFileGroup,'cache'>,RegExp>={
+  images:/\.(jpe?g|png|heic|heif|webp|gif|bmp|tiff?|avif)$/i,
+  videos:/\.(mp4|mov|m4v|avi|mkv|webm|wmv)$/i,
+  audio:/\.(mp3|m4a|aac|wav|silk|ogg|flac|amr)$/i,
+  documents:/\.(pdf|docx?|xlsx?|pptx?|txt|md|rtf|csv|odt|ods|odp)$/i,
+  archives:/\.(zip|7z|rar|tar|gz|bz2|xz)$/i
+}
+/** Only recognizable attachments and temporary files are cleanup candidates. */
+export function localFileGroup(location:string):LocalFileGroup|null{
+  const parts=location.toLowerCase().split(/[/\\]/),name=parts.at(-1)||''
+  if(/(?:^|\.)(?:db|sqlite|sqlite3|dat|bin|mdb|ldb|sst|json|plist|ini|toml|ya?ml|key|pem|p12|pfx)(?:[.\-]|$)/.test(name)||parts.some(part=>/^(config|configs|settings|preferences|auth|accounts|keychain|keychains|leveldb)$/.test(part)))return null
+  for(const [group,pattern]of Object.entries(fileGroups))if(pattern.test(name))return group as LocalFileGroup
+  if(/\.(cache|tmp|temp|log)$/.test(name)&&parts.some(part=>/^(cache|caches|code cache|gpucache|tmp|temp|logs?)$/.test(part)))return 'cache'
+  return null
+}
 export function localSpaceCategory(location:string):LocalSpaceItem['category']{
   const parts=location.toLowerCase().split(/[/\\]/),name=parts.at(-1)||''
-  if(/\.(db|sqlite|sqlite3)(-wal|-shm|-journal)?$/.test(name)||parts.some((part)=>/^(database|databases|db|msg|message|messages)$/.test(part)))return 'database'
-  if(/\.(plist|ini|json|toml|yaml|yml|key|pem)$/.test(name)||parts.some((part)=>/^(config|configs|settings|preferences|auth|accounts)$/.test(part)))return 'settings'
-  if(parts.some((part)=>/^(cache|caches|code cache|gpucache|tmp|temp|logs)$/.test(part)))return 'cache'
-  if(/\.(jpe?g|png|heic|webp|gif|mp4|mov|m4v|avi|mp3|m4a|aac|wav|silk)$/.test(name)||parts.some((part)=>/^(image|images|video|videos|audio|files|filestorage|attachments|media)$/.test(part)))return 'media'
+  if(/\.(db|sqlite|sqlite3)(?:[.\-]|$)/.test(name))return 'database'
+  if(/\.(plist|ini|json|toml|yaml|yml|key|pem)$/.test(name)||parts.some(part=>/^(config|configs|settings|preferences|auth|accounts)$/.test(part)))return 'settings'
+  if(parts.some(part=>/^(cache|caches|code cache|gpucache|tmp|temp|logs)$/.test(part)))return 'cache'
+  const group=localFileGroup(location)
+  if(group&&['images','videos','audio','documents','archives'].includes(group))return 'media'
+  if(parts.some(part=>/^(database|databases|db|msg|message|messages)$/.test(part)))return 'database'
   return 'other'
 }
 
@@ -30,8 +47,11 @@ export function localApplicationRoots(home:string,platform:NodeJS.Platform,env:N
 }
 
 const applicationAliases:Record<string,string[]>={WeChat:['WeChat','Weixin','微信','wechat','weixin'],QQ:['QQ','qq'],Telegram:['Telegram','Telegram Desktop','telegram-desktop'],DingTalk:['DingTalk','钉钉'],Feishu:['Feishu','Lark','飞书']}
+export function runningLocalApplications(files:Array<{application:string}>,running:(name:string)=>boolean):string[]{
+  return [...new Set(files.map(file=>file.application))].filter(application=>(applicationAliases[application]||[application]).some(running))
+}
 export function assertLocalApplicationsClosed(files:LocalSpaceFile[],running:(name:string)=>boolean):void{
-  for(const application of new Set(files.map(file=>file.application)))if((applicationAliases[application]||[application]).some(running))throw new Error('storage.localApplicationRunning')
+  if(runningLocalApplications(files,running).length)throw new Error('storage.localApplicationRunning')
 }
 interface RegisteredFile {file:LocalSpaceFile;dev:number;ino:number;size:number;modified:number;changed:number;links:number}
 /** Only registered files under discovered app roots can be reviewed and moved to Trash. */
@@ -41,13 +61,20 @@ export class LocalApplicationSpace {
   clear():void{this.items.clear();this.files.clear()}
   list():LocalSpaceItem[]{return [...this.items.values()].map(item=>({...item})).sort((a,b)=>b.size-a.size)}
   file(id:string):LocalSpaceFile{const entry=this.files.get(id);if(!entry)throw new Error('storage.itemUnavailable');return {...entry.file}}
-  page(id:string,offset=0):LocalSpaceFiles{
-    const item=this.get(id),files=[...this.files.values()].map(entry=>entry.file).filter(file=>file.itemId===id).sort((a,b)=>b.size-a.size||a.path.localeCompare(b.path))
-    return {item:{...item},files:files.slice(offset,offset+100).map(file=>({...file})),total:files.length,nextOffset:offset+100<files.length?offset+100:null}
+  select(id:string,group?:LocalFileGroup):LocalSpaceFile[]{
+    this.get(id)
+    return [...this.files.values()].map(entry=>entry.file).filter(file=>file.itemId===id&&(!group||file.group===group)).sort((a,b)=>b.size-a.size||a.path.localeCompare(b.path)).map(file=>({...file}))
+  }
+  page(id:string,offset=0,group?:LocalFileGroup):LocalSpaceFiles{
+    const item=this.get(id),all=this.select(id),files=group?all.filter(file=>file.group===group):all
+    const groups:LocalSpaceFiles['groups']=[]
+    for(const file of all){let summary=groups.find(summary=>summary.kind===file.group);if(!summary){summary={kind:file.group,count:0,size:0};groups.push(summary)}summary.count++;summary.size+=file.size}
+    return {item:{...item},files:files.slice(offset,offset+100),total:files.length,nextOffset:offset+100<files.length?offset+100:null,groups}
   }
   async validate(id:string,excluded:string[]):Promise<LocalSpaceFile>{
     const entry=this.files.get(id);if(!entry)throw new Error('storage.itemUnavailable')
     const file=entry.file
+    if(!localFileGroup(path.relative(this.get(file.itemId).path,file.path)))throw new Error('storage.localProtected')
     if(isScanPathExcluded(file.path,excluded))throw new Error('storage.excludedPath')
     if(await realpath(file.path)!==file.path)throw new Error('storage.changed')
     const stat=await lstat(file.path)
@@ -59,19 +86,12 @@ export class LocalApplicationSpace {
     if(!files.length)throw new Error('storage.itemUnavailable')
     if(files.some(file=>file.category!=='cache')&&!acknowledged)throw new Error('storage.localDataAcknowledgement')
     assertLocalApplicationsClosed(files,running)
-    // SQLite sidecars belong to the same database; require the complete family if any are present.
-    const selected=new Set(files.map(file=>file.path))
-    for(const file of files.filter(file=>file.category==='database')){
-      const base=file.path.replace(/-(wal|shm|journal)$/,'')
-      for(const member of [base,base+'-wal',base+'-shm',base+'-journal']){
-        try{await lstat(member);if(!selected.has(member))throw new Error('storage.localDatabaseFamily')}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error}
-      }
-    }
     for(const file of files)await this.validate(file.id,excluded)
     return files
   }
   forget(paths:string[]):void{
-    for(const [id,entry] of this.files)if(isScanPathExcluded(entry.file.path,paths)){
+    const removed=scanPathMatcher(paths)
+    for(const [id,entry] of this.files)if(removed(entry.file.path)){
       this.files.delete(id);const item=this.items.get(entry.file.itemId)
       if(item){item.size=Math.max(0,item.size-entry.file.size);if(--item.count===0)this.items.delete(item.id)}
     }
@@ -106,10 +126,12 @@ export class LocalApplicationSpace {
               else if(stat.isFile()){
                 const category=localSpaceCategory(path.relative(root.path,target))
                 let item=categories.get(category)
-                if(!item){item={id:randomUUID(),application:root.application,path:root.path,category,size:0,errors:0,count:0};categories.set(category,item);items.set(item.id,item)}
+                if(!item){item={id:randomUUID(),application:root.application,path:root.path,category,size:0,errors:0,count:0,protectedCount:0,protectedSize:0};categories.set(category,item);items.set(item.id,item)}
                 const size=Number.isFinite(stat.blocks)?stat.blocks*512:stat.size
                 item.size+=size;item.count++
-                const file:LocalSpaceFile={id:randomUUID(),itemId:item.id,application:item.application,category,path:target,size,modified:stat.mtimeMs}
+                const group=localFileGroup(path.relative(root.path,target))
+                if(!group){item.protectedCount++;item.protectedSize+=size;continue}
+                const file:LocalSpaceFile={id:randomUUID(),itemId:item.id,application:item.application,category,group,path:target,size,modified:stat.mtimeMs}
                 files.set(file.id,{file,dev:stat.dev,ino:stat.ino,size:stat.size,modified:stat.mtimeMs,changed:stat.ctimeMs,links:stat.nlink})
               }
             }catch{errors++}

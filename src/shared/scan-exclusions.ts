@@ -32,3 +32,19 @@ export function isScanPathExcluded(target:string,excludedPaths:readonly string[]
 export function scanPathsOverlap(target:string,excludedPaths:readonly string[]=[]):boolean {
   return isScanPathExcluded(target,excludedPaths)||excludedPaths.some((entry)=>isScanPathExcluded(entry,[target]))
 }
+
+/** Reuse normalized roots for large removal batches instead of comparing every pair. */
+export function scanPathMatcher(paths:readonly string[]):(target:string)=>boolean{
+  const roots=new Set(paths.map(normalized))
+  return target=>{
+    let current=normalized(target)
+    for(;;){
+      if(roots.has(current))return true
+      const slash=current.lastIndexOf('/')
+      if(slash<0)return false
+      const parent=slash===0?'/':slash===2&&current[1]===':'?current.slice(0,3):slash===1&&current.startsWith('//')?'//':current.slice(0,slash)
+      if(parent===current)return false
+      current=parent
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest'
-import {normalizeScanExcludedDirectories,isScanPathExcluded,scanPathsOverlap} from './scan-exclusions'
+import {scanPathMatcher,normalizeScanExcludedDirectories,isScanPathExcluded,scanPathsOverlap} from './scan-exclusions'
 describe('scan directory exclusions',()=>{
   it('normalizes absolute paths without changing valid spaces or POSIX backslashes',()=>{
     expect(normalizeScanExcludedDirectories(['/Users/alex/Private/','/Users/alex/./Private','/Users/alex/x/../Private','/Users/alex/trailing ','/Users/alex/back\\slash','relative',null,'/bad\npath'])).toEqual(['/Users/alex/Private','/Users/alex/trailing ','/Users/alex/back\\slash'])
@@ -20,4 +20,12 @@ describe('scan directory exclusions',()=>{
     expect(isScanPathExcluded('\\\\server\\Share\\folder\\child',['\\\\SERVER\\share\\folder'])).toBe(true)
     expect(isScanPathExcluded('\\\\server\\Share2\\file',['\\\\server\\Share'])).toBe(false)
   })
+})
+
+it('matches large removal batches on complete normalized path components',()=>{
+  const matches=scanPathMatcher(['/home/photos/a.jpg','/home/cache','C:\\Users\\Test\\Data','//server/share/old'])
+  for(const path of ['/home/photos/a.jpg','/home/cache/file','c:/users/test/data/image.jpg','//server/share/old/nested'])expect(matches(path)).toBe(true)
+  for(const path of ['/home/photos/a.jpg.bak','/home/cache-new','C:/Users/Test/Database','//server/share/older'])expect(matches(path)).toBe(false)
+  expect(scanPathMatcher(['/'])('/any/path')).toBe(true)
+  expect(scanPathMatcher(['C:/'])('c:/any/path')).toBe(true)
 })

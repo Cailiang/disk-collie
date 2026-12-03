@@ -85,3 +85,26 @@
 .review-continue{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0;padding:12px 0;border-block:1px solid var(--line)}
 .review-continue p{font-size:12px;line-height:1.7;margin:0}
 .review-files-dialog footer{flex-wrap:wrap}
+
+.review-file-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:12px 0}
+.review-file-groups>div{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;min-width:0}
+.review-group-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;text-align:left;padding:6px;border:0;background:transparent;color:var(--text);cursor:pointer}
+.review-group-filter span{font-size:11px;color:var(--text-secondary)}
+.review-file-groups .is-active .review-group-filter{color:var(--accent);background:var(--accent-soft)}
+.review-app-status{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+.review-app-status p{flex:1;min-width:180px;font-size:12px;line-height:1.6;margin:8px 0}
+.review-protected-note{font-size:12px;color:var(--text-secondary)}
+@media(max-width:700px){.review-file-groups{grid-template-columns:1fr}.review-local-files{max-height:35vh}}
+
+.review-files-dialog .space-dialog{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 32px)}
+.review-files-dialog .space-dialog>h2,.review-files-dialog .space-dialog>p,.review-files-dialog .review-app-status,.review-files-dialog .review-file-groups,.review-files-dialog .review-select-page,.review-files-dialog .space-dialog>button,.review-files-dialog footer{flex-shrink:0}
+.review-files-dialog .review-local-files{flex:1 1 auto;min-height:70px;max-height:42vh}
+.review-files-dialog .space-dialog>button{align-self:flex-start}
+.review-files-dialog .review-attachment-note{font-size:12px;line-height:1.6;margin:6px 0}
+.review-files-dialog footer{margin-top:8px;padding-top:8px}
+@media(max-width:700px){.review-files-dialog .space-dialog{padding:16px}.review-files-dialog .review-local-files{max-height:30vh}.review-files-dialog .review-note{margin:6px 0}.review-file-groups{margin:6px 0}.review-app-status p{margin:4px 0}.review-files-dialog .space-dialog>h2{font-size:18px}}
+
+.review-files-body{min-height:0;overflow:auto;padding-right:2px}
+.review-files-dialog .review-local-files{flex:initial;min-height:0;max-height:40vh}
+.review-files-dialog .review-files-body>p{font-size:12px;line-height:1.6}
+.review-files-dialog .review-files-body>button{margin-top:4px}

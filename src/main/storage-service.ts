@@ -1,10 +1,10 @@
 import {selectedPhotos,removePhotoPaths} from './photo-review'
 import {StorageLocations} from './storage-locations'
 import {StoragePending} from './storage-pending'
-import {LocalApplicationSpace,localApplicationRoots,assertLocalApplicationsClosed} from './local-application-space'
+import {LocalApplicationSpace,localApplicationRoots,assertLocalApplicationsClosed,runningLocalApplications} from './local-application-space'
 import type {SimilarPhotoScan} from '../shared/review-types'
 import {applicationProcessMatcher} from './application-process-match'
-import {isScanPathExcluded,scanPathsOverlap} from '../shared/scan-exclusions'
+import {isScanPathExcluded,scanPathsOverlap,scanPathMatcher} from '../shared/scan-exclusions'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -208,9 +208,9 @@ export class StorageService {
   }
   private async reconcile(locations:string[]):Promise<void> {
     if(!locations.length)return
-    const pending:Promise<void>[]=[]
+    const pending:Promise<void>[]=[],removed=scanPathMatcher(locations)
     this.localSpace.forget(locations)
-    this.pending.remove(this.pending.list().filter(item=>isScanPathExcluded(item.path,locations)).map(item=>item.id))
+    this.pending.remove(this.pending.list().filter(item=>removed(item.path)).map(item=>item.id))
     if(this.photoEngine){
       if(this.photoResult)this.photoResult=removePhotoPaths(this.photoResult,locations)
       pending.push(this.photoEngine.request('forget',{paths:locations}).then(()=>undefined))
@@ -218,7 +218,7 @@ export class StorageService {
     for(const [mode,session] of this.sessions){
       for(const location of locations)session.removed.add(location)
       for(const [id,group] of session.groups){
-        group.files=group.files.filter((file)=>!locations.some((location)=>file.path===location||file.path.startsWith(location+path.sep)))
+        group.files=group.files.filter((file)=>!removed(file.path))
         group.reclaimable=group.files.slice(1).reduce((sum,file)=>sum+file.allocated,0)
         if(group.files.length<2)session.groups.delete(id)
       }
@@ -228,13 +228,14 @@ export class StorageService {
     }
     await Promise.all(pending)
   }
-  private async activity(kind: StorageActivity['kind'], jobs: Array<{ path: string; size: number; run: () => Promise<void|PrivacyOutcome>;privacyId?:string;deepCleanId?:string;recoveryMethod?:'trash'|'permanent' }>,skipped=0,deep=false): Promise<StorageActivity> {
+  private async activity(kind: StorageActivity['kind'], jobs: Array<{ path: string; size: number; run: () => Promise<void|PrivacyOutcome>;privacyId?:string;deepCleanId?:string;recoveryMethod?:'trash'|'permanent' }>,skipped=0,deep=false,options:{scope?:import('../shared/storage-types').StorageTaskScope;persistInterval?:number}={}): Promise<StorageActivity> {
     const epoch=this.scopeEpoch
     const record: StorageActivity = { id: randomUUID(), date: new Date().toISOString(), kind, items: 0, bytes: 0, failures: 0, locations: [],removedPaths:[],recovery:[],...(deep||jobs.some((job)=>job.deepCleanId)?{deepCleanIds:[],skipped,unchanged:0}:{}),...(kind==='privacy'?{privacyIds:[],traces:0,skipped,unchanged:0}:{}) }
     this.history.unshift(record); await this.save()
-    const started=Date.now();let processed=0
+    const started=Date.now(),interval=options.persistInterval||0;let processed=0,lastSaved=started,lastProgress=0
+    const report=(target:string,force=false):void=>{if(!interval||force||Date.now()-lastProgress>=100){lastProgress=Date.now();this.progress({scope:options.scope||(kind==='uninstall'?'apps':kind),phase:'cleaning',entries:processed,total:jobs.length,elapsedMs:Date.now()-started,path:target})}}
     for (const job of jobs) {
-      this.progress({scope:kind==='uninstall'?'apps':kind,phase:'cleaning',entries:processed,total:jobs.length,elapsedMs:Date.now()-started,path:job.path})
+      report(job.path)
       const accept=(outcome:void|PrivacyOutcome):void=>{
         const changed=outcome?outcome.changed:true
         if(changed){record.items++;record.bytes+=outcome?outcome.size:job.size;record.locations.push(job.path);record.recovery!.push({path:job.path,method:job.recoveryMethod||(kind==='privacy'||kind==='cleanup'?'permanent':'trash')})}else record.unchanged=(record.unchanged||0)+1
@@ -247,8 +248,8 @@ export class StorageService {
       }
       try{if(kind!=='uninstall'&&epoch!==this.scopeEpoch)throw new Error('storage.scopeChanged');accept(await job.run())}
       catch(error) {if(error instanceof PrivacyCleanupError)accept(error.outcome);record.failures++;const message=error instanceof Error?error.message:String(error);(record.errors??=[]).push({path:job.path,message:error instanceof StorageDirectoryProtectionError?translate(this.language(),`storage.directoryBlocked.${error.reason}`,{path:error.path}):message.startsWith('privacy.')||message.startsWith('deep.')||message.startsWith('storage.')?translate(this.language(),message):message})}
-      processed++;await this.save()
-      this.progress({scope:kind==='uninstall'?'apps':kind,phase:'cleaning',entries:processed,total:jobs.length,elapsedMs:Date.now()-started,path:job.path})
+      processed++;if(!interval||processed===jobs.length||Date.now()-lastSaved>=interval){await this.save();lastSaved=Date.now()}
+      report(job.path,processed===jobs.length)
     }
     await this.reconcile(record.removedPaths!)
     return record
@@ -760,7 +761,7 @@ export class StorageService {
       return this.activity('analysis',files.map(file=>({path:file.path,size:file.size,run:async()=>{
         if(Date.now()-checkedAt>1000){assertLocalApplicationsClosed(files,await this.privacyProcesses());checkedAt=Date.now()}
         await this.localSpace.validate(file.id,this.getScanExclusions());await shell.trashItem(file.path)
-      }})))
+      }})),0,false,{scope:'local-space',persistInterval:250})
     },true)
   }
   register(): void {
@@ -783,9 +784,12 @@ export class StorageService {
       const cancellation=new AbortController();this.localCancellation=cancellation
       try{const fixture=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_DEEP_HOME:undefined;return await this.localSpace.scan(localApplicationRoots(fixture||home,process.platform,fixture?{}:process.env),this.getScanExclusions(),cancellation.signal)}finally{this.localCancellation=null}
     }))
-    handle('local-files',(v)=>{const q=z.object({id:z.string().uuid(),offset:int.default(0)}).parse(v);return this.localSpace.page(q.id,q.offset)})
+    const localGroup=z.enum(['images','videos','audio','documents','archives','cache'])
+    handle('local-files',(v)=>{const q=z.object({id:z.string().uuid(),offset:int.default(0),group:localGroup.optional()}).parse(v);return this.localSpace.page(q.id,q.offset,q.group)})
+    handle('local-select',(v)=>{const q=z.object({id:z.string().uuid(),group:localGroup}).parse(v);return this.localSpace.select(q.id,q.group)})
+    handle('local-status',async()=>runningLocalApplications(this.localSpace.list(),await this.privacyProcesses()))
     handle('local-items',()=>this.localSpace.list())
-    handle('local-clean',(v)=>this.cleanLocal(z.object({ids:z.array(z.string().uuid()).min(1).max(500),acknowledgeData:z.boolean().default(false)}).parse(v)))
+    handle('local-clean',(v)=>this.cleanLocal(z.object({ids:z.array(z.string().uuid()).min(1).max(100000),acknowledgeData:z.boolean().default(false)}).parse(v)))
     handle('local-reveal',async(v)=>{const file=await this.localSpace.validate(z.string().uuid().parse(v),this.getScanExclusions());shell.showItemInFolder(file.path)})
     handle('photos',(v)=>this.photos(z.object({scopeId:z.string().max(100),distance:z.number().int().min(0).max(8).default(4),resume:z.number().int().positive().optional()}).parse(v)))
     handle('photo-clean',(v)=>this.cleanPhotos(scope.extend({ids:z.array(int).min(1).max(500)}).parse(v)))

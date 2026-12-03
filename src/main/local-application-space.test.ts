@@ -2,7 +2,7 @@ import {afterEach,describe,it,expect} from 'vitest'
 import {mkdtemp,mkdir,realpath,rm,writeFile,readFile,symlink} from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
-import {LocalApplicationSpace,localApplicationRoots,localSpaceCategory} from './local-application-space'
+import {LocalApplicationSpace,localApplicationRoots,localSpaceCategory,localFileGroup,runningLocalApplications} from './local-application-space'
 const roots:string[]=[]
 afterEach(async()=>{await Promise.all(roots.splice(0).map((root)=>rm(root,{recursive:true,force:true})))})
 describe('local application storage review',()=>{
@@ -25,23 +25,39 @@ describe('local application storage review',()=>{
     expect(service.get(scan.items[0].id).path).toBe(home)
     service.clear();expect(()=>service.get(scan.items[0].id)).toThrow('storage.itemUnavailable')
   })
-  it('lists actual category files and requires acknowledgement, closed apps and complete database families',async()=>{
+  it('separates attachments from database folders and excludes protected files even inside cache/media paths',async()=>{
     const home=await realpath(await mkdtemp(path.join(os.tmpdir(),'collie-local-actions-')));roots.push(home)
-    await mkdir(path.join(home,'Cache'));await mkdir(path.join(home,'Media'))
-    for(const name of ['Cache/a.tmp','Media/a.jpg','messages.db','messages.db-wal'])await writeFile(path.join(home,name),name)
+    await mkdir(path.join(home,'Cache'));await mkdir(path.join(home,'Messages'))
+    for(const name of ['Cache/a.tmp','Cache/state.db','Cache/blob.dat','Cache/model.bin','Messages/a.jpg','Messages/a.mp4','messages.db','messages.db-wal','messages.db-shm','messages.db-journal','messages.db.backup','auth.json','account.plist','unknown'])await writeFile(path.join(home,name),name)
     const service=new LocalApplicationSpace(),scan=await service.scan([{application:'WeChat',path:home}],[])
     const cache=service.page(scan.items.find(item=>item.category==='cache')!.id),media=service.page(scan.items.find(item=>item.category==='media')!.id),db=service.page(scan.items.find(item=>item.category==='database')!.id)
-    expect(cache.files[0].path).toBe(path.join(home,'Cache/a.tmp'));expect(media.files[0].path).toBe(path.join(home,'Media/a.jpg'))
+    expect(cache.files.map(file=>path.basename(file.path))).toEqual(['a.tmp'])
+    expect(media.files.map(file=>file.group).sort()).toEqual(['images','videos'])
+    expect(db.total).toBe(0);expect(db.item.protectedCount).toBe(db.item.count)
+    expect(scan.items.reduce((sum,item)=>sum+item.protectedCount,0)).toBe(11)
+    expect(()=>service.file(db.item.id)).toThrow('storage.itemUnavailable')
     await expect(service.prepare([media.files[0].id],false,()=>false,[])).rejects.toThrow('storage.localDataAcknowledgement')
     await expect(service.prepare([cache.files[0].id],true,name=>name==='Weixin',[])).rejects.toThrow('storage.localApplicationRunning')
-    await expect(service.prepare([db.files[0].id],true,()=>false,[])).rejects.toThrow('storage.localDatabaseFamily')
-    expect(await service.prepare(db.files.map(file=>file.id),true,()=>false,[])).toHaveLength(2)
+    expect(runningLocalApplications(media.files,name=>name==='WeChat')).toEqual(['WeChat'])
+    expect(await service.prepare(media.files.map(file=>file.id),true,()=>false,[])).toHaveLength(2)
     await writeFile(cache.files[0].path,'changed after review')
     await expect(service.prepare([media.files[0].id,cache.files[0].id],true,()=>false,[])).rejects.toThrow('storage.changed')
-    expect(await readFile(media.files[0].path,'utf8')).toBe('Media/a.jpg')
-    service.forget([media.files[0].path]);expect(service.list().some(item=>item.category==='media')).toBe(false)
-    expect(()=>service.file(media.files[0].id)).toThrow('storage.itemUnavailable')
+    expect(await readFile(media.files[0].path,'utf8')).toMatch(/^Messages/)
+    service.forget(media.files.map(file=>file.path));expect(service.list().some(item=>item.category==='media')).toBe(false)
   })
+  it('selects a whole type across pages without admitting protected binary data',async()=>{
+    const home=await realpath(await mkdtemp(path.join(os.tmpdir(),'collie-local-groups-')));roots.push(home)
+    await Promise.all(Array.from({length:130},(_,i)=>writeFile(path.join(home,`${i}.JPG`),'owned image')))
+    await writeFile(path.join(home,'other.mp4'),'owned video');await writeFile(path.join(home,'image.dat'),'protected')
+    const service=new LocalApplicationSpace(),scan=await service.scan([{application:'Fixture',path:home}],[])
+    const id=scan.items.find(item=>item.category==='media')!.id,first=service.page(id,0,'images'),second=service.page(id,100,'images')
+    expect(first.files).toHaveLength(100);expect(second.files).toHaveLength(30);expect(first.total).toBe(130)
+    expect(first.groups.map(group=>[group.kind,group.count]).sort()).toEqual([['images',130],['videos',1]])
+    const selection=service.select(id,'images');expect(selection).toHaveLength(130)
+    expect(await service.prepare(selection.map(file=>file.id),true,()=>false,[])).toHaveLength(130)
+    expect(service.select(id,'videos')).toHaveLength(1)
+  })
+  it.each(['Cache/SESSION.DB','Media/picture.dat','Cache/content.bin','Messages/chat.sqlite-wal','db-journal','database.db.backup','auth/config.jpg','settings/photo.png','Cache/unknown','state.ldb','MANIFEST-00001'])( 'protects %s',target=>expect(localFileGroup(target)).toBeNull())
   it('cancellation never publishes a partial inventory',async()=>{
     const controller=new AbortController();controller.abort()
     await expect(new LocalApplicationSpace().scan([],[],controller.signal)).rejects.toThrow('storage.reviewCancelled')

@@ -4,6 +4,15 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.60 - 2026-12-03
+
+- Group local-app attachments by images, videos, audio, documents, archives and temporary files; whole-type selection includes unloaded pages.
+- Protect databases and their logs, .dat/.bin, account settings and unrecognized files from cleanup; keep their occupied-space totals visible.
+- Show related app running status before cleanup with an explicit recheck and preserved selection.
+- Add hover and keyboard-focus tooltips to Review center icon actions, including photo comparison dialogs.
+- 本地应用文件按类型分组，支持跨分页全选；数据库及日志、.dat/.bin、账户配置和未知文件只统计占用，不参与清理。
+- 提前显示相关应用运行状态，退出后可重新检查并继续原有选择；审阅中心及照片对比按钮补齐悬停和键盘提示。
+
 ## 1.0.59 - 2026-12-03
 
 - Remove the app-picker uninstall shortcut and Recent operations page; keep app search and cleanup totals.

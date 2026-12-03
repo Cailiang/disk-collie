@@ -27,10 +27,13 @@ try {
         assert.deepEqual(result.items.map(file=>file.name).sort(),['large-a','large-b'])
         assert.equal(index.retained,103,'Keep directories and large candidates, without retaining small files')
         for(const file of result.items){const verified=await request('entry',{id:file.id});assert.equal(verified.identity,file.identity);assert.equal(verified.modified,file.modified)}
-        const changed=result.items.find(file=>file.name==='large-b')
-        await writeFile(path.join(fixture,'large-b'),'changed')
-        await assert.rejects(request('entry',{id:changed.id}),/changed/)
-        await writeFile(path.join(fixture,'large-b'),Buffer.alloc(12*1024*1024,9))
+        // Compare both traversals before mutating the fixture: recreating a file
+        // can change APFS allocated extents even when its logical size is identical.
+        if(!standard){
+          const changed=result.items.find(file=>file.name==='large-b')
+          await writeFile(path.join(fixture,'large-b'),'changed')
+          await assert.rejects(request('entry',{id:changed.id}),/changed/)
+        }
         return {entries:index.entries,retained:index.retained,size:index.root.size,allocated:index.root.allocated,elapsedMs:index.elapsedMs}
       }
       const large=await request('large',{minimum:1024*1024,search:'',offset:0});assert.equal(large.count,2)

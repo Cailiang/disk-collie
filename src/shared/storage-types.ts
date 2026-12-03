@@ -1,4 +1,4 @@
-import type {ScanLocation,PendingFile,LocalSpaceScan,LocalSpaceFiles,LocalSpaceItem,SimilarPhotoScan} from './review-types'
+import type {ScanLocation,PendingFile,LocalSpaceScan,LocalSpaceFiles,LocalSpaceFile,LocalSpaceItem,LocalFileGroup,SimilarPhotoScan} from './review-types'
 import type {StorageDirectoryPlan} from './storage-directory-types'
 import type {DeepCleanScan,DeepCleanPreview,DeepCleanGroup} from './deep-clean-types'
 import type { ApplicationUpdateMode, ApplicationUpdateResult, ApplicationUpdateSource } from './types'
@@ -137,7 +137,9 @@ export interface StorageApi {
   storageCleanPending:(input:{ids:string[];acknowledgeApplicationData:boolean})=>Promise<StorageActivity>
   storageLocalSpace:()=>Promise<LocalSpaceScan>
   storageLocalReveal:(id:string)=>Promise<void>
-  storageLocalFiles:(input:{id:string;offset?:number})=>Promise<LocalSpaceFiles>
+  storageLocalFiles:(input:{id:string;offset?:number;group?:LocalFileGroup})=>Promise<LocalSpaceFiles>
+  storageLocalSelect:(input:{id:string;group:LocalFileGroup})=>Promise<LocalSpaceFile[]>
+  storageLocalStatus:()=>Promise<string[]>
   storageLocalItems:()=>Promise<LocalSpaceItem[]>
   storageLocalClean:(input:{ids:string[];acknowledgeData:boolean})=>Promise<StorageActivity>
   storagePhotos:(input:{scopeId:string;distance:number;resume?:number})=>Promise<SimilarPhotoScan>
