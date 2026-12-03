@@ -4,7 +4,7 @@ import {StoragePending} from './storage-pending'
 import {LocalApplicationSpace,localApplicationRoots,assertLocalApplicationsClosed,runningLocalApplications} from './local-application-space'
 import type {SimilarPhotoScan} from '../shared/review-types'
 import {applicationProcessMatcher} from './application-process-match'
-import {isScanPathExcluded,scanPathsOverlap,scanPathMatcher} from '../shared/scan-exclusions'
+import {isScanPathExcluded,scanPathsOverlap,scanPathMatcher,scanIgnoreAncestors} from '../shared/scan-exclusions'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -18,7 +18,7 @@ import {watch,type FSWatcher} from 'node:fs'
 import {ApplicationInventoryCache} from './application-inventory-cache'
 import {storageScanScope} from './storage-scan-scope'
 import {duplicateRemovalGroups} from '../shared/duplicate-selection'
-import type {ApplicationInventoryState} from '../shared/storage-types'
+import type {ApplicationInventoryState,StorageIgnoreTarget} from '../shared/storage-types'
 import type { CleanupItem, DuplicateGroup, RelatedApplicationFile, StorageActivity, StorageApplication, StorageEntry, StorageIndex, StorageMode, StorageTarget, StorageProperties } from '../shared/storage-types'
 import { fileCategories } from '../shared/file-categories'
 import type { StorageScanOptions } from '../shared/storage-types'
@@ -54,6 +54,10 @@ const targetInput=z.discriminatedUnion('type',[
   z.object({type:z.literal('rule'),id:z.string().uuid(),path:z.string().max(10000)}),
   z.object({type:z.literal('related'),id:z.string().uuid()}),
   z.object({type:z.literal('application'),id:z.string().uuid()})
+])
+const ignoreInput=z.discriminatedUnion('type',[
+  targetInput.options[0].extend({ancestorLevels:int.max(256).optional()}).strict(),
+  targetInput.options[1].strict(),targetInput.options[2].strict(),targetInput.options[3].strict()
 ])
 interface Snapshot { path: string; dev: number; ino: number; modified: number; size: number; directory: boolean }
 async function snapshot(target: string): Promise<Snapshot> {
@@ -653,11 +657,17 @@ export class StorageService {
     const stat=await lstat(item.path),date=(milliseconds:number):string|null=>milliseconds>0?new Date(milliseconds).toISOString():null
     return {name:path.basename(item.path)||item.path,path:item.path,directory:stat.isDirectory(),size:stat.isFile()?stat.size:item.size??null,allocated:stat.isFile()?(Number.isFinite(stat.blocks)?stat.blocks*512:null):item.allocated??null,createdAt:date(stat.birthtimeMs),modifiedAt:date(stat.mtimeMs),accessedAt:date(stat.atimeMs),permissions:process.platform==='win32'?null:(stat.mode&0o777).toString(8).padStart(3,'0')}
   }
-  async ignore(target:StorageTarget):Promise<{path:string}> {
+  async ignore(target:StorageIgnoreTarget):Promise<{path:string}> {
     const item=await this.resolveTarget(target)
     if(item.root||path.dirname(item.path)===item.path)throw new Error('storage.ignoreRoot')
+    if(target.ancestorLevels){
+      const root=target.type==='entry'?this.session(target.generation).index.root?.path:undefined
+      const ancestor=root?scanIgnoreAncestors(item.path,root)[target.ancestorLevels-1]:undefined
+      if(!ancestor)throw new Error('storage.ignoreRoot')
+      item.path=ancestor
+    }
     if(!this.saveExclusion)throw new Error('storage.ignoreUnavailable')
-    // Persist only a main-owned registered path. Never treat renderer paths as authority.
+    // Persist only a main-owned registered path or its bounded ancestor.
     this.saveExclusion(item.path)
     this.invalidateDirectoryPlan()
     this.photoEngine?.stop();this.photoEngine=null;this.photoResult=null;++this.photoGeneration
@@ -818,7 +828,7 @@ export class StorageService {
     handle('reveal',async(v)=>{const q=entryInput.parse(v);const entry=await this.session(q.generation).engine.request<StorageEntry>('entry',q);shell.showItemInFolder(entry.path)})
     handle('reveal-target',async(v)=>{shell.showItemInFolder((await this.resolveTarget(targetInput.parse(v))).path)})
     handle('properties',(v)=>this.properties(targetInput.parse(v)))
-    handle('ignore',(v)=>this.ignore(targetInput.parse(v)))
+    handle('ignore',(v)=>this.ignore(ignoreInput.parse(v)))
     handle('cleanup',(v)=>this.cleanup(z.boolean().parse(v)))
     handle('deep-scan',(v)=>this.scanDeep(z.array(z.enum(['system','user-cache','browser','application','development','project','xcode','ai','container','application-optimization','custom'])).min(1).max(11).optional().parse(v)))
     handle('deep-preview',(v)=>{const q=z.object({id:z.string().uuid(),offset:int.max(200000).default(0)}).parse(v);return this.deepCleanService.preview(q.id,q.offset)})

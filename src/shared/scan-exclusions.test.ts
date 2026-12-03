@@ -1,6 +1,18 @@
 import {describe,expect,it} from 'vitest'
-import {scanPathMatcher,normalizeScanExcludedDirectories,isScanPathExcluded,scanPathsOverlap} from './scan-exclusions'
+import {scanPathMatcher,normalizeScanExcludedDirectories,isScanPathExcluded,scanPathsOverlap,scanIgnoreAncestors} from './scan-exclusions'
 describe('scan directory exclusions',()=>{
+  it('offers nearest parents through the scan boundary, preserving names and excluding volume/share roots',()=>{
+    const file='/Users/fangcl/Downloads/work/标书/商务及技术比选应答书【最终1223】.docx'
+    expect(scanIgnoreAncestors(file,'/')).toEqual(['/Users/fangcl/Downloads/work/标书','/Users/fangcl/Downloads/work','/Users/fangcl/Downloads','/Users/fangcl','/Users'])
+    expect(scanIgnoreAncestors(file,'/Users/fangcl/Downloads')).toEqual(['/Users/fangcl/Downloads/work/标书','/Users/fangcl/Downloads/work'])
+    expect(scanIgnoreAncestors('/scan/file','/scan')).toEqual([])
+    expect(scanIgnoreAncestors('/other/file','/scan')).toEqual([])
+    expect(scanIgnoreAncestors('/scan/back\\slash/file','/scan')).toEqual(['/scan/back\\slash'])
+    expect(scanIgnoreAncestors('C:\\Users\\Alex\\Work\\file.docx','c:/')).toEqual(['C:\\Users\\Alex\\Work','C:\\Users\\Alex','C:\\Users'])
+    expect(scanIgnoreAncestors('C:/Users/Alex/Work/file.docx','c:/users/alex')).toEqual(['C:/Users/Alex/Work'])
+    expect(scanIgnoreAncestors('\\\\Server\\Share\\Work\\file.docx','\\\\server\\share')).toEqual(['\\\\Server\\Share\\Work'])
+    expect(scanIgnoreAncestors('//Server/Share/file.docx','//server/share')).toEqual([])
+  })
   it('normalizes absolute paths without changing valid spaces or POSIX backslashes',()=>{
     expect(normalizeScanExcludedDirectories(['/Users/alex/Private/','/Users/alex/./Private','/Users/alex/x/../Private','/Users/alex/trailing ','/Users/alex/back\\slash','relative',null,'/bad\npath'])).toEqual(['/Users/alex/Private','/Users/alex/trailing ','/Users/alex/back\\slash'])
   })

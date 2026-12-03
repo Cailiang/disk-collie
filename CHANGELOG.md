@@ -4,6 +4,13 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.61 - 2026-12-03
+
+- Add “Ignore containing folder…” to large-file, duplicate and space-explorer result menus. Choose the immediate parent or a higher ancestor by its full path.
+- Apply folder exclusions to current results and future scans, preserve source files, and restore scanning from Settings. Keep scan, volume and network-share roots out of the picker.
+- 大文件、重复文件和空间分析结果增加“忽略所在目录…”入口，可按完整路径选择上一级、上上级或更高层目录。
+- 目录忽略立即同步已有结果并持续作用于后续扫描，保留原文件，可在设置中恢复；不允许忽略整个扫描根目录、卷或网络共享根目录。
+
 ## 1.0.60 - 2026-12-03
 
 - Group local-app attachments by images, videos, audio, documents, archives and temporary files; whole-type selection includes unloaded pages.

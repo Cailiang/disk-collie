@@ -782,6 +782,7 @@ function AppContent({ onLanguageChange }: { onLanguageChange: (language: AppSett
       ? await window.diskCollie.updateAppSettings(input)
       : { ...settings, ...input }
     setSettings(next)
+    if(!window.diskCollie&&input.scanExcludedDirectories&&JSON.stringify(input.scanExcludedDirectories)!==JSON.stringify(settings.scanExcludedDirectories))window.dispatchEvent(new CustomEvent('diskcollie:demo-scope-changed',{detail:next.scanExcludedDirectories}))
     onLanguageChange(next.language)
     document.documentElement.dataset.theme = next.theme
     if (next.language !== previousLanguage) {

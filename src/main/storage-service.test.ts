@@ -3,6 +3,7 @@ import {mkdtemp,mkdir,readFile,rm,writeFile,symlink,lstat} from 'node:fs/promise
 import os from 'node:os'
 import path from 'node:path'
 import type {StorageEntry,StorageIndex} from '../shared/storage-types'
+import {isScanPathExcluded} from '../shared/scan-exclusions'
 const state=vi.hoisted(()=>({shutdown:[] as Array<()=>void>,profile:'',root:'',fail:'',scanGate:null as Promise<void>|null,hashGate:null as Promise<void>|null,processCommands:[] as string[],engines:[] as any[],progress:[] as any[],hashes:new Map<number,string>(),handlers:new Map<string,(event:unknown,input?:unknown)=>any>()}))
 vi.mock('electron',()=>({
   app:{getPath:()=>state.profile,on:(name:string,listener:()=>void)=>{if(name==='before-quit')state.shutdown.push(listener)}},
@@ -26,7 +27,7 @@ vi.mock('./native-engine',()=>({NativeEngine:class {
     if(command==='hash')return {hash:state.hashes.get(args.id)||'hash-a'}
     if(command==='entry')return this.entries.find((e)=>e.id===args.id)
     if(command==='children')return {parent:this.index!.root,items:this.entries}
-    if(command==='forget'){this.entries=this.entries.filter((e)=>!args.paths.includes(e.path));return this.index}
+    if(command==='forget'){this.entries=this.entries.filter((e)=>!isScanPathExcluded(e.path,args.paths));return this.index}
     if(command==='system')return {processes:[],processCommands:state.processCommands,processNames:[]}
     if(command==='measure')return args.paths.map((path:string)=>({path,size:2048,errors:0}))
     if(command==='large')return {count:this.entries.length,items:this.entries}
@@ -87,6 +88,27 @@ describe('storage scan sessions and partial cleanup',()=>{
     const hashing=call('duplicates',second!.generation);await new Promise((resolve)=>setTimeout(resolve,0))
     await call('ignore',{type:'entry',generation:first!.generation,id:2})
     releaseHash();expect((await hashing).groups).toEqual([])
+    expect((await call('state')).history).toEqual([])
+  })
+  it('ignores a chosen ancestor across retained indexes, rejects roots and forged paths, and keeps files intact',async()=>{
+    const ignored:string[]=[],service=new StorageService(()=>'en-US',()=>ignored,location=>{ignored.push(location)})
+    await service.init();service.register()
+    const first=await service.scan({mode:'large'}),second=await service.scan({mode:'duplicates'})
+    const folder=path.join(state.root,'work'),nested=path.join(folder,'标书')
+    await mkdir(nested,{recursive:true})
+    for(const engine of state.engines)for(const entry of engine.entries)if(entry.id!==3)entry.path=path.join(entry.id===1?nested:folder,entry.name)
+    await writeFile(path.join(nested,'a.mov'),'original');await writeFile(path.join(folder,'b.mov'),'sibling')
+    const target={type:'entry',generation:first!.generation,id:1,ancestorLevels:2}
+    for(const ancestorLevels of [-1,1.5,257])await expect(call('ignore',{...target,ancestorLevels})).rejects.toThrow()
+    await expect(call('ignore',{...target,path:'/unregistered'})).rejects.toThrow()
+    await expect(call('ignore',{...target,ancestorLevels:3})).rejects.toThrow('The entire scan root cannot be ignored.')
+    await expect(call('ignore',{...target,generation:99999})).rejects.toThrow()
+    expect(ignored).toEqual([])
+    expect(await call('ignore',target)).toEqual({path:folder})
+    expect(ignored).toEqual([folder])
+    for(const generation of [first!.generation,second!.generation])expect((await call('large',{generation,minimum:1,search:'',offset:0})).items.map((entry:StorageEntry)=>entry.id)).toEqual([3])
+    expect(state.progress).toContainEqual({path:folder})
+    expect(await readFile(path.join(nested,'a.mov'),'utf8')).toBe('original');expect(await readFile(path.join(folder,'b.mov'),'utf8')).toBe('sibling')
     expect((await call('state')).history).toEqual([])
   })
   it('retains independent generations, removes only successful files from every session, and journals progress',async()=>{

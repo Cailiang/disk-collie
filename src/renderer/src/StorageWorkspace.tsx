@@ -120,14 +120,16 @@ export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren
     if(window.diskCollie) void window.diskCollie.storageState().then((s)=>{if(epoch!==scopeEpoch.current)return;const retained=s.indexes[view==='disk'?'analysis':view==='large'||view==='duplicates'?view:'analysis'];setIndex(retained||null);setIncludeHidden(retained?.includeHidden??false);setScopeId(retained?.scopeId||'system');if(retained?.minimum)setDuplicateMinimum(retained.minimum);if(retained?.root)setScanLocation({id:retained.scopeId||'system',path:retained.root.path,kind:'folder'});setHistory(s.history)}).catch((e)=>setError(readableTaskError(e)))
     else {setIndex(demoIndex);setHistory(demoHistory)}
     const unsubscribe=window.diskCollie?.onStorageProgress((p)=>{if(!p.scope||p.scope===(view==='disk'?'analysis':view))setProgress(p)})
-    const stopScope=window.diskCollie?.onStorageScopeChanged(()=>{
+    const resetScope=(event?:Event):void=>{
       ++scopeEpoch.current;++querySequence.current;++detailsSequence.current;cancelled.current=true
-      setIndex(null);setLarge([]);setLargeCount(0);setCategoryCounts({});setGroups(null);setFolder(null);setChildren([]);setBreadcrumbs([]);setMapFile(null);setMapOffset(0)
+      setIndex(demo?demoIndex:null);setLarge([]);setLargeCount(0);setCategoryCounts({});setGroups(null);setFolder(null);setChildren([]);setBreadcrumbs([]);setMapFile(null);setMapOffset(0)
       setSelected(new Set());setCleanup(null);setPrivacy(null);setRuleSelected(new Set());setRelated([]);setRelatedSelected(new Set());setConfirmation(null)
-      setRemovedPaths([]);scanActivity.current=activity?.id
+      setRemovedPaths(demo&&event instanceof CustomEvent?event.detail as string[]:[]);scanActivity.current=activity?.id
       setBusy(false);setTask(null);setProgress(null);attempted.current.clear();duplicateAfterScan.current=null
-    })
-    return ()=>{mounted.current=false;++scopeEpoch.current;unsubscribe?.();stopScope?.()}
+    }
+    const stopScope=window.diskCollie?.onStorageScopeChanged(resetScope)
+    window.addEventListener('diskcollie:demo-scope-changed',resetScope)
+    return ()=>{mounted.current=false;++scopeEpoch.current;unsubscribe?.();stopScope?.();window.removeEventListener('diskcollie:demo-scope-changed',resetScope)}
   },[])
   const receiveIgnored=useRef<(input:{path:string})=>void>(()=>undefined)
   receiveIgnored.current=({path:location})=>{
@@ -333,7 +335,7 @@ export function StorageWorkspace({view,active,metrics,onNavigate,historyChildren
   }
   const toggle=<T,>(setter:React.Dispatch<React.SetStateAction<Set<T>>>,id:T):void=>setter((prev)=>{const next=new Set(prev);if(next.has(id))next.delete(id);else next.add(id);return next})
   const reveal=async(entry:StorageEntry):Promise<void>=>{if(!index)return;try{if(window.diskCollie)await window.diskCollie.storageReveal({generation:index.generation,id:entry.id});else setNotice(t('common.reveal'))}catch(e){setError(readableTaskError(e))}}
-  const fileActions=(file:FileActionItem,target:StorageTarget,onTrash?:()=>void,aiRequest?:AiRequest):React.JSX.Element=><FileActions file={file} target={target} onQueue={target.type==='entry'&&target.id!==0&&view!=='duplicates'?()=>void addPending([target.id],file):undefined} aiRequest={aiRequest} onIgnore={async(target,location)=>{if(window.diskCollie)await window.diskCollie.storageIgnore(target);else window.dispatchEvent(new CustomEvent('diskcollie:demo-ignored',{detail:{path:location}}))}} onTrash={onTrash} onReveal={async(target)=>{try{if(window.diskCollie)await window.diskCollie.storageRevealTarget(target);else setNotice(t('common.reveal'))}catch(e){setError(readableTaskError(e))}}}/>
+  const fileActions=(file:FileActionItem,target:StorageTarget,onTrash?:()=>void,aiRequest?:AiRequest):React.JSX.Element=><FileActions file={file} target={target} ignoreRoot={index?.root?.path} onQueue={target.type==='entry'&&target.id!==0&&view!=='duplicates'?()=>void addPending([target.id],file):undefined} aiRequest={aiRequest} onIgnore={async(target,location)=>{if(window.diskCollie)await window.diskCollie.storageIgnore(target);else window.dispatchEvent(new CustomEvent('diskcollie:demo-ignored',{detail:{path:location}}))}} onTrash={onTrash} onReveal={async(target)=>{try{if(window.diskCollie)await window.diskCollie.storageRevealTarget(target);else setNotice(t('common.reveal'))}catch(e){setError(readableTaskError(e))}}}/>
   const formatDate=(date:string|number):string=>new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(date))
   const heading=(title:string,subtitle:string,action?:React.ReactNode):React.JSX.Element=><header className="space-heading"><div><h1>{t(title)}</h1>{['large','duplicates','privacy'].includes(view)&&<WorkspaceHelp>{t(subtitle)}{view==='duplicates'&&<p>{t('compact.duplicateHelp')}</p>}{view==='large'&&<p>{t('compact.largeHelp')}</p>}{view==='privacy'&&<p>{t('privacy.warning')}</p>}</WorkspaceHelp>}</div>{action}</header>
   const scanButtons=<div className="space-actions"><button className="space-button primary" disabled={busy} onClick={()=>void scan()}><Search size={16}/>{t(index?'common.rescan':'common.scan')}</button></div>

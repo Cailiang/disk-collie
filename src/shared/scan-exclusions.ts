@@ -1,4 +1,4 @@
-const windowsPath=(value:string):boolean=>/^[a-z]:[\\/]/i.test(value)||/^\\\\/.test(value)
+const windowsPath=(value:string):boolean=>/^[a-z]:[\\/]/i.test(value)||/^\\\\/.test(value)||/^\/\/[^/]/.test(value)
 function normalized(value:string):string {
   const windows=windowsPath(value),source=windows?value.replaceAll('\\','/'):value
   const drive=/^[a-z]:\//i.exec(source)?.[0]
@@ -31,6 +31,22 @@ export function isScanPathExcluded(target:string,excludedPaths:readonly string[]
 /** Whole-directory operations must also preserve excluded descendants. */
 export function scanPathsOverlap(target:string,excludedPaths:readonly string[]=[]):boolean {
   return isScanPathExcluded(target,excludedPaths)||excludedPaths.some((entry)=>isScanPathExcluded(entry,[target]))
+}
+
+/** Parent choices stay inside the scan scope and never include its root or a volume/share root. */
+export function scanIgnoreAncestors(target:string,scanRoot:string):string[]{
+  const windows=windowsPath(target),backslashes=windows&&target.includes('\\')&&!target.includes('/')
+  let current=(windows?target.replaceAll('\\','/'):target).replace(/\/+$/,'')
+  const volume=/^(?:[a-z]:\/|\/\/[^/]+\/[^/]+\/?|\/)/i.exec(current)?.[0]
+  if(!volume)return []
+  const result:string[]=[]
+  for(let level=0;level<256;level++){
+    const slash=current.lastIndexOf('/'),parent=current.slice(0,slash)||'/'
+    if(parent.length<=volume.replace(/\/$/,'').length||parent===current||normalized(parent)===normalized(scanRoot)||!isScanPathExcluded(parent,[scanRoot]))break
+    result.push(backslashes?parent.replaceAll('/','\\'):parent)
+    current=parent
+  }
+  return result
 }
 
 /** Reuse normalized roots for large removal batches instead of comparing every pair. */

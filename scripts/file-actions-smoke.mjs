@@ -24,6 +24,7 @@ export async function verifyFileActionsUi(page,directory,width){
   await page.locator('.space-large .space-heading .space-button.primary').click();await page.locator('.space-large .space-progress').waitFor({state:'hidden'})
   assert.equal(await page.locator('.space-large .space-file-info strong').filter({hasText:name}).count(),0,'Ignored large files must stay hidden after a scan')
   await navigate(page,'重复文件')
+  if(!await page.locator('.space-duplicate-group').count()){await page.locator('.space-duplicates .space-heading .space-button.primary').click();await page.locator('.space-duplicates .space-progress').waitFor({state:'hidden'})}
   await page.locator('.space-duplicate-group').first().waitFor()
   const duplicate=page.locator('.space-duplicate-row').first(),duplicatePath=await duplicate.locator('span[title]').innerText()
   await duplicate.locator('.file-more').click();await page.getByRole('menuitem',{name:'加入忽略列表',exact:true}).click();await acknowledgeMessage(page,/已加入忽略列表/)
@@ -44,6 +45,34 @@ export async function verifyFileActionsUi(page,directory,width){
   await page.screenshot({path:`${directory}/${width}-settings-model-help.png`})
   await help.getByRole('button',{name:'关闭',exact:true}).click()
   for(const value of [path,duplicatePath])assert.equal(await settings.locator('.scan-directory-list code').filter({hasText:value}).count(),1)
+  await navigate(page,'大文件')
+  const remaining=page.locator('.space-large .space-file-row');await remaining.first().waitFor();const before=await remaining.count()
+  assert(before>1)
+  await remaining.first().locator('.file-more').click();await page.getByRole('menuitem',{name:'忽略所在目录…',exact:true}).click()
+  const picker=page.locator('.file-ignore-dialog')
+  assert(await picker.getByRole('radio',{name:'/Users/alex',exact:true}).isChecked(),'Default to the nearest parent')
+  assert.equal(await picker.getByRole('radio',{name:'/',exact:true}).count(),0,'Never offer the scan root')
+  await page.keyboard.press('Escape');assert.equal(await picker.count(),0)
+  assert.equal(await remaining.count(),before,'Cancel must keep all results')
+  assert(await remaining.first().locator('.file-more').evaluate(button=>button===document.activeElement))
+  await remaining.first().locator('.file-more').click();await page.getByRole('menuitem',{name:'忽略所在目录…',exact:true}).click()
+  await picker.getByRole('radio',{name:'/Users',exact:true}).check()
+  const pickerBox=await picker.locator('.space-dialog').boundingBox()
+  assert(pickerBox.x>=0&&pickerBox.x+pickerBox.width<=width+1)
+  assert(await picker.locator('.space-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1))
+  await page.screenshot({path:`${directory}/${width}-ignore-folder.png`})
+  await picker.getByRole('button',{name:'加入忽略列表',exact:true}).click();await acknowledgeMessage(page,/已加入忽略列表/)
+  assert.equal(await remaining.count(),0,'A higher parent must hide all matching results')
+  await page.locator('.space-large .space-heading .space-button.primary').click();await page.locator('.space-large .space-progress').waitFor({state:'hidden'})
+  assert.equal(await remaining.count(),0,'Ignored parent folders must stay hidden after a scan')
+  await navigate(page,'重复文件');assert.equal(await page.locator('.space-duplicate-row').count(),0,'Parent ignore must reconcile other workspaces')
+  await navigate(page,'设置')
+  const ignoredFolder=settings.locator('.scan-directory-list>li').filter({has:page.locator('code').filter({hasText:/^\/Users$/})})
+  assert.equal(await ignoredFolder.count(),1,'Save the chosen directory once')
+  await ignoredFolder.getByRole('button').click()
+  await navigate(page,'大文件');await page.locator('.space-large .space-heading .space-button.primary').click();await page.locator('.space-large .space-progress').waitFor({state:'hidden'})
+  await remaining.first().waitFor()
+  assert(await remaining.count()>0,'Removing the ignore rule must restore scanning')
 }
 
 export async function verifyFileActionsElectron(page,root){
@@ -63,4 +92,26 @@ export async function verifyFileActionsElectron(page,root){
   assert(result.settings.scanExcludedDirectories.includes(result.properties.path.replaceAll('\\','/').toLowerCase())||result.settings.scanExcludedDirectories.includes(result.properties.path))
   assert.deepEqual(result.remaining,['keep-me.txt']);assert.deepEqual(result.rescanned,['keep-me.txt'])
   assert.deepEqual(result.restored.sort(),['ignore-me.txt','keep-me.txt'])
+  const parents=await page.evaluate(async()=>{
+    const index=await window.diskCollie.storageScan({mode:'analysis'}),generation=index.generation
+    const children=async id=>(await window.diskCollie.storageChildren({generation,id})).items
+    const fixture=(await children(0)).find(item=>item.name==='ignore-parent-fixture')
+    const roots=await children(fixture.id),work=roots.find(item=>item.name==='work'),other=roots.find(item=>item.name==='work-copy')
+    const entries=await children(work.id),nested=entries.find(item=>item.name==='标书'),file=(await children(nested.id))[0]
+    const target={type:'entry',generation,id:file.id}
+    let forged=false,root=false
+    try{await window.diskCollie.storageIgnore({...target,ancestorLevels:2,path:'/unregistered'})}catch{forged=true}
+    try{await window.diskCollie.storageIgnore({...target,ancestorLevels:100})}catch{root=true}
+    const ignored=await window.diskCollie.storageIgnore({...target,ancestorLevels:2})
+    const visible=await children(fixture.id),outside=await children(other.id),settings=await window.diskCollie.getAppSettings()
+    const next=await window.diskCollie.storageScan({mode:'analysis'}),nextRoots=await window.diskCollie.storageChildren({generation:next.generation,id:0}),nextFixture=nextRoots.items.find(item=>item.name==='ignore-parent-fixture'),rescanned=await window.diskCollie.storageChildren({generation:next.generation,id:nextFixture.id})
+    await window.diskCollie.removeScanExcludedDirectory(settings.scanExcludedDirectories.find(path=>path.endsWith('/ignore-parent-fixture/work')))
+    const restored=await window.diskCollie.storageScan({mode:'analysis'}),restoredRoots=await window.diskCollie.storageChildren({generation:restored.generation,id:0}),restoredFixture=restoredRoots.items.find(item=>item.name==='ignore-parent-fixture'),restoredFolders=await window.diskCollie.storageChildren({generation:restored.generation,id:restoredFixture.id})
+    return {forged,root,ignored,work:work.path,saved:settings.scanExcludedDirectories,visible:visible.map(item=>item.name),outside:outside.map(item=>item.name),rescanned:rescanned.items.map(item=>item.name),restored:restoredFolders.items.map(item=>item.name)}
+  })
+  assert(parents.forged&&parents.root,'Reject renderer paths and ancestors outside the scan')
+  assert.equal(parents.ignored.path,parents.work)
+  assert(parents.saved.some(value=>value===parents.work||value===parents.work.replaceAll('\\','/').toLowerCase()))
+  assert.deepEqual(parents.visible,['work-copy']);assert.deepEqual(parents.rescanned,['work-copy']);assert.deepEqual(parents.outside,['outside.txt'])
+  assert.deepEqual(parents.restored.sort(),['work','work-copy'])
 }

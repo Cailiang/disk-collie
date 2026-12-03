@@ -2,6 +2,8 @@
 
 [Home](../README.md) · [简体中文](FEATURES_ZH.md)
 
+File result menus in Large files, Duplicates and Space explorer offer **Ignore containing folder…**. Choose the nearest parent or a higher ancestor by its full path; the scan root, volume root and network-share root are excluded. The folder and every descendant disappear from retained results and future scans without deleting files. Remove the rule in Settings to restore scanning.
+
 ## The workspace
 
 - **Overview:** a compact health gauge (green ≥80, amber 50–79, red <50) beside one device panel. CPU uses live samples, memory a segmented bar and storage a ring; the panel expands GPU, battery/power and network data. Metrics enter descending process lists or large files. Cumulative/daily charts count all successful cleanup bytes together, with item/session totals and no repeated recent list. Scores reflect available load/capacity readings, not hardware diagnosis.

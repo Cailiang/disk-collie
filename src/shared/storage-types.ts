@@ -115,6 +115,7 @@ export type StorageTarget =
   | { type:'rule'; id:string; path:string }
   | { type:'related'; id:string }
   | { type:'application'; id:string }
+export type StorageIgnoreTarget = StorageTarget & {ancestorLevels?:number}
 export interface StorageProperties {
   name:string
   path:string
@@ -160,7 +161,7 @@ export interface StorageApi {
   storageReveal: (input: { generation: number; id: number }) => Promise<void>
   storageRevealTarget: (target:StorageTarget) => Promise<void>
   storageProperties: (target:StorageTarget) => Promise<StorageProperties>
-  storageIgnore: (target:StorageTarget) => Promise<{path:string}>
+  storageIgnore: (target:StorageIgnoreTarget) => Promise<{path:string}>
   onStorageIgnored: (callback:(input:{path:string;origin?:'photos'})=>void) => ()=>void
   storageCleanup: (privacy: boolean) => Promise<CleanupItem[]>
   storageDeepScan:(groups?:DeepCleanGroup[])=>Promise<DeepCleanScan>

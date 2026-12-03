@@ -659,6 +659,19 @@ summary::-webkit-details-marker { display:none; }
 .file-properties>div { display:grid; grid-template-columns:105px minmax(0,1fr); gap:12px; padding:8px 0; }
 .file-properties dt { color:var(--text-secondary); }
 .file-properties dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; user-select:text; }
+.file-ignore-dialog .space-dialog { width:min(620px,100%); }
+.file-ignore-dialog .space-dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+.file-ignore-help,.file-ignore-restore { color:var(--text-secondary); font-size:13px; line-height:1.7; }
+.file-ignore-options { display:grid; gap:6px; margin:18px 0; max-height:40dvh; overflow:auto; }
+.file-ignore-option { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid transparent; border-radius:8px; cursor:pointer; }
+.file-ignore-option:hover { background:var(--surface-subtle); }
+.file-ignore-option:has(input:checked) { background:var(--accent-soft); border-color:var(--accent); }
+.file-ignore-option:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+.file-ignore-option>input,.file-ignore-option>svg { flex-shrink:0; accent-color:var(--accent); }
+.file-ignore-option>svg { color:var(--text-secondary); }
+.file-ignore-option>span { min-width:0; }
+.file-ignore-option strong { display:block; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.file-ignore-option code { display:block; margin-top:4px; color:var(--text-secondary); font-size:11px; line-height:1.6; overflow-wrap:anywhere; white-space:pre-wrap; }
 .provider-purpose { margin:6px 0 18px; max-width:740px; color:var(--text-secondary); font-size:13px; line-height:1.7; }
 .provider-purpose p { margin:5px 0; }.provider-purpose strong { color:var(--text); font-weight:500; }
 
