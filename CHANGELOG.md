@@ -4,6 +4,17 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.59 - 2026-12-03
+
+- Remove the app-picker uninstall shortcut and Recent operations page; keep app search and cleanup totals.
+- Keep process CPU/memory sorting strict as live readings change, including pointer and keyboard interaction.
+- Allow independent Review center scans with separate progress and cancellation.
+- Add category-specific local-app file lists, file selection, exact reveal and reviewed Trash. Require closed apps, explicit acknowledgement for personal data, complete SQLite families and unchanged file snapshots.
+- Add similar-photo multi-selection, ignore and reviewed Trash with one retained image per group. Continue bounded scans from their saved cursor, compare across batches and report image-only failures separately from directory access errors.
+- 删除“选择应用卸载”和“最近操作”入口；修正进程实时排序，审阅中心各扫描可并行。
+- 本地应用分类可查看真实文件、逐项定位和批量移到废纸篓；个人资料需额外确认，退出应用并校验数据库文件组及文件变化。
+- 相似照片支持多选、忽略、审阅删除与断点继续扫描；修正把跳过目录混入“未处理图片”的统计。
+
 ## 1.0.58 - 2026-12-03
 
 - Add Review center: session-local pending files across scan locations, a developer/AI review list, read-only local app storage categories, similar-photo previews, and recent operations with explicit Trash/permanent-cleanup records.

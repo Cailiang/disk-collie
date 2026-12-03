@@ -36,7 +36,7 @@ export async function verifyReviewUi(browser,baseUrl,viewport,directory){
         await page.locator(`.nav-button[title="${t['nav.review']}"]`).click()
       }
       const panel=page.getByRole('tabpanel')
-      for(const tab of ['developer','local','photos','recent']){
+      for(const tab of ['developer','local','photos']){
         await page.getByRole('tab',{name:t[`review.${tab}`],exact:true}).click()
         if(tab==='developer'){
           const scan=panel.getByRole('button',{name:t['common.scan'],exact:true});if(await scan.count())await scan.click()
@@ -46,21 +46,42 @@ export async function verifyReviewUi(browser,baseUrl,viewport,directory){
           await overflow(`${language} preview`);await page.keyboard.press('Escape')
         }else if(tab==='local'){
           const scan=panel.getByRole('button',{name:t['common.scan'],exact:true});if(await scan.count())await scan.click()
-          await panel.locator('.review-row').first().waitFor();assert.equal(await panel.locator('input[type=checkbox]').count(),0,'Local app data is read-only')
+          await panel.locator('.review-row').first().waitFor();await panel.getByRole('button',{name:t['review.viewFiles'],exact:true}).first().click()
+          const files=page.locator('.review-files-dialog');await files.locator('.review-row').first().waitFor()
+          assert.equal(await files.locator('.review-row input:checked').count(),language==='zh-CN'?0:1,'Cancelled local selection survives language changes')
+          await page.screenshot({path:`${directory}/${viewport.width}-review-local-${language}.png`})
+          const paths=await files.locator('.review-row code').allTextContents();assert(paths.every(path=>/Media|Database|Caches|Preferences/.test(path)))
+          await files.locator('.review-row input').first().check();await files.getByRole('button',{name:t['common.trash'],exact:true}).click()
+          const confirm=page.getByRole('dialog');assert(await confirm.getByRole('button',{name:t['review.execute'],exact:true}).isDisabled())
+          await confirm.getByRole('checkbox').check();assert(await confirm.getByRole('button',{name:t['review.execute'],exact:true}).isEnabled())
+          await overflow(`${language} local confirmation`);await confirm.getByRole('button',{name:t['common.cancel'],exact:true}).click()
         }else if(tab==='photos'){
           const scan=panel.getByRole('button',{name:t['common.scan'],exact:true});if(await scan.count())await scan.click()
           await panel.locator('.review-photo img').first().waitFor()
-          assert.equal(await panel.locator('input[type=checkbox]').count(),0,'Similar photos must never auto-select copies')
+          assert.equal(await panel.locator('input:checked').count(),0,'Similar photos must not auto-select copies');assert.equal(await panel.locator('input[type=checkbox]').count(),2)
           await panel.getByRole('button',{name:t['review.comparePhotos'],exact:true}).click()
           const dialog=page.locator('.review-photo-dialog .space-dialog');await dialog.waitFor();assert.equal(await dialog.locator('img').count(),2)
           const box=await dialog.boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width+1)
           await page.screenshot({path:`${directory}/${viewport.width}-review-photos-${language}.png`});await page.keyboard.press('Escape')
-        }else assert(await panel.getByRole('button',{name:t['review.openTrash'],exact:true}).isVisible())
+          await panel.getByRole('button',{name:t['review.selectOtherPhotos'],exact:true}).click()
+          assert.equal(await panel.locator('input:checked').count(),1);assert.equal(await panel.locator('input:disabled').count(),1)
+          await panel.getByRole('button',{name:t['common.trash'],exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:t['common.cancel'],exact:true}).click()
+          assert.equal(await panel.locator('input:checked').count(),1)
+          await panel.getByRole('button',{name:t['review.clearSelection'],exact:true}).click()
+        }
         await overflow(`${language}/${tab}`)
         assert(!/\b(?:review|storage|deep)\.[a-zA-Z]/.test(await panel.innerText()),'UI must not expose untranslated keys')
       }
       await page.screenshot({path:`${directory}/${viewport.width}-review-${language}.png`})
     }
+    assert.equal(await page.getByRole('tab',{name:/最近操作|Recent operations/}).count(),0)
+    await page.goto(baseUrl+'?demoReviewMs=3000');await page.locator('.settings-entry').click();await page.getByTestId('language-selector').selectOption('zh-CN');await page.locator('.nav-button[title="审阅中心"]').click()
+    await page.getByRole('tab',{name:'本地应用空间',exact:true}).click();await page.getByRole('tabpanel').getByRole('button',{name:'开始扫描',exact:true}).click()
+    await page.getByRole('tab',{name:'相似照片',exact:true}).click()
+    const start=page.getByRole('tabpanel').getByRole('button',{name:'开始扫描',exact:true});assert(await start.isEnabled());await start.click()
+    assert.equal(await page.locator('.review-tabs[role=tablist] .spinner').count(),2,'Local inventory and photo scanning must run independently')
+    await page.locator('.review-photo').first().waitFor()
+    await page.getByRole('tab',{name:'本地应用空间',exact:true}).click();await page.locator('.review-row').first().waitFor()
     assert.deepEqual(errors,[])
   }finally{await page.close()}
 }

@@ -1,11 +1,20 @@
-//! Bounded, read-only JPEG/PNG similarity suggestions. Never cleanup authority.
+//! Bounded, resumable JPEG/PNG similarity suggestions. Mutations remain in the main process.
 use super::{Entry, Index};
 use image::{DynamicImage, ImageDecoder, ImageReader, imageops::FilterType};
 use serde_json::{json, Value};
 use std::{collections::HashSet, fs::File, io::{Cursor, Read}, time::Instant};
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
-const MAX_PHOTOS: usize = 4000;
+#[derive(Default)]
+pub(super) struct PhotoState {
+    cursor: usize,
+    total: usize,
+    examined: usize,
+    skipped: usize,
+    elapsed: u128,
+    photos: Vec<(Entry, Signature)>,
+    seen: HashSet<String>,
+}
 
 fn supported(name: &str) -> bool {
     matches!(name.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png")
@@ -58,20 +67,27 @@ fn distance(a: &Signature, b: &Signature, threshold: u32) -> Option<u32> {
     (distance <= threshold).then_some(distance)
 }
 
-pub(super) fn scan(index: &Index, request: u64, threshold: u32) -> Result<Value, String> {
-    let started = Instant::now(); let mut photos = Vec::new(); let mut skipped = index.errors + index.skipped; let mut examined = 0;
-    let mut limited = index.summary()["limited"].as_bool().unwrap_or(false); let mut seen = HashSet::new();
-    for id in 0..index.entries.len() {
+pub(super) fn scan(index: &mut Index, request: u64, threshold: u32, resume: bool, batch_size: usize) -> Result<Value, String> {
+    let started = Instant::now();
+    let mut state = if resume { index.photo_state.take().ok_or("storage.itemUnavailable")? } else {
+        PhotoState { total: index.entries.iter().enumerate().filter(|(id,e)| !e.directory && !index.removed.contains(id) && supported(&e.name)).count(), ..PhotoState::default() }
+    };
+    let mut batch = 0;
+    while state.cursor < index.entries.len() {
+        if batch >= batch_size || started.elapsed().as_secs() >= 60 { break; }
+        let id = state.cursor; state.cursor += 1;
         let entry = &index.entries[id];
-        if entry.directory || index.removed.contains(&id) || !supported(&entry.name) { continue; }
-        if examined >= MAX_PHOTOS || started.elapsed().as_secs() >= 60 { limited = true; break; }
-        examined += 1;
+        if entry.directory || !supported(&entry.name) { continue; }
+        if index.removed.contains(&id) { continue; }
+        state.examined += 1; batch += 1;
         match decode(index, id) {
-            Ok((file, image)) => { if seen.insert(file.identity.clone()) { photos.push((file, signature(&image))); } else { skipped += 1; } },
-            Err(_) => skipped += 1,
+            Ok((file, image)) => { if state.seen.insert(file.identity.clone()) { state.photos.push((file, signature(&image))); } else { state.skipped += 1; } },
+            Err(_) => state.skipped += 1,
         }
-        if examined % 20 == 0 { println!("{}", json!({"event":"progress","request":request,"phase":"sampling","entries":examined,"elapsedMs":started.elapsed().as_millis()})); }
+        if batch % 20 == 0 { println!("{}", json!({"event":"progress","request":request,"phase":"sampling","entries":state.examined,"total":state.total,"elapsedMs":state.elapsed+started.elapsed().as_millis()})); }
     }
+    state.photos.retain(|(file,_)| !index.removed.contains(&file.id));
+    let photos = &mut state.photos;
     // Largest resolution first, then stable path order; each group is anchored to one reference.
     photos.sort_by(|(a,sa),(b,sb)| (u64::from(sb.width)*u64::from(sb.height)).cmp(&(u64::from(sa.width)*u64::from(sa.height))).then_with(|| a.path.cmp(&b.path)));
     let mut assigned = HashSet::new(); let mut groups = Vec::new();
@@ -87,7 +103,11 @@ pub(super) fn scan(index: &Index, request: u64, threshold: u32) -> Result<Value,
         }
         if group.len()>1 { assigned.insert(i); groups.push(json!({"id":file.id.to_string(),"photos":group})); }
     }
-    Ok(json!({"groups":groups,"examined":examined,"skipped":skipped,"limited":limited,"elapsedMs":started.elapsed().as_millis()}))
+    let remaining = index.entries.iter().enumerate().skip(state.cursor).filter(|(id,e)| !e.directory && !index.removed.contains(id) && supported(&e.name)).count();
+    state.elapsed += started.elapsed().as_millis();
+    let result = json!({"groups":groups,"examined":state.examined,"total":state.total,"remaining":remaining,"directoryErrors":index.errors,"skipped":state.skipped,"limited":remaining>0,"elapsedMs":state.elapsed});
+    index.photo_state = Some(state);
+    Ok(result)
 }
 
 pub(super) fn preview(index: &Index, id: usize) -> Result<Value, String> {
@@ -107,6 +127,18 @@ mod tests {
         assert!(distance(&a,&b,4).is_some());
         let mut wrong = a.clone(); wrong.color=[250,250,250]; assert!(distance(&a,&wrong,8).is_none());
         wrong=a.clone();wrong.width=40;assert!(distance(&a,&wrong,8).is_none());
+    }
+    #[test]
+    fn batches_resume_and_compare_with_earlier_photos_without_counting_directory_skips() {
+        let dir=tempfile::tempdir().unwrap();
+        for name in ["one.png","two.png","three.png"] { image::RgbImage::from_pixel(32,32,image::Rgb([1,2,3])).save(dir.path().join(name)).unwrap(); }
+        let mut index=Index::default();index.scan(dir.path().to_str().unwrap(),1).unwrap();
+        index.skipped=38354;index.errors=2;
+        let first=scan(&mut index,2,4,false,2).unwrap();
+        assert_eq!(first["examined"],2);assert_eq!(first["total"],3);assert_eq!(first["remaining"],1);assert_eq!(first["skipped"],0);assert_eq!(first["directoryErrors"],2);
+        let second=scan(&mut index,3,4,true,2).unwrap();
+        assert_eq!(second["examined"],3);assert_eq!(second["remaining"],0);assert_eq!(second["limited"],false);assert_eq!(second["groups"][0]["photos"].as_array().unwrap().len(),3);
+        index.scan(dir.path().to_str().unwrap(),4).unwrap();assert!(scan(&mut index,5,4,true,2).is_err());
     }
     #[test]
     fn preview_checks_current_identity_and_limits_formats() {

@@ -101,7 +101,7 @@ for (let index = 0; index < repeats; index++) {
     assert.equal(requests, 1, 'Completed AI must not keep requesting the provider')
     assert.deepEqual(errors, [])
     if (await page.evaluate(() => Boolean(window.diskCollie.getProcessMetrics))) {
-      // After all measurements, exercise live values under a held row order
+      // After all measurements, exercise strict sorting of live values while hovering
       // with deterministic IPC samples. This fixture application closes below.
       await application.evaluate(({ BrowserWindow }) => { const window = BrowserWindow.getAllWindows()[0]; window.show(); window.focus() })
       const live = await page.evaluate(() => window.diskCollie.getProcessMetrics())
@@ -119,11 +119,11 @@ for (let index = 0; index < repeats; index++) {
       await row.hover()
       await row.locator('.ai-action').focus()
       await application.evaluate((_, metrics) => { globalThis.__ownedProcessMetrics = metrics }, { ...live, processes: [{ ...first, cpuPercent: 0.4, memoryBytes: 8 * 1024 ** 2 }, { ...second, cpuPercent: 70 }] })
-      await page.waitForFunction(() => document.querySelector('.space-process-row [data-cpu]')?.dataset.cpu === '0.4')
-      assert.match(await row.innerText(), /Owned first/)
-      assert.match(await row.innerText(), /8 MB/)
+      await page.waitForFunction(() => document.querySelector('.space-process-row [data-cpu]')?.dataset.cpu === '70')
+      assert.match(await row.innerText(), /Owned second/)
+      assert.match(await page.locator('.space-process-row').filter({hasText:'Owned first'}).innerText(), /8 MB/)
       await page.mouse.move(0, 0)
-      assert.match(await row.innerText(), /Owned first/, 'Keyboard focus must also hold row order')
+      assert.match(await row.innerText(), /Owned second/, 'CPU order must stay strict while a row has keyboard focus')
       await page.evaluate(() => document.activeElement.blur())
       await page.waitForFunction(() => document.querySelector('.space-process-row [data-cpu]')?.dataset.cpu === '70')
       liveHoverVerified = true

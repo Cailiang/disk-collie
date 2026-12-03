@@ -73,3 +73,15 @@
 /* Scan settings are unavailable during a scan; keep the shared game within the viewport. */
 .space-workspace:has(>.space-progress-game)>.review-location,
 .space-workspace:has(>.space-progress-game)>.review-note{display:none}
+
+.review-batch-actions,.review-photo-actions,.review-photo-name{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.review-photo-name strong{font-size:13px;overflow-wrap:anywhere;min-width:0;flex:1}
+.review-photo-group>header{flex-wrap:wrap}
+.review-photo-group>header h2{flex:1}
+.review-files-dialog .space-dialog{width:min(1000px,100%)}
+.review-local-files{max-height:50vh;overflow:auto;margin:12px 0}
+.review-local-files .review-row{padding-right:8px}
+.review-select-page{display:flex;align-items:center;gap:8px;font-size:12px}
+.review-continue{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0;padding:12px 0;border-block:1px solid var(--line)}
+.review-continue p{font-size:12px;line-height:1.7;margin:0}
+.review-files-dialog footer{flex-wrap:wrap}

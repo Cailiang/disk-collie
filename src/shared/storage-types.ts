@@ -1,4 +1,4 @@
-import type {ScanLocation,PendingFile,LocalSpaceScan,SimilarPhotoScan} from './review-types'
+import type {ScanLocation,PendingFile,LocalSpaceScan,LocalSpaceFiles,LocalSpaceItem,SimilarPhotoScan} from './review-types'
 import type {StorageDirectoryPlan} from './storage-directory-types'
 import type {DeepCleanScan,DeepCleanPreview,DeepCleanGroup} from './deep-clean-types'
 import type { ApplicationUpdateMode, ApplicationUpdateResult, ApplicationUpdateSource } from './types'
@@ -135,11 +135,14 @@ export interface StorageApi {
   storageAddPending:(input:{generation:number;ids:number[]})=>Promise<PendingFile[]>
   storageRemovePending:(ids:string[])=>Promise<PendingFile[]>
   storageCleanPending:(input:{ids:string[];acknowledgeApplicationData:boolean})=>Promise<StorageActivity>
-  storageOpenTrash:()=>Promise<void>
-  storageChooseApplication:()=>Promise<StorageApplication|null>
   storageLocalSpace:()=>Promise<LocalSpaceScan>
   storageLocalReveal:(id:string)=>Promise<void>
-  storagePhotos:(input:{scopeId:string;distance:number})=>Promise<SimilarPhotoScan>
+  storageLocalFiles:(input:{id:string;offset?:number})=>Promise<LocalSpaceFiles>
+  storageLocalItems:()=>Promise<LocalSpaceItem[]>
+  storageLocalClean:(input:{ids:string[];acknowledgeData:boolean})=>Promise<StorageActivity>
+  storagePhotos:(input:{scopeId:string;distance:number;resume?:number})=>Promise<SimilarPhotoScan>
+  storagePhotoClean:(input:{generation:number;ids:number[]})=>Promise<StorageActivity>
+  storagePhotoIgnore:(input:{generation:number;ids:number[]})=>Promise<SimilarPhotoScan>
   storagePhotoPreview:(input:{generation:number;id:number})=>Promise<string>
   storagePhotoReveal:(input:{generation:number;id:number})=>Promise<void>
 
@@ -156,7 +159,7 @@ export interface StorageApi {
   storageRevealTarget: (target:StorageTarget) => Promise<void>
   storageProperties: (target:StorageTarget) => Promise<StorageProperties>
   storageIgnore: (target:StorageTarget) => Promise<{path:string}>
-  onStorageIgnored: (callback:(input:{path:string})=>void) => ()=>void
+  onStorageIgnored: (callback:(input:{path:string;origin?:'photos'})=>void) => ()=>void
   storageCleanup: (privacy: boolean) => Promise<CleanupItem[]>
   storageDeepScan:(groups?:DeepCleanGroup[])=>Promise<DeepCleanScan>
   storageDeepPreview:(input:{id:string;offset?:number})=>Promise<DeepCleanPreview>

@@ -34,7 +34,7 @@ Version 1.0.54 adds Japanese (日本語) alongside English and Simplified Chines
 
 Screenshots use demo data. Also includes large files, duplicate search, privacy cleanup, startup optimization and an optional AI advisor.
 
-Version 1.0.58 adds a Review center for pending items, developer/AI caches, local app storage, photo comparisons and recent operations. See the [feature guide](docs/FEATURES.md) for scope and recovery limits.
+1.0.59 completes Review center with local-app file actions, similar-photo selection, resumable scans and independent tasks. See [features](docs/FEATURES.md).
 
 [Feature guide](docs/FEATURES.md) · [Development](docs/LOCAL_AGENT_DEVELOPMENT.md) · [Release process](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 

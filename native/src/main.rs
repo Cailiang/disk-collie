@@ -285,6 +285,7 @@ struct Index {
     elapsed: u128,
     generation: u64,
     mode: String,
+    photo_state: Option<photos::PhotoState>,
     hashes: std::sync::Mutex<HashMap<(u64, u64, u64, u64, bool), String>>,
 }
 impl Index {
@@ -309,6 +310,7 @@ impl Index {
         }
         self.entries = Vec::new();
         self.removed.clear();
+        self.photo_state = None;
         self.root = root.to_string_lossy().into();
         self.errors = 0;
         self.skipped = 0;
@@ -858,7 +860,7 @@ fn handle(index: &mut Index, req: &Request) -> Result<Value, String> {
             index.duplicates_minimum(req.request, req.args["minimum"].as_u64().unwrap_or(1024))
         }
         "hash" => Ok(json!({"hash":index.hash(id, false)?})),
-        "photos" => photos::scan(index, req.request, req.args["distance"].as_u64().unwrap_or(4).min(8) as u32),
+        "photos" => photos::scan(index, req.request, req.args["distance"].as_u64().unwrap_or(4).min(8) as u32, req.args["resume"].as_bool().unwrap_or(false), req.args["batchSize"].as_u64().unwrap_or(4000).clamp(1,4000) as usize),
         "photo-preview" => photos::preview(index, id),
         "system" => Ok(system()),
         "terminate" => terminate(

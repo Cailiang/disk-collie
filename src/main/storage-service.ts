@@ -1,6 +1,7 @@
+import {selectedPhotos,removePhotoPaths} from './photo-review'
 import {StorageLocations} from './storage-locations'
 import {StoragePending} from './storage-pending'
-import {LocalApplicationSpace,localApplicationRoots} from './local-application-space'
+import {LocalApplicationSpace,localApplicationRoots,assertLocalApplicationsClosed} from './local-application-space'
 import type {SimilarPhotoScan} from '../shared/review-types'
 import {applicationProcessMatcher} from './application-process-match'
 import {isScanPathExcluded,scanPathsOverlap} from '../shared/scan-exclusions'
@@ -79,10 +80,11 @@ export class StorageService {
   private localCancellation:AbortController|null=null
   private photoEngine:NativeEngine|null=null
   private photoGeneration=0
+  private photoResult:SimilarPhotoScan|null=null
   private scopeEpoch=0
   invalidateScanScope():void {
     ++this.scopeEpoch
-    this.pending.clear();this.localSpace.clear();this.localCancellation?.abort();this.photoEngine?.stop();this.photoEngine=null
+    this.pending.clear();this.localSpace.clear();this.localCancellation?.abort();this.photoEngine?.stop();this.photoEngine=null;this.photoResult=null
     this.invalidateDirectoryPlan()
     this.deepScanCancellation?.abort()
     for(const engine of this.activeEngines.values())engine.stop()
@@ -207,6 +209,12 @@ export class StorageService {
   private async reconcile(locations:string[]):Promise<void> {
     if(!locations.length)return
     const pending:Promise<void>[]=[]
+    this.localSpace.forget(locations)
+    this.pending.remove(this.pending.list().filter(item=>isScanPathExcluded(item.path,locations)).map(item=>item.id))
+    if(this.photoEngine){
+      if(this.photoResult)this.photoResult=removePhotoPaths(this.photoResult,locations)
+      pending.push(this.photoEngine.request('forget',{paths:locations}).then(()=>undefined))
+    }
     for(const [mode,session] of this.sessions){
       for(const location of locations)session.removed.add(location)
       for(const [id,group] of session.groups){
@@ -651,7 +659,7 @@ export class StorageService {
     // Persist only a main-owned registered path. Never treat renderer paths as authority.
     this.saveExclusion(item.path)
     this.invalidateDirectoryPlan()
-    this.photoEngine?.stop();this.photoEngine=null;++this.photoGeneration
+    this.photoEngine?.stop();this.photoEngine=null;this.photoResult=null;++this.photoGeneration
     this.localSpace.clear();this.localCancellation?.abort();this.deepScanCancellation?.abort()
     this.pending.remove(this.pending.list().filter((entry)=>scanPathsOverlap(entry.path,this.getScanExclusions())).map((entry)=>entry.id))
     for(const removed of this.scanRemovals.values())removed.add(item.path)
@@ -700,21 +708,60 @@ export class StorageService {
       return record
     },true)
   }
-  async photos(input:{scopeId:string;distance:number}):Promise<SimilarPhotoScan>{
+  private photoSession(generation:number):{engine:NativeEngine;scan:SimilarPhotoScan}{
+    if(!this.photoEngine||!this.photoResult||generation!==this.photoGeneration)throw new Error('storage.itemUnavailable')
+    return {engine:this.photoEngine,scan:this.photoResult}
+  }
+  async photos(input:{scopeId:string;distance:number;resume?:number}):Promise<SimilarPhotoScan>{
     return this.exclusive('photos',async()=>{
       const epoch=this.scopeEpoch,root=await this.locations.resolve(input.scopeId)
       if(isScanPathExcluded(root,this.getScanExclusions()))throw new Error('storage.excludedPath')
-      this.photoEngine?.stop();++this.photoGeneration
-      const engine=new NativeEngine((progress)=>this.progress({...progress,scope:'photos'}));this.photoEngine=engine
+      let engine:NativeEngine
+      if(input.resume){const session=this.photoSession(input.resume);if(session.scan.root!==root)throw new Error('storage.itemUnavailable');engine=session.engine}
+      else{this.photoEngine?.stop();this.photoResult=null;++this.photoGeneration;engine=new NativeEngine(progress=>this.progress({...progress,scope:'photos'}));this.photoEngine=engine}
       const timeout=setTimeout(()=>engine.stop('storage.photoTimeout'),120000);timeout.unref()
       try{
-        const scanScope=storageScanScope(home,false,process.platform,process.env,'duplicates');scanScope.excludePaths.push(...this.getScanExclusions())
-        await engine.request('scan',{root,mode:'analysis',...scanScope})
-        const result=await engine.request<Omit<SimilarPhotoScan,'generation'|'root'>>('photos',{distance:input.distance})
+        if(!input.resume){const scanScope=storageScanScope(home,false,process.platform,process.env,'duplicates');scanScope.excludePaths.push(...this.getScanExclusions());await engine.request('scan',{root,mode:'analysis',...scanScope})}
+        const result=await engine.request<Omit<SimilarPhotoScan,'generation'|'root'>>('photos',{distance:input.distance,resume:Boolean(input.resume)})
         if(epoch!==this.scopeEpoch)throw new Error('storage.scopeChanged')
-        return {...result,generation:this.photoGeneration,root}
-      }catch(error){engine.stop();if(this.photoEngine===engine)this.photoEngine=null;throw error}finally{clearTimeout(timeout)}
+        this.photoResult={...result,generation:this.photoGeneration,root};return this.photoResult
+      }catch(error){engine.stop();if(this.photoEngine===engine){this.photoEngine=null;this.photoResult=null}throw error}finally{clearTimeout(timeout)}
     })
+  }
+  async cleanPhotos(input:{generation:number;ids:number[]}):Promise<StorageActivity>{
+    return this.exclusive('photos',async()=>{
+      const {engine,scan}=this.photoSession(input.generation),photos=selectedPhotos(scan,input.ids,true),ids=new Set(input.ids)
+      // Validate both selected photos and every group's survivor before any file is moved.
+      const check=new Set(scan.groups.filter(group=>group.photos.some(photo=>ids.has(photo.file.id))).flatMap(group=>group.photos.map(photo=>photo.file.id)))
+      for(const id of check)await engine.request('entry',{id})
+      for(const photo of photos)if(!isStorageMutationAllowed(photo.file.path,scan.root,process.platform,this.directoryOptions().home)||isScanPathExcluded(photo.file.path,this.getScanExclusions()))throw new Error('storage.readOnly')
+      return this.activity('analysis',photos.map(photo=>({path:photo.file.path,size:photo.file.allocated,run:async()=>{
+        const current=this.photoSession(input.generation);if(current.engine!==engine||isScanPathExcluded(photo.file.path,this.getScanExclusions()))throw new Error('storage.itemUnavailable')
+        await engine.request('entry',{id:photo.file.id});await shell.trashItem(photo.file.path)
+      }})))
+    },true)
+  }
+  async ignorePhotos(input:{generation:number;ids:number[]}):Promise<SimilarPhotoScan>{
+    return this.exclusive('photos',async()=>{
+      const {engine,scan}=this.photoSession(input.generation),photos=selectedPhotos(scan,input.ids)
+      if(!this.saveExclusion)throw new Error('storage.ignoreUnavailable')
+      if(new Set([...this.getScanExclusions(),...photos.map(photo=>photo.file.path)]).size>200)throw new Error('storage.ignoreLimit')
+      for(const photo of photos)await engine.request('entry',{id:photo.file.id})
+      for(const photo of photos)this.saveExclusion(photo.file.path)
+      await this.reconcile(photos.map(photo=>photo.file.path))
+      for(const photo of photos)for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:storage:ignored',{path:photo.file.path,origin:'photos'})
+      return this.photoResult!
+    },true)
+  }
+  async cleanLocal(input:{ids:string[];acknowledgeData:boolean}):Promise<StorageActivity>{
+    return this.exclusive('local-space',async()=>{
+      const files=await this.localSpace.prepare(input.ids,input.acknowledgeData,await this.privacyProcesses(),this.getScanExclusions())
+      let checkedAt=Date.now()
+      return this.activity('analysis',files.map(file=>({path:file.path,size:file.size,run:async()=>{
+        if(Date.now()-checkedAt>1000){assertLocalApplicationsClosed(files,await this.privacyProcesses());checkedAt=Date.now()}
+        await this.localSpace.validate(file.id,this.getScanExclusions());await shell.trashItem(file.path)
+      }})))
+    },true)
   }
   register(): void {
     const handle=(name:string, fn:(input:any)=>unknown):void=>{ipcMain.handle(`diskcollie:storage:${name}`,async(_event,input)=>{try{return await fn(input)}catch(error){if(error instanceof StorageDirectoryProtectionError)throw new Error(translate(this.language(),`storage.directoryBlocked.${error.reason}`,{path:error.path}));const message=error instanceof Error?error.message:String(error);if(message.startsWith('privacy.')||message.startsWith('deep.')||message.startsWith('storage.')||message==='apps.operationInProgress')throw new Error(translate(this.language(),message));if(/Item changed since scan|item changed since it was inspected|Path changed or became a link/.test(message))throw new Error(translate(this.language(),'storage.changed'));throw error}})}
@@ -732,26 +779,17 @@ export class StorageService {
     handle('add-pending',(v)=>this.addPending(scope.extend({ids:z.array(int).min(1).max(500)}).parse(v)))
     handle('remove-pending',(v)=>{this.pending.remove(z.array(z.string().uuid()).max(500).parse(v));return this.pending.list()})
     handle('clean-pending',(v)=>this.cleanPending(z.object({ids:z.array(z.string().uuid()).min(1).max(500),acknowledgeApplicationData:z.boolean().default(false)}).parse(v)))
-    handle('open-trash',async()=>{
-      if(process.platform==='darwin')await exec('/usr/bin/osascript',['-e','tell application "Finder" to open trash','-e','tell application "Finder" to activate'],{timeout:10000})
-      else if(process.platform==='win32')await exec('explorer.exe',['shell:RecycleBinFolder'],{timeout:10000,windowsHide:true})
-      else await exec('xdg-open',['trash:///'],{timeout:10000})
-    })
-    handle('choose-application',async()=>{
-      if(process.platform!=='darwin')throw new Error('storage.chooseApplicationMac')
-      const chosen=await dialog.showOpenDialog({title:translate(this.language(),'review.chooseApplication'),defaultPath:'/Applications',properties:['openFile'],filters:[{name:'Applications',extensions:['app']}]})
-      if(chosen.canceled||!chosen.filePaths[0])return null
-      const target=await realpath(chosen.filePaths[0]);await this.listApplications(true)
-      const application=[...this.applications.values()].find((application)=>application.location===target)
-      if(!application||application.protected||application.system)throw new Error('storage.readOnly')
-      return this.registeredApplication(application.id)
-    })
     handle('local-space',()=>this.exclusive('local-space',async()=>{
       const cancellation=new AbortController();this.localCancellation=cancellation
       try{const fixture=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_DEEP_HOME:undefined;return await this.localSpace.scan(localApplicationRoots(fixture||home,process.platform,fixture?{}:process.env),this.getScanExclusions(),cancellation.signal)}finally{this.localCancellation=null}
     }))
-    handle('local-reveal',async(v)=>{const item=this.localSpace.get(z.string().uuid().parse(v));if(isScanPathExcluded(item.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await snapshot(item.path);shell.showItemInFolder(item.path)})
-    handle('photos',(v)=>this.photos(z.object({scopeId:z.string().max(100),distance:z.number().int().min(0).max(8).default(4)}).parse(v)))
+    handle('local-files',(v)=>{const q=z.object({id:z.string().uuid(),offset:int.default(0)}).parse(v);return this.localSpace.page(q.id,q.offset)})
+    handle('local-items',()=>this.localSpace.list())
+    handle('local-clean',(v)=>this.cleanLocal(z.object({ids:z.array(z.string().uuid()).min(1).max(500),acknowledgeData:z.boolean().default(false)}).parse(v)))
+    handle('local-reveal',async(v)=>{const file=await this.localSpace.validate(z.string().uuid().parse(v),this.getScanExclusions());shell.showItemInFolder(file.path)})
+    handle('photos',(v)=>this.photos(z.object({scopeId:z.string().max(100),distance:z.number().int().min(0).max(8).default(4),resume:z.number().int().positive().optional()}).parse(v)))
+    handle('photo-clean',(v)=>this.cleanPhotos(scope.extend({ids:z.array(int).min(1).max(500)}).parse(v)))
+    handle('photo-ignore',(v)=>this.ignorePhotos(scope.extend({ids:z.array(int).min(1).max(200)}).parse(v)))
     handle('photo-preview',async(v)=>{
       const q=entryInput.parse(v),engine=this.photoEngine;if(!engine||q.generation!==this.photoGeneration)throw new Error('storage.itemUnavailable')
       const result=await engine.request<{bytes:number[]}>('photo-preview',{id:q.id})
@@ -759,7 +797,7 @@ export class StorageService {
     })
     handle('photo-reveal',async(v)=>{const q=entryInput.parse(v);if(!this.photoEngine||q.generation!==this.photoGeneration)throw new Error('storage.itemUnavailable');const entry=await this.photoEngine.request<StorageEntry>('entry',q);shell.showItemInFolder(entry.path)})
     handle('scan',(v)=>this.scan(z.object({scopeId:z.string().max(100).optional(),mode:z.enum(['analysis','large','duplicates']).default('analysis'),minimum:z.number().int().min(8*1024).optional(),includeHidden:z.boolean().optional()}).parse(v||{})))
-    handle('cancel',(v)=>{const scope=z.enum(['analysis','large','duplicates','cleanup','privacy','apps','photos','local-space']).optional().parse(v)||this.queue.activeScopes[0];if(!scope)return false;this.queue.cancelPending(scope);if(scope==='photos'&&this.photoEngine){this.photoEngine.stop();this.photoEngine=null;return true}if(scope==='local-space'&&this.localCancellation){this.localCancellation.abort();return true}if(scope==='cleanup'&&this.deepScanCancellation){this.deepScanCancellation.abort();return true}const engine=this.activeEngines.get(scope as StorageMode);if(!engine)return false;engine.stop();for(const [mode,session] of this.sessions)if(session.engine===engine)this.sessions.delete(mode);return true})
+    handle('cancel',(v)=>{const scope=z.enum(['analysis','large','duplicates','cleanup','privacy','apps','photos','local-space']).optional().parse(v)||this.queue.activeScopes[0];if(!scope)return false;this.queue.cancelPending(scope);if(scope==='photos'&&this.photoEngine){this.photoEngine.stop();this.photoEngine=null;this.photoResult=null;return true}if(scope==='local-space'&&this.localCancellation){this.localCancellation.abort();return true}if(scope==='cleanup'&&this.deepScanCancellation){this.deepScanCancellation.abort();return true}const engine=this.activeEngines.get(scope as StorageMode);if(!engine)return false;engine.stop();for(const [mode,session] of this.sessions)if(session.engine===engine)this.sessions.delete(mode);return true})
     handle('children',async(v)=>{const q=entryInput.extend({offset:int.optional()}).parse(v),session=this.session(q.generation);const result=await session.engine.request<{parent:StorageEntry;items:StorageEntry[]}>('children',q);const annotate=(entry:StorageEntry):StorageEntry=>({...entry,applicationData:entry.directory&&Boolean(applicationDataRoot(entry.path,this.directoryOptions().home)),trashable:Boolean(session.index.root&&(entry.directory?session.index.mode==='analysis'&&isStorageDirectoryCandidate(entry.path,session.index.root.path,this.directoryOptions()):isStorageMutationAllowed(entry.path,session.index.root.path,process.platform,this.directoryOptions().home)))});return {...result,parent:annotate(result.parent),items:result.items.map(annotate)}})
     handle('large',(v)=>{const q=scope.extend({minimum:z.number().nonnegative(),search:z.string().max(500),offset:int,category:z.enum(['all','video','image','audio','archive','installer','document','other']).default('all')}).parse(v);return this.session(q.generation).engine.request('large',{...q,categories:fileCategories})})
     handle('duplicates',(v)=>this.exclusive('duplicates',async()=>{

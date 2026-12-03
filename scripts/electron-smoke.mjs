@@ -190,13 +190,11 @@ try{
   const invalidAppOperations=await p.evaluate(async()=>{const id=crypto.randomUUID();return Promise.all([window.diskCollie.storageOpenApplication(id),window.diskCollie.storageUpdateApplication(id),window.diskCollie.storageRelatedChildren({id})].map((operation)=>operation.then(()=>false,()=>true)))});assert(invalidAppOperations.every(Boolean),'Application actions must reject unregistered IDs')
   if(ownedApp){
     assert(beforeApps.some(application=>application.location===ownedApp),'Owned nested app fixture must be discovered')
-    await electronApp.evaluate(({dialog},target)=>{globalThis.__reviewOriginalPicker=dialog.showOpenDialog;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[target]})},ownedApp)
-    await p.getByRole('button',{name:'选择应用卸载…',exact:true}).click();await p.locator('.manager-empty-related').waitFor()
-    assert(existsSync(ownedApp),'The quick uninstall picker opens review without removing an app')
-    await electronApp.evaluate(({dialog})=>{dialog.showOpenDialog=globalThis.__reviewOriginalPicker;delete globalThis.__reviewOriginalPicker})
+    assert.equal(await p.getByRole('button',{name:'选择应用卸载…',exact:true}).count(),0,'App selection uses the searchable inventory')
     await p.getByRole('searchbox',{name:'搜索应用'}).fill(ownedAppName)
     await p.getByRole('button',{name:`查看卸载文件 ${ownedAppName}`,exact:true}).click();await p.locator('.manager-empty-related').waitFor()
     assert.equal(await p.locator('.manager-files .manager-file').count(),1,'An app without related data must remain removable')
+    assert(existsSync(ownedApp),'Search opens uninstall review without removing the app')
     mkdirSync(path.join(ownedSupport,'nested'),{recursive:true});writeFileSync(path.join(ownedSupport,'nested/settings.json'),'{}');writeFileSync(ownedPreferences,'owned preferences')
     // Keep the explorer open inside a bundle which another workspace will remove.
     await electronApp.evaluate((_,root)=>{process.env.DISKCOLLIE_TEST_STORAGE_ROOT=root},ownedAppRoot)

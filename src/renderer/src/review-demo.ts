@@ -1,6 +1,6 @@
 import type {DeepCleanScan} from '../../shared/deep-clean-types'
 import type {StorageEntry} from '../../shared/storage-types'
-import type {LocalSpaceScan,PendingFile,SimilarPhotoScan} from '../../shared/review-types'
+import type {LocalSpaceScan,LocalSpaceFiles,PendingFile,SimilarPhotoScan} from '../../shared/review-types'
 const MB=1024**2
 const pending:PendingFile[]=[]
 export const demoPending=():PendingFile[]=>[...pending]
@@ -12,11 +12,18 @@ export const demoDeveloper:DeepCleanScan={elapsedMs:810,scannedAt:new Date().toI
   {id:'dev3',key:'project:demo',name:{zh:'website / dist',en:'website / dist'},description:{zh:'已识别的构建目录或项目依赖会移到废纸篓；保留项目根目录和源码。包含 Git 或密钥、扫描不完整、内容变化时不处理。',en:'Recognized build output or dependencies move to Trash; project roots and source are kept. Git/key material, incomplete scans or changed contents block cleanup.'},group:'project',risk:'review',recommended:false,size:142*MB,count:42,status:'ready',runningApps:[],sources:[{id:'dev-source3',name:'dist',path:'/Users/jamie/Projects/website/dist',size:142*MB,count:42,modified:Date.now(),status:'ready',cleanupMethod:'trash'}]}
 ]}
 export const demoLocalSpace:LocalSpaceScan={elapsedMs:640,errors:0,limited:false,items:[
-  {id:'local1',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'media',size:8.2*1024**3,errors:0},
-  {id:'local2',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'database',size:1.2*1024**3,errors:0},
-  {id:'local3',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'cache',size:360*MB,errors:0},
-  {id:'local4',application:'QQ',path:'/Users/jamie/Library/Containers/com.tencent.qq',category:'settings',size:4*MB,errors:0}
+  {id:'local1',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'media',size:8.2*1024**3,errors:0,count:2},
+  {id:'local2',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'database',size:1.2*1024**3,errors:0,count:2},
+  {id:'local3',application:'WeChat',path:'/Users/jamie/Library/Containers/com.tencent.xinWeChat',category:'cache',size:360*MB,errors:0,count:2},
+  {id:'local4',application:'QQ',path:'/Users/jamie/Library/Containers/com.tencent.qq',category:'settings',size:4*MB,errors:0,count:2}
 ]}
 const photo=(id:number,name:string,size:number):StorageEntry=>({id,parent:0,name,path:'/Users/jamie/Pictures/'+name,size,allocated:size,directory:false,modified:Date.now()*1e6,identity:'demo:'+id,links:1})
-export const demoPhotos:SimilarPhotoScan={generation:1,root:'/Users/jamie/Pictures',examined:18,skipped:0,limited:false,elapsedMs:440,groups:[{id:'photo1',photos:[{file:photo(1,'mountains.jpg',4*MB),width:4032,height:3024,distance:0},{file:photo(2,'mountains-small.jpg',MB),width:1600,height:1200,distance:2}]}]}
+export const demoPhotos:SimilarPhotoScan={generation:1,root:'/Users/jamie/Pictures',examined:18,total:18,remaining:0,directoryErrors:0,skipped:0,limited:false,elapsedMs:440,groups:[{id:'photo1',photos:[{file:photo(1,'mountains.jpg',4*MB),width:4032,height:3024,distance:0},{file:photo(2,'mountains-small.jpg',MB),width:1600,height:1200,distance:2}]}]}
 export const demoPhotoPreview='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="#c7d5d1"/><circle cx="620" cy="140" r="58" fill="#e9d5ad"/><path d="M0 450L240 170 470 430 620 270 800 450V600H0" fill="#6c8b80"/><path d="M0 520L300 350 550 510 800 380V600H0" fill="#355e54"/></svg>')
+
+export function demoLocalFiles(id:string):LocalSpaceFiles{
+  const item=demoLocalSpace.items.find(item=>item.id===id)!
+  const folder=item.category==='cache'?'Data/Library/Caches':item.category==='media'?'Data/Documents/Media':item.category==='database'?'Data/Documents/Database':'Data/Library/Preferences'
+  const names=item.category==='database'?['messages.db','messages.db-wal']:item.category==='cache'?['thumbnail.cache','download.tmp']:item.category==='media'?['photo.jpg','attachment.mp4']:['settings.json','account.plist']
+  return {item,files:names.map((name,index)=>({id:id+'-'+index,itemId:id,application:item.application,category:item.category,path:item.path+'/'+folder+'/'+name,size:item.size/(index?4:1.3333333333),modified:Date.now()})),total:names.length,nextOffset:null}
+}
