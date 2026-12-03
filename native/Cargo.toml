@@ -12,6 +12,7 @@ rayon = "1.10"
 blake3 = "1.8"
 sysinfo = "0.33"
 libc = "0.2"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

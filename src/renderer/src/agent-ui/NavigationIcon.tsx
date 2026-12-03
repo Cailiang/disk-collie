@@ -14,6 +14,7 @@ export function NavigationIcon({kind,size=20}:{kind:AgentViewKey;size?:number}):
     terminal:<><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="m7 9 4 3-4 3m7 1h3"/></>,
     agent:<><path d="M8 19H6l-4 3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v10"/><circle cx="16" cy="17" r="5"/><path d="m14 17 1.5 1.5 2.5-3M6 8h11M6 12h4"/></>,
     history:<><path d="M4 8a9 9 0 1 1-1 6M3 3v6h6M12 7v6l4 2"/></>,
+    review:<><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9zM8 11l2 2 4-4M8 17h8"/></>,
     settings:<><path d="M6 3v8m0 4v6M12 3v3m0 4v11M18 3v12m0 4v2"/><rect x="3.5" y="11" width="5" height="4" rx="1"/><rect x="9.5" y="6" width="5" height="4" rx="1"/><rect x="15.5" y="15" width="5" height="4" rx="1"/></>
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-nav-icon={kind}>{drawings[kind]}</svg>

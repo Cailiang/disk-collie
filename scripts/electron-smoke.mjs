@@ -138,7 +138,7 @@ try{
   await p.locator('.nav-button[title="大文件"]').click();assert.equal(await p.locator('.space-file-row').count(),4);assert.equal(await p.getByRole('combobox',{name:'最小文件大小'}).inputValue(),String(10*1024**2))
   const preserved=await p.evaluate(generation=>window.diskCollie.storageLarge({generation,minimum:1,search:'',offset:0}),state.index.generation);assert.equal(preserved.count,4,'Other scan modes must not invalidate earlier indexes')
   await p.locator('.nav-button[title="重复文件"]').click()
-  const belowMinimum=await p.evaluate(async(generation)=>{try{await window.diskCollie.storageDuplicates(generation,1024);return false}catch{return true}},duplicateState.index.generation);assert(belowMinimum,'Duplicate IPC must reject sizes below 10 MiB')
+  const belowMinimum=await p.evaluate(async(generation)=>{try{await window.diskCollie.storageDuplicates(generation,1024);return false}catch{return true}},duplicateState.index.generation);assert(belowMinimum,'Duplicate IPC must reject sizes below 8 KiB')
   const g=duplicates.groups[0]
   const blocked=await p.evaluate(async({generation,group})=>{try{await window.diskCollie.storageTrash({generation,ids:group.files.map(f=>f.id),kind:'duplicates',groupId:group.id});return false}catch(e){return /Keep at least one/.test(String(e))}},{generation:duplicateState.index.generation,group:g});assert(blocked,'Main process must prevent deleting every copy')
   await p.getByRole('button',{name:'选择所有多余副本',exact:true}).click();await p.getByRole('button',{name:'移走所选副本',exact:true}).click();await p.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();assert([first,second,third,fourth].every(existsSync),'Cancellation must preserve every duplicate')
@@ -190,6 +190,10 @@ try{
   const invalidAppOperations=await p.evaluate(async()=>{const id=crypto.randomUUID();return Promise.all([window.diskCollie.storageOpenApplication(id),window.diskCollie.storageUpdateApplication(id),window.diskCollie.storageRelatedChildren({id})].map((operation)=>operation.then(()=>false,()=>true)))});assert(invalidAppOperations.every(Boolean),'Application actions must reject unregistered IDs')
   if(ownedApp){
     assert(beforeApps.some(application=>application.location===ownedApp),'Owned nested app fixture must be discovered')
+    await electronApp.evaluate(({dialog},target)=>{globalThis.__reviewOriginalPicker=dialog.showOpenDialog;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[target]})},ownedApp)
+    await p.getByRole('button',{name:'选择应用卸载…',exact:true}).click();await p.locator('.manager-empty-related').waitFor()
+    assert(existsSync(ownedApp),'The quick uninstall picker opens review without removing an app')
+    await electronApp.evaluate(({dialog})=>{dialog.showOpenDialog=globalThis.__reviewOriginalPicker;delete globalThis.__reviewOriginalPicker})
     await p.getByRole('searchbox',{name:'搜索应用'}).fill(ownedAppName)
     await p.getByRole('button',{name:`查看卸载文件 ${ownedAppName}`,exact:true}).click();await p.locator('.manager-empty-related').waitFor()
     assert.equal(await p.locator('.manager-files .manager-file').count(),1,'An app without related data must remain removable')

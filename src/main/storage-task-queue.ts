@@ -1,6 +1,6 @@
 import type {StorageTaskScope} from '../shared/storage-types'
 type Job={scope:StorageTaskScope;mutation:boolean;work:()=>Promise<unknown>;resolve:(value:unknown)=>void;reject:(error:Error)=>void}
-const heavy=(scope:StorageTaskScope):boolean=>['analysis','large','duplicates'].includes(scope)
+const heavy=(scope:StorageTaskScope):boolean=>['analysis','large','duplicates','photos'].includes(scope)
 /** Independent reads run concurrently; mutations wait for every active snapshot reader. */
 export class StorageTaskQueue {
   private pending:Job[]=[]

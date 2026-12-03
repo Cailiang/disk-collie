@@ -9,7 +9,7 @@ export async function verifyFileActionsUi(page,directory,width){
   await row.locator('.file-more').click()
   const menu=page.getByRole('menu')
   assert(await menu.getByRole('menuitem',{name:'加入忽略列表',exact:true}).isVisible())
-  await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter')
+  await page.keyboard.press('End');await page.keyboard.press('Enter')
   const properties=page.locator('.file-properties-dialog')
   await properties.waitFor();assert((await properties.innerText()).includes(path))
   for(const label of ['完整路径','创建时间','修改时间','类型'])assert((await properties.innerText()).includes(label))

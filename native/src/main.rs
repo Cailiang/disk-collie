@@ -11,6 +11,7 @@ use std::{
 };
 
 const NONE: u32 = u32::MAX;
+mod photos;
 
 #[cfg(any(windows, test))]
 fn windows_path_key(value: &str) -> String {
@@ -857,6 +858,8 @@ fn handle(index: &mut Index, req: &Request) -> Result<Value, String> {
             index.duplicates_minimum(req.request, req.args["minimum"].as_u64().unwrap_or(1024))
         }
         "hash" => Ok(json!({"hash":index.hash(id, false)?})),
+        "photos" => photos::scan(index, req.request, req.args["distance"].as_u64().unwrap_or(4).min(8) as u32),
+        "photo-preview" => photos::preview(index, id),
         "system" => Ok(system()),
         "terminate" => terminate(
             req.args["pid"].as_u64().ok_or("Missing PID")? as u32,

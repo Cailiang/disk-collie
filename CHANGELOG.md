@@ -4,6 +4,17 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.58 - 2026-12-03
+
+- Add Review center: session-local pending files across scan locations, a developer/AI review list, read-only local app storage categories, similar-photo previews, and recent operations with explicit Trash/permanent-cleanup records.
+- Choose folders or volumes and rescan the current folder; lower duplicate search to 8 KiB and add newest/oldest/shortest-path survivor policies. Add a macOS app-picker shortcut to reviewed uninstall.
+- Verify pending snapshots before the whole batch and again before moving each item; preserve duplicate survivor verification, protected app data, active tools, settings and sessions. Recover trashed items through the operating system, without promising recovery after Trash is emptied.
+- Compare bounded JPEG/PNG fingerprints and preview pairs locally in the native worker, including EXIF orientation. Similarity never selects or deletes photos automatically. Add three-language, four-viewport and real-file regression coverage.
+- 新增审阅中心：跨扫描范围的本次运行待处理清单、开发者／AI 审阅、本地应用空间只读分类、相似照片预览，以及区分废纸篓和永久清理的最近操作记录。
+- 可选择目录或卷、仅重扫当前文件夹；查重最低支持 8 KiB，增加按修改时间和路径长度保留副本；macOS 可直接选择应用进入卸载审阅。
+- 整批处理前及逐项移动前复核快照，继续保护重复文件保留副本、应用资料、运行中的工具、设置与会话；通过系统废纸篓恢复文件，不承诺恢复已清空或永久删除的内容。
+- 原生进程有界比较 JPEG／PNG 指纹并提供本地并排预览，支持 EXIF 方向；相似图片不自动勾选或删除，补齐三语、四视口与真实文件回归。
+
 ## 1.0.57 - 2026-12-02
 
 - Read macOS login item properties in one native call per item and allow 30 seconds for System Events, preventing startup actions from failing against larger login lists.

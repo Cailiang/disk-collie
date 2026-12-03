@@ -102,9 +102,9 @@ export async function deepCleanDefinitions(context:DeepCleanContext):Promise<Dee
   }
   const docker=owner('docker','Docker Desktop',['com.docker.docker'],'Docker')
   if(mac)add('docker-diagnostics','container','Docker 旧诊断日志','Old Docker diagnostic logs',[p.join(home,'Library/Containers/com.docker.docker/Data/log'),p.join(home,'Library/Containers/com.docker.docker/Data/vms/0/log')],{risk:'review',recommended:false,owner:docker,applications:['Docker Desktop','Docker','com.docker.backend','com.docker.virtualization','vpnkit'],options:{olderThanDays:7},description:{zh:'仅处理七天前的诊断日志，保留镜像、容器、卷、虚拟盘和配置。请先退出 Docker。',en:'Only diagnostic logs older than seven days. Images, containers, volumes, virtual disks and configuration are kept. Quit Docker first.'}})
-  add('claude-code','ai','Claude Code 缓存','Claude Code cache',[p.join(home,'.claude/cache'),p.join(cache,'claude-cli-nodejs')])
-  add('codex-diagnostics','ai','Codex 日志与临时缓存','Codex logs and temporary cache',[p.join(home,'.codex/log'),p.join(home,'.codex/tmp')],{description:{zh:'仅处理诊断日志和临时文件，保留凭据、配置、会话与工作树。',en:'Only diagnostic logs and temporary files; credentials, settings, sessions and worktrees are kept.'}})
-  add('huggingface-downloads','ai','Hugging Face 下载缓存','Hugging Face download cache',[p.join(home,'.cache/huggingface/xet')])
+  add('claude-code','ai','Claude Code 缓存','Claude Code cache',[p.join(home,'.claude/cache'),p.join(cache,'claude-cli-nodejs')],{applications:['claude','Claude']})
+  add('codex-diagnostics','ai','Codex 日志与临时缓存','Codex logs and temporary cache',[p.join(home,'.codex/log'),p.join(home,'.codex/tmp')],{applications:['codex','Codex'],options:{olderThanDays:7},description:{zh:'仅处理诊断日志和临时文件，保留凭据、配置、会话与工作树。',en:'Only diagnostic logs and temporary files; credentials, settings, sessions and worktrees are kept.'}})
+  add('huggingface-downloads','ai','Hugging Face 下载缓存','Hugging Face download cache',[p.join(home,'.cache/huggingface/xet')],{applications:['huggingface-cli','hf'],risk:'review',recommended:false,description:downloaded})
   if(mac){
     for(const root of [p.join(home,'Library/Caches'),p.join(home,'Library/Logs')])try{for(const entry of await readdir(root,{withFileTypes:true})){
       if(!entry.isDirectory()||entry.isSymbolicLink()||entry.name.startsWith('com.apple.')||protectedIdentity(entry.name))continue

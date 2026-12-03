@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import type {DeepCleanItem,DeepCleanPreview,DeepCleanScan,DeepCleanSource} from '../shared/deep-clean-types'
+import type {DeepCleanGroup,DeepCleanItem,DeepCleanPreview,DeepCleanScan,DeepCleanSource} from '../shared/deep-clean-types'
 import {privacyAccessFailure,type PrivacySource} from './privacy-resource'
 import {assertDeepNotCancelled,type DeepCleanContext} from './deep-clean-context'
 import {deepCleanDefinitions,supportsDeepCleanup,type DeepCleanDefinition} from './deep-clean-rules'
@@ -15,8 +15,8 @@ export class DeepCleanService {
   paths(id:string):string[]{const source=this.registered.get(id);return source?[source.source.path]:this.items.find((item)=>item.id===id)?.sources.map((source)=>source.path)||[]}
   owner(id:string):PrivacySource|undefined{return this.registered.get(id)?.definition.owner||this.items.find((item)=>item.id===id)?.owner}
   forget(id:string):void{this.registered.delete(id)}
-  async scan(context:DeepCleanContext,running:(name:string)=>boolean=()=>false,progress?:(done:number,total:number,path:string)=>void):Promise<DeepCleanScan>{
-    const started=Date.now(),definitions=(await this.discover(context)).filter(supportsDeepCleanup),until=Date.now(),previousIds=new Map([...this.registered].map(([id,value])=>[value.definition.key+'\0'+value.source.path,id])),previousItems=new Map(this.items.map((item)=>[item.key,item.id]))
+  async scan(context:DeepCleanContext,running:(name:string)=>boolean=()=>false,progress?:(done:number,total:number,path:string)=>void,groups?:DeepCleanGroup[]):Promise<DeepCleanScan>{
+    const started=Date.now(),definitions=(await this.discover(context)).filter((definition)=>supportsDeepCleanup(definition)&&(!groups||groups.includes(definition.group))),until=Date.now(),previousIds=new Map([...this.registered].map(([id,value])=>[value.definition.key+'\0'+value.source.path,id])),previousItems=new Map(this.items.map((item)=>[item.key,item.id]))
     const next=new Map<string,RegisteredDeepCleanSource>(),items:DeepCleanItem[]=[]
     let processed=0,errors=0,limited=false
     for(const definition of definitions){

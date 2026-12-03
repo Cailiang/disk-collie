@@ -1,10 +1,11 @@
 import type {DuplicateGroup,StorageEntry} from './storage-types'
 
 /** Keep an existing survivor in each group when selecting extra copies. */
-export function selectExtraCopies(groups:DuplicateGroup[],selected:ReadonlySet<number>):Set<number> {
+export type DuplicateKeepPolicy='existing'|'newest'|'oldest'|'shortest'
+export function selectExtraCopies(groups:DuplicateGroup[],selected:ReadonlySet<number>,policy:DuplicateKeepPolicy='existing'):Set<number> {
   const next=new Set(selected)
   for(const group of groups){
-    const keep=group.files.find((file)=>!selected.has(file.id))||group.files[0]
+    const keep=policy==='existing'?group.files.find((file)=>!selected.has(file.id))||group.files[0]:[...group.files].sort((a,b)=>(policy==='newest'?b.modified-a.modified:policy==='oldest'?a.modified-b.modified:a.path.length-b.path.length)||a.path.localeCompare(b.path))[0]
     for(const file of group.files)if(file.id===keep.id)next.delete(file.id);else next.add(file.id)
   }
   return next

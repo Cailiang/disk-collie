@@ -1,6 +1,10 @@
+import {StorageLocations} from './storage-locations'
+import {StoragePending} from './storage-pending'
+import {LocalApplicationSpace,localApplicationRoots} from './local-application-space'
+import type {SimilarPhotoScan} from '../shared/review-types'
 import {applicationProcessMatcher} from './application-process-match'
 import {isScanPathExcluded,scanPathsOverlap} from '../shared/scan-exclusions'
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readFile, readdir, realpath, rm } from './physical-fs'
@@ -69,9 +73,16 @@ async function unchanged(old: Snapshot): Promise<void> {
 export class StorageService {
   constructor(private readonly language:()=>AppLanguage=()=> 'zh-CN',private readonly excludedDirectories:()=>string[]=()=>[],private readonly saveExclusion?:(location:string)=>void) {}
   getScanExclusions():string[]{return this.excludedDirectories()}
+  private locations=new StorageLocations(home,process.env.DISKCOLLIE_TEST_RUN==='1'&&process.env.DISKCOLLIE_TEST_STORAGE_ROOT?process.env.DISKCOLLIE_TEST_STORAGE_ROOT:undefined)
+  private pending=new StoragePending()
+  private localSpace=new LocalApplicationSpace()
+  private localCancellation:AbortController|null=null
+  private photoEngine:NativeEngine|null=null
+  private photoGeneration=0
   private scopeEpoch=0
   invalidateScanScope():void {
     ++this.scopeEpoch
+    this.pending.clear();this.localSpace.clear();this.localCancellation?.abort();this.photoEngine?.stop();this.photoEngine=null
     this.invalidateDirectoryPlan()
     this.deepScanCancellation?.abort()
     for(const engine of this.activeEngines.values())engine.stop()
@@ -209,16 +220,16 @@ export class StorageService {
     }
     await Promise.all(pending)
   }
-  private async activity(kind: StorageActivity['kind'], jobs: Array<{ path: string; size: number; run: () => Promise<void|PrivacyOutcome>;privacyId?:string;deepCleanId?:string }>,skipped=0,deep=false): Promise<StorageActivity> {
+  private async activity(kind: StorageActivity['kind'], jobs: Array<{ path: string; size: number; run: () => Promise<void|PrivacyOutcome>;privacyId?:string;deepCleanId?:string;recoveryMethod?:'trash'|'permanent' }>,skipped=0,deep=false): Promise<StorageActivity> {
     const epoch=this.scopeEpoch
-    const record: StorageActivity = { id: randomUUID(), date: new Date().toISOString(), kind, items: 0, bytes: 0, failures: 0, locations: [],removedPaths:[],...(deep||jobs.some((job)=>job.deepCleanId)?{deepCleanIds:[],skipped,unchanged:0}:{}),...(kind==='privacy'?{privacyIds:[],traces:0,skipped,unchanged:0}:{}) }
+    const record: StorageActivity = { id: randomUUID(), date: new Date().toISOString(), kind, items: 0, bytes: 0, failures: 0, locations: [],removedPaths:[],recovery:[],...(deep||jobs.some((job)=>job.deepCleanId)?{deepCleanIds:[],skipped,unchanged:0}:{}),...(kind==='privacy'?{privacyIds:[],traces:0,skipped,unchanged:0}:{}) }
     this.history.unshift(record); await this.save()
     const started=Date.now();let processed=0
     for (const job of jobs) {
       this.progress({scope:kind==='uninstall'?'apps':kind,phase:'cleaning',entries:processed,total:jobs.length,elapsedMs:Date.now()-started,path:job.path})
       const accept=(outcome:void|PrivacyOutcome):void=>{
         const changed=outcome?outcome.changed:true
-        if(changed){record.items++;record.bytes+=outcome?outcome.size:job.size;record.locations.push(job.path)}else record.unchanged=(record.unchanged||0)+1
+        if(changed){record.items++;record.bytes+=outcome?outcome.size:job.size;record.locations.push(job.path);record.recovery!.push({path:job.path,method:job.recoveryMethod||(kind==='privacy'||kind==='cleanup'?'permanent':'trash')})}else record.unchanged=(record.unchanged||0)+1
         if(outcome)record.traces=(record.traces||0)+outcome.count
         if(job.privacyId)record.privacyIds?.push(job.privacyId)
         if(job.deepCleanId)record.deepCleanIds?.push(job.deepCleanId)
@@ -237,7 +248,9 @@ export class StorageService {
   async scan(options: StorageScanOptions): Promise<StorageIndex | null> {
     return this.exclusive(options.mode||'analysis',async () => {
       const epoch=this.scopeEpoch
-      const root = process.env.DISKCOLLIE_TEST_RUN === '1' && process.env.DISKCOLLIE_TEST_STORAGE_ROOT ? process.env.DISKCOLLIE_TEST_STORAGE_ROOT : path.parse(home).root
+      const fixtureRoot=process.env.DISKCOLLIE_TEST_RUN==='1'&&(!options.scopeId||options.scopeId==='system')?process.env.DISKCOLLIE_TEST_STORAGE_ROOT:undefined
+      const root = fixtureRoot?await realpath(fixtureRoot):await this.locations.resolve(options.scopeId)
+      if(isScanPathExcluded(root,this.getScanExclusions()))throw new Error('storage.excludedPath')
       const mode=options.mode||'analysis'
       const scanScope=storageScanScope(home,options.includeHidden??false,process.platform,process.env,mode);scanScope.excludePaths.push(...this.getScanExclusions())
       const engine=new NativeEngine((p)=>this.progress({...p,scope:mode}))
@@ -246,7 +259,7 @@ export class StorageService {
         let index=await engine.request<StorageIndex>('scan',{root,...options,mode,...scanScope})
         while(removed.size){const paths=[...removed];removed.clear();index=await engine.request<StorageIndex>('forget',{paths})}
         if(epoch!==this.scopeEpoch)throw new Error('storage.scopeChanged')
-        index.generation=++this.generation;index.includeHidden=scanScope.includeHidden
+        index.generation=++this.generation;index.includeHidden=scanScope.includeHidden;index.scopeId=options.scopeId||'system';index.minimum=options.minimum
         this.sessions.get(mode)?.engine.stop()
         this.sessions.set(mode,{index,engine,groups:new Map(),removed:new Set()});this.latest=mode
         return index
@@ -320,7 +333,7 @@ export class StorageService {
     }catch{/* Native executable identities remain available when command arguments cannot be read. */}
     return storageProcessMatcher(names)
   }
-  async scanDeep():Promise<DeepCleanScan>{
+  async scanDeep(groups?:import('../shared/deep-clean-types').DeepCleanGroup[]):Promise<DeepCleanScan>{
     if(this.applicationRefresh)await this.applicationRefresh.catch(()=>undefined)
     return this.exclusive('cleanup',async()=>{
       const started=Date.now(),cancellation=new AbortController();this.deepScanCancellation=cancellation
@@ -328,14 +341,14 @@ export class StorageService {
         if(cancellation.signal.aborted)throw new Error('deep.cancelled')
         const fixtureHome=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_DEEP_HOME:undefined,selectedHome=fixtureHome||home
         const env=fixtureHome?{...process.env,LOCALAPPDATA:path.join(fixtureHome,'AppData/Local'),APPDATA:path.join(fixtureHome,'AppData/Roaming'),XDG_CONFIG_HOME:path.join(fixtureHome,'.config'),XDG_DATA_HOME:path.join(fixtureHome,'.local/share'),XDG_CACHE_HOME:path.join(fixtureHome,'.cache')}:process.env
-        return await this.deepCleanService.scan({platform:process.platform,home:selectedHome,env,excludedPaths:this.getScanExclusions(),applications:fixtureHome?[]:[...this.applications.values()],trash:(target:string)=>shell.trashItem(target),signal:cancellation.signal},await this.deepProcesses(),(done,total,target)=>{if(cancellation.signal.aborted)throw new Error('deep.cancelled');this.progress({scope:'cleanup',phase:'indexing',entries:done,total,elapsedMs:Date.now()-started,path:target})})
+        return await this.deepCleanService.scan({platform:process.platform,home:selectedHome,env,excludedPaths:this.getScanExclusions(),applications:fixtureHome?[]:[...this.applications.values()],trash:(target:string)=>shell.trashItem(target),signal:cancellation.signal},await this.deepProcesses(),(done,total,target)=>{if(cancellation.signal.aborted)throw new Error('deep.cancelled');this.progress({scope:'cleanup',phase:'indexing',entries:done,total,elapsedMs:Date.now()-started,path:target})},groups)
       }finally{if(this.deepScanCancellation===cancellation)this.deepScanCancellation=null}
     })
   }
   async cleanDeep(input:{ids:string[];skipRunning:boolean}):Promise<StorageActivity>{
     return this.exclusive('cleanup',async()=>{
       const {entries,skipped}=await this.deepCleanService.prepare(input.ids,await this.deepProcesses(),input.skipRunning)
-      return this.activity('cleanup',entries.map((entry)=>({path:entry.source.path,size:entry.source.size,deepCleanId:entry.source.id,run:async()=>{if(scanPathsOverlap(entry.source.path,this.getScanExclusions()))throw new Error('storage.excludedPath');const result=await entry.snapshot.clean();this.deepCleanService.forget(entry.source.id);return result}})),skipped,true)
+      return this.activity('cleanup',entries.map((entry)=>({path:entry.source.path,size:entry.source.size,deepCleanId:entry.source.id,recoveryMethod:entry.source.cleanupMethod==='trash'?'trash' as const:'permanent' as const,run:async()=>{if(scanPathsOverlap(entry.source.path,this.getScanExclusions()))throw new Error('storage.excludedPath');const result=await entry.snapshot.clean();this.deepCleanService.forget(entry.source.id);return result}})),skipped,true)
     },true)
   }
   async scanPrivacy(range:PrivacyTimeRange):Promise<PrivacyItem[]>{
@@ -638,6 +651,9 @@ export class StorageService {
     // Persist only a main-owned registered path. Never treat renderer paths as authority.
     this.saveExclusion(item.path)
     this.invalidateDirectoryPlan()
+    this.photoEngine?.stop();this.photoEngine=null;++this.photoGeneration
+    this.localSpace.clear();this.localCancellation?.abort();this.deepScanCancellation?.abort()
+    this.pending.remove(this.pending.list().filter((entry)=>scanPathsOverlap(entry.path,this.getScanExclusions())).map((entry)=>entry.id))
     for(const removed of this.scanRemovals.values())removed.add(item.path)
     await this.reconcile([item.path])
     for(const [id,rule] of this.rules)if(rule.snapshots.some((value)=>scanPathsOverlap(value.path,this.getScanExclusions())))this.rules.delete(id)
@@ -645,15 +661,109 @@ export class StorageService {
     for(const window of BrowserWindow.getAllWindows())window.webContents.send('diskcollie:storage:ignored',{path:item.path})
     return {path:item.path}
   }
+  async addPending(input:{generation:number;ids:number[]}):Promise<import('../shared/review-types').PendingFile[]> {
+    return this.exclusive('analysis',async()=>{
+      const epoch=this.scopeEpoch,session=this.session(input.generation),root=session.index.root?.path
+      if(!root||session.index.mode==='duplicates')throw new Error('storage.pendingUseDuplicateReview')
+      for(const id of input.ids){
+        const entry=await session.engine.request<StorageEntry>('entry',{id})
+        const policy=():void=>{
+          if(epoch!==this.scopeEpoch)throw new Error('storage.scopeChanged')
+          if(scanPathsOverlap(entry.path,this.getScanExclusions()))throw new Error('storage.excludedPath')
+          if(entry.directory)assertStorageDirectoryCandidate(entry.path,root,this.directoryOptions())
+          else if(!isStorageMutationAllowed(entry.path,root,process.platform,this.directoryOptions().home))throw new Error('storage.readOnly')
+        }
+        policy()
+        const directory=entry.directory?await prepareStorageDirectoryTrash(entry.path,root,this.directoryOptions()):null
+        const file=directory?null:await snapshot(entry.path)
+        const validate=async():Promise<void>=>{policy();if(directory)await directory.validate();else await unchanged(file!)}
+        const applicationData=entry.directory&&Boolean(applicationDataRoot(entry.path,this.directoryOptions().home))
+        const trash=async():Promise<void>=>{
+          await validate()
+          if(directory)await directory.trash(async(target)=>{
+            policy()
+            if(applicationData)await trashApplicationDataDirectory(target,validate,this.language(),{trash:file=>shell.trashItem(file),home:this.directoryOptions().home})
+            else await shell.trashItem(target)
+          })
+          else await shell.trashItem(entry.path)
+        }
+        this.pending.add({path:entry.path,size:directory?.summary.allocated??entry.allocated,directory:entry.directory,applicationData,sensitiveFiles:directory?.summary.sensitiveFiles||0},validate,trash)
+      }
+      return this.pending.list()
+    })
+  }
+  async cleanPending(input:{ids:string[];acknowledgeApplicationData:boolean}):Promise<StorageActivity>{
+    return this.exclusive('analysis',async()=>{
+      const entries=await this.pending.prepare(input.ids,input.acknowledgeApplicationData)
+      const record=await this.activity('analysis',entries.map(({item,trash})=>({path:item.path,size:item.size,run:trash})))
+      this.pending.remove(entries.filter(({item})=>record.removedPaths?.includes(item.path)).map(({item})=>item.id))
+      return record
+    },true)
+  }
+  async photos(input:{scopeId:string;distance:number}):Promise<SimilarPhotoScan>{
+    return this.exclusive('photos',async()=>{
+      const epoch=this.scopeEpoch,root=await this.locations.resolve(input.scopeId)
+      if(isScanPathExcluded(root,this.getScanExclusions()))throw new Error('storage.excludedPath')
+      this.photoEngine?.stop();++this.photoGeneration
+      const engine=new NativeEngine((progress)=>this.progress({...progress,scope:'photos'}));this.photoEngine=engine
+      const timeout=setTimeout(()=>engine.stop('storage.photoTimeout'),120000);timeout.unref()
+      try{
+        const scanScope=storageScanScope(home,false,process.platform,process.env,'duplicates');scanScope.excludePaths.push(...this.getScanExclusions())
+        await engine.request('scan',{root,mode:'analysis',...scanScope})
+        const result=await engine.request<Omit<SimilarPhotoScan,'generation'|'root'>>('photos',{distance:input.distance})
+        if(epoch!==this.scopeEpoch)throw new Error('storage.scopeChanged')
+        return {...result,generation:this.photoGeneration,root}
+      }catch(error){engine.stop();if(this.photoEngine===engine)this.photoEngine=null;throw error}finally{clearTimeout(timeout)}
+    })
+  }
   register(): void {
     const handle=(name:string, fn:(input:any)=>unknown):void=>{ipcMain.handle(`diskcollie:storage:${name}`,async(_event,input)=>{try{return await fn(input)}catch(error){if(error instanceof StorageDirectoryProtectionError)throw new Error(translate(this.language(),`storage.directoryBlocked.${error.reason}`,{path:error.path}));const message=error instanceof Error?error.message:String(error);if(message.startsWith('privacy.')||message.startsWith('deep.')||message.startsWith('storage.')||message==='apps.operationInProgress')throw new Error(translate(this.language(),message));if(/Item changed since scan|item changed since it was inspected|Path changed or became a link/.test(message))throw new Error(translate(this.language(),'storage.changed'));throw error}})}
     handle('state',()=>({index:this.latest?this.sessions.get(this.latest)?.index||null:null,indexes:Object.fromEntries([...this.sessions].map(([mode,s])=>[mode,s.index])),history:this.history,home}))
-    handle('scan',(v)=>this.scan(z.object({mode:z.enum(['analysis','large','duplicates']).default('analysis'),minimum:z.number().int().min(10*1024**2).optional(),includeHidden:z.boolean().optional()}).parse(v||{})))
-    handle('cancel',(v)=>{const scope=z.enum(['analysis','large','duplicates','cleanup','privacy','apps']).optional().parse(v)||this.queue.activeScopes[0];if(!scope)return false;this.queue.cancelPending(scope);if(scope==='cleanup'&&this.deepScanCancellation){this.deepScanCancellation.abort();return true}const engine=this.activeEngines.get(scope as StorageMode);if(!engine)return false;engine.stop();for(const [mode,session] of this.sessions)if(session.engine===engine)this.sessions.delete(mode);return true})
+    handle('locations',async()=>{
+      if(process.platform==='darwin')for(const volume of await readdir('/Volumes').catch(()=>[]))try{await this.locations.register(path.join('/Volumes',volume),'volume')}catch{/* Unmounted volumes are unavailable. */}
+      return this.locations.list()
+    })
+    handle('choose-location',async()=>{
+      const chosen=await dialog.showOpenDialog({title:translate(this.language(),'review.chooseFolder'),properties:['openDirectory'],defaultPath:home})
+      return chosen.canceled||!chosen.filePaths[0]?null:this.locations.register(chosen.filePaths[0])
+    })
+    handle('folder-location',async(v)=>{const q=entryInput.parse(v),entry=await this.session(q.generation).engine.request<StorageEntry>('entry',q);if(!entry.directory)throw new Error('storage.locationUnavailable');return this.locations.register(entry.path)})
+    handle('pending',()=>this.pending.list())
+    handle('add-pending',(v)=>this.addPending(scope.extend({ids:z.array(int).min(1).max(500)}).parse(v)))
+    handle('remove-pending',(v)=>{this.pending.remove(z.array(z.string().uuid()).max(500).parse(v));return this.pending.list()})
+    handle('clean-pending',(v)=>this.cleanPending(z.object({ids:z.array(z.string().uuid()).min(1).max(500),acknowledgeApplicationData:z.boolean().default(false)}).parse(v)))
+    handle('open-trash',async()=>{
+      if(process.platform==='darwin')await exec('/usr/bin/osascript',['-e','tell application "Finder" to open trash','-e','tell application "Finder" to activate'],{timeout:10000})
+      else if(process.platform==='win32')await exec('explorer.exe',['shell:RecycleBinFolder'],{timeout:10000,windowsHide:true})
+      else await exec('xdg-open',['trash:///'],{timeout:10000})
+    })
+    handle('choose-application',async()=>{
+      if(process.platform!=='darwin')throw new Error('storage.chooseApplicationMac')
+      const chosen=await dialog.showOpenDialog({title:translate(this.language(),'review.chooseApplication'),defaultPath:'/Applications',properties:['openFile'],filters:[{name:'Applications',extensions:['app']}]})
+      if(chosen.canceled||!chosen.filePaths[0])return null
+      const target=await realpath(chosen.filePaths[0]);await this.listApplications(true)
+      const application=[...this.applications.values()].find((application)=>application.location===target)
+      if(!application||application.protected||application.system)throw new Error('storage.readOnly')
+      return this.registeredApplication(application.id)
+    })
+    handle('local-space',()=>this.exclusive('local-space',async()=>{
+      const cancellation=new AbortController();this.localCancellation=cancellation
+      try{const fixture=process.env.DISKCOLLIE_TEST_RUN==='1'?process.env.DISKCOLLIE_TEST_DEEP_HOME:undefined;return await this.localSpace.scan(localApplicationRoots(fixture||home,process.platform,fixture?{}:process.env),this.getScanExclusions(),cancellation.signal)}finally{this.localCancellation=null}
+    }))
+    handle('local-reveal',async(v)=>{const item=this.localSpace.get(z.string().uuid().parse(v));if(isScanPathExcluded(item.path,this.getScanExclusions()))throw new Error('storage.excludedPath');await snapshot(item.path);shell.showItemInFolder(item.path)})
+    handle('photos',(v)=>this.photos(z.object({scopeId:z.string().max(100),distance:z.number().int().min(0).max(8).default(4)}).parse(v)))
+    handle('photo-preview',async(v)=>{
+      const q=entryInput.parse(v),engine=this.photoEngine;if(!engine||q.generation!==this.photoGeneration)throw new Error('storage.itemUnavailable')
+      const result=await engine.request<{bytes:number[]}>('photo-preview',{id:q.id})
+      return 'data:image/jpeg;base64,'+Buffer.from(result.bytes).toString('base64')
+    })
+    handle('photo-reveal',async(v)=>{const q=entryInput.parse(v);if(!this.photoEngine||q.generation!==this.photoGeneration)throw new Error('storage.itemUnavailable');const entry=await this.photoEngine.request<StorageEntry>('entry',q);shell.showItemInFolder(entry.path)})
+    handle('scan',(v)=>this.scan(z.object({scopeId:z.string().max(100).optional(),mode:z.enum(['analysis','large','duplicates']).default('analysis'),minimum:z.number().int().min(8*1024).optional(),includeHidden:z.boolean().optional()}).parse(v||{})))
+    handle('cancel',(v)=>{const scope=z.enum(['analysis','large','duplicates','cleanup','privacy','apps','photos','local-space']).optional().parse(v)||this.queue.activeScopes[0];if(!scope)return false;this.queue.cancelPending(scope);if(scope==='photos'&&this.photoEngine){this.photoEngine.stop();this.photoEngine=null;return true}if(scope==='local-space'&&this.localCancellation){this.localCancellation.abort();return true}if(scope==='cleanup'&&this.deepScanCancellation){this.deepScanCancellation.abort();return true}const engine=this.activeEngines.get(scope as StorageMode);if(!engine)return false;engine.stop();for(const [mode,session] of this.sessions)if(session.engine===engine)this.sessions.delete(mode);return true})
     handle('children',async(v)=>{const q=entryInput.extend({offset:int.optional()}).parse(v),session=this.session(q.generation);const result=await session.engine.request<{parent:StorageEntry;items:StorageEntry[]}>('children',q);const annotate=(entry:StorageEntry):StorageEntry=>({...entry,applicationData:entry.directory&&Boolean(applicationDataRoot(entry.path,this.directoryOptions().home)),trashable:Boolean(session.index.root&&(entry.directory?session.index.mode==='analysis'&&isStorageDirectoryCandidate(entry.path,session.index.root.path,this.directoryOptions()):isStorageMutationAllowed(entry.path,session.index.root.path,process.platform,this.directoryOptions().home)))});return {...result,parent:annotate(result.parent),items:result.items.map(annotate)}})
     handle('large',(v)=>{const q=scope.extend({minimum:z.number().nonnegative(),search:z.string().max(500),offset:int,category:z.enum(['all','video','image','audio','archive','installer','document','other']).default('all')}).parse(v);return this.session(q.generation).engine.request('large',{...q,categories:fileCategories})})
     handle('duplicates',(v)=>this.exclusive('duplicates',async()=>{
-      const q=typeof v==='number'?{generation:v,minimum:10*1024**2}:scope.extend({minimum:z.number().int().min(10*1024**2).default(10*1024**2)}).parse(v)
+      const q=typeof v==='number'?{generation:v,minimum:10*1024**2}:scope.extend({minimum:z.number().int().min(8*1024).default(10*1024**2)}).parse(v)
       const session=this.session(q.generation);this.activeEngines.set('duplicates',session.engine)
       try{
         const result=await session.engine.request<{groups:DuplicateGroup[];elapsedMs:number}>('duplicates',{minimum:q.minimum})
@@ -668,7 +778,7 @@ export class StorageService {
     handle('properties',(v)=>this.properties(targetInput.parse(v)))
     handle('ignore',(v)=>this.ignore(targetInput.parse(v)))
     handle('cleanup',(v)=>this.cleanup(z.boolean().parse(v)))
-    handle('deep-scan',()=>this.scanDeep())
+    handle('deep-scan',(v)=>this.scanDeep(z.array(z.enum(['system','user-cache','browser','application','development','project','xcode','ai','container','application-optimization','custom'])).min(1).max(11).optional().parse(v)))
     handle('deep-preview',(v)=>{const q=z.object({id:z.string().uuid(),offset:int.max(200000).default(0)}).parse(v);return this.deepCleanService.preview(q.id,q.offset)})
     handle('deep-clean',(v)=>this.cleanDeep(z.object({ids:z.array(z.string().uuid()).min(1).max(500),skipRunning:z.boolean().default(false)}).parse(v)))
     handle('deep-icon',(v)=>this.cleanupIcon(z.string().uuid().parse(v)))
@@ -692,6 +802,6 @@ export class StorageService {
     })
     handle('related',(v)=>this.inspectApplication(z.string().uuid().parse(v)))
     handle('uninstall',(v)=>this.uninstall(z.object({applicationId:z.string().uuid(),ids:z.array(z.string().uuid()).max(500)}).parse(v)))
-    app.on('before-quit',()=>{this.ledger?.close();this.ledger=null;this.stopApplicationInventory();this.engine.stop();for(const engine of this.activeEngines.values())engine.stop();this.cleanupEngines.cleanup.stop();this.cleanupEngines.privacy.stop();this.systemEngine.stop();for(const session of this.sessions.values())session.engine.stop()})
+    app.on('before-quit',()=>{this.photoEngine?.stop();this.localCancellation?.abort();this.ledger?.close();this.ledger=null;this.stopApplicationInventory();this.engine.stop();for(const engine of this.activeEngines.values())engine.stop();this.cleanupEngines.cleanup.stop();this.cleanupEngines.privacy.stop();this.systemEngine.stop();for(const session of this.sessions.values())session.engine.stop()})
   }
 }

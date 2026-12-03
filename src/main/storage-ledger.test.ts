@@ -9,6 +9,12 @@ const directories:string[]=[]
 const directory=():string=>{const value=mkdtempSync(path.join(os.tmpdir(),'diskcollie-ledger-'));directories.push(value);return value}
 afterEach(()=>{for(const value of directories.splice(0))rmSync(value,{recursive:true,force:true})})
 describe('embedded cleanup history',()=>{
+  it('persists per-source recovery methods without inventing recovery for old records',()=>{
+    const root=directory(),store=new StorageLedger(root)
+    const record:StorageActivity={id:'methods',date:new Date().toISOString(),kind:'cleanup',items:2,bytes:40,failures:1,locations:['/build','/cache'],recovery:[{path:'/build',method:'trash'},{path:'/cache',method:'permanent'}],errors:[{path:'/failed',message:'changed'}]}
+    store.save(record);store.close()
+    const restored=new StorageLedger(root);expect(restored.list()).toEqual([record]);restored.close()
+  })
   it('imports legacy records once and persists incremental results beside encrypted providers and custom settings',()=>{
     const root=directory(),record:StorageActivity={id:'legacy',date:'2026-11-25T12:00:00.000Z',kind:'large',items:1,bytes:1234,failures:0,locations:['/fixture/file']}
     writeFileSync(path.join(root,'storage-history.json'),JSON.stringify([record]))

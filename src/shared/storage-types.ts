@@ -1,5 +1,6 @@
+import type {ScanLocation,PendingFile,LocalSpaceScan,SimilarPhotoScan} from './review-types'
 import type {StorageDirectoryPlan} from './storage-directory-types'
-import type {DeepCleanScan,DeepCleanPreview} from './deep-clean-types'
+import type {DeepCleanScan,DeepCleanPreview,DeepCleanGroup} from './deep-clean-types'
 import type { ApplicationUpdateMode, ApplicationUpdateResult, ApplicationUpdateSource } from './types'
 import type { FileCategory } from './file-categories'
 import type {PrivacyItem,PrivacyPreview,PrivacyTimeRange} from './privacy-types'
@@ -19,8 +20,10 @@ export interface StorageEntry {
   links: number
 }
 export type StorageMode = 'analysis' | 'large' | 'duplicates'
-export interface StorageScanOptions { mode?:StorageMode; minimum?:number; includeHidden?:boolean }
+export interface StorageScanOptions { scopeId?:string; mode?:StorageMode; minimum?:number; includeHidden?:boolean }
 export interface StorageIndex {
+  scopeId?:string
+  minimum?:number
   includeHidden?:boolean
   mode?: StorageMode
   retained?: number
@@ -32,7 +35,7 @@ export interface StorageIndex {
   limited: boolean
   elapsedMs: number
 }
-export type StorageTaskScope = StorageMode | 'cleanup' | 'privacy' | 'apps'
+export type StorageTaskScope = StorageMode | 'cleanup' | 'privacy' | 'apps' | 'photos' | 'local-space'
 export interface StorageProgress {
   scope?: StorageTaskScope
   blockedBy?: StorageTaskScope
@@ -61,6 +64,7 @@ export interface CleanupItem {
   browser?: string
 }
 export interface StorageActivity {
+  recovery?:Array<{path:string;method:'trash'|'permanent'}>
   deepCleanIds?:string[]
   removedPaths?:string[]
   privacyIds?:string[]
@@ -124,6 +128,21 @@ export interface StorageProperties {
   permissions:string|null
 }
 export interface StorageApi {
+  storageLocations:()=>Promise<ScanLocation[]>
+  storageChooseLocation:()=>Promise<ScanLocation|null>
+  storageFolderLocation:(input:{generation:number;id:number})=>Promise<ScanLocation>
+  storagePending:()=>Promise<PendingFile[]>
+  storageAddPending:(input:{generation:number;ids:number[]})=>Promise<PendingFile[]>
+  storageRemovePending:(ids:string[])=>Promise<PendingFile[]>
+  storageCleanPending:(input:{ids:string[];acknowledgeApplicationData:boolean})=>Promise<StorageActivity>
+  storageOpenTrash:()=>Promise<void>
+  storageChooseApplication:()=>Promise<StorageApplication|null>
+  storageLocalSpace:()=>Promise<LocalSpaceScan>
+  storageLocalReveal:(id:string)=>Promise<void>
+  storagePhotos:(input:{scopeId:string;distance:number})=>Promise<SimilarPhotoScan>
+  storagePhotoPreview:(input:{generation:number;id:number})=>Promise<string>
+  storagePhotoReveal:(input:{generation:number;id:number})=>Promise<void>
+
   storageState: () => Promise<{ index: StorageIndex | null; indexes: Partial<Record<StorageMode,StorageIndex>>; history: StorageActivity[]; home: string }>
   storageScan: (options?: StorageScanOptions) => Promise<StorageIndex | null>
   storageCancel: (scope?:StorageTaskScope) => Promise<boolean>
@@ -139,7 +158,7 @@ export interface StorageApi {
   storageIgnore: (target:StorageTarget) => Promise<{path:string}>
   onStorageIgnored: (callback:(input:{path:string})=>void) => ()=>void
   storageCleanup: (privacy: boolean) => Promise<CleanupItem[]>
-  storageDeepScan:()=>Promise<DeepCleanScan>
+  storageDeepScan:(groups?:DeepCleanGroup[])=>Promise<DeepCleanScan>
   storageDeepPreview:(input:{id:string;offset?:number})=>Promise<DeepCleanPreview>
   storageDeepClean:(input:{ids:string[];skipRunning:boolean})=>Promise<StorageActivity>
   storageDeepReveal:(input:{id:string;path?:string})=>Promise<void>
