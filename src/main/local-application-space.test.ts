@@ -1,10 +1,11 @@
-import {afterEach,describe,it,expect} from 'vitest'
-import {mkdtemp,mkdir,realpath,rm,writeFile,readFile,symlink} from 'node:fs/promises'
+import {afterEach,describe,it,expect,vi} from 'vitest'
+import {mkdtemp,mkdir,realpath,rm,writeFile,readFile,symlink,link,lstat as nodeLstat} from 'node:fs/promises'
+import * as physicalFs from './physical-fs'
 import path from 'node:path'
 import os from 'node:os'
 import {LocalApplicationSpace,localApplicationRoots,localSpaceCategory,localFileGroup,runningLocalApplications} from './local-application-space'
 const roots:string[]=[]
-afterEach(async()=>{await Promise.all(roots.splice(0).map((root)=>rm(root,{recursive:true,force:true})))})
+afterEach(async()=>{vi.restoreAllMocks();await Promise.all(roots.splice(0).map((root)=>rm(root,{recursive:true,force:true})))})
 describe('local application storage review',()=>{
   it('prioritizes user data over cache guesses and defines platform-specific known roots',()=>{
     expect(localSpaceCategory('Cache/messages.sqlite-wal')).toBe('database')
@@ -58,6 +59,27 @@ describe('local application storage review',()=>{
     expect(service.select(id,'videos')).toHaveLength(1)
   })
   it.each(['Cache/SESSION.DB','Media/picture.dat','Cache/content.bin','Messages/chat.sqlite-wal','db-journal','database.db.backup','auth/config.jpg','settings/photo.png','Cache/unknown','state.ldb','MANIFEST-00001'])( 'protects %s',target=>expect(localFileGroup(target)).toBeNull())
+  it('preserves distinct 64-bit file IDs, deduplicates hard links and rejects replaced files',async()=>{
+    const home=await realpath(await mkdtemp(path.join(os.tmpdir(),'collie-local-identities-')));roots.push(home)
+    const first=path.join(home,'a.jpg'),second=path.join(home,'b.jpg'),alias=path.join(home,'alias.jpg')
+    await writeFile(first,'owned image');await writeFile(second,'owned image');await link(first,alias)
+    const firstId=2n**60n,secondId=firstId+1n
+    expect(Number(firstId)).toBe(Number(secondId))
+    const identities=new Map([[first,firstId],[alias,firstId],[second,secondId]])
+    vi.spyOn(physicalFs,'lstat').mockImplementation((async(target,options)=>{
+      const stat=await nodeLstat(target,options),identity=identities.get(String(target))
+      if(identity!==undefined)stat.ino=typeof stat.ino==='bigint'?identity:Number(identity)
+      return stat
+    }) as typeof physicalFs.lstat)
+    const service=new LocalApplicationSpace(),scan=await service.scan([{application:'Fixture',path:home}],[])
+    const files=service.select(scan.items[0].id)
+    expect(scan.errors).toBe(0);expect(files).toHaveLength(2)
+    expect(files.some(file=>file.path===second)).toBe(true)
+    expect(await service.prepare(files.map(file=>file.id),true,()=>false,[])).toHaveLength(2)
+    const replaced=files.find(file=>file.path===second)!
+    identities.set(second,secondId+1n)
+    await expect(service.validate(replaced.id,[])).rejects.toThrow('storage.changed')
+  })
   it('cancellation never publishes a partial inventory',async()=>{
     const controller=new AbortController();controller.abort()
     await expect(new LocalApplicationSpace().scan([],[],controller.signal)).rejects.toThrow('storage.reviewCancelled')

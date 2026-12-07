@@ -72,6 +72,14 @@ Before submission, run the Windows App Certification Kit and test an installed p
 
 在 MSIX 产品的 **提交 → 程序包** 中上传两个 `.msix` 文件，等待包验证，填写受限能力用途、商店描述、截图、隐私政策和审核测试说明，再提交认证。这里上传文件，不再填写 EXE URL 或 `/S` 参数。
 
+## Windows build follow-up (1.0.64) — 2026-12-07
+
+- [The first Windows workflow](https://github.com/Cailiang/disk-collie/actions/runs/47737024337) completed the 1.0.63 ARM64 tests, MSIX build, archive verification and artifact upload successfully. x64 stopped at three test assertions: two local-app inventory counts and one concurrent ignore/scan assertion. Both architectures will need a successful new run for 1.0.64.
+- Local-app inventory and cleanup snapshots now retain exact bigint file IDs and nanosecond timestamps. A regression fixture reproduces numeric ID collisions, verifies distinct files remain visible, deduplicates a real hard link, and rejects a changed ID before cleanup. Concurrent ignore tests now wait for native scan/hash entry and the mock honors initial exclusions.
+- Local verification: 34 focused tests passed; full suite 540 passed, 1 skipped, 1 failed. The only failure is the previously reproduced macOS Finder preference baseline failure. TypeScript, production build, scan/native smoke and `git diff --check` passed.
+- Electron and four-viewport smoke were retried but their processes still cannot launch in this session. Intel DMG packaging reached signing and failed because no valid Developer ID identity was available; no new signed DMG or SHA-256 was produced.
+- Public GitHub API reads now work with explicit DNS resolution. Artifact downloads return HTTP 401 without authentication; this session's keychain/GitHub credentials remain unavailable. The 1.0.63 ARM64 artifact is available from the linked workflow, but is not the new 1.0.64 build. Installed-package testing and Store certification remain pending.
+
 ## Confirmed identity verification (1.0.63) — 2026-12-07
 
 - The three actual Partner Center values are now configured and pass the electron-builder schema check. The Store workflow builds `store/**` branches without manual identity inputs.

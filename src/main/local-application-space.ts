@@ -53,7 +53,7 @@ export function runningLocalApplications(files:Array<{application:string}>,runni
 export function assertLocalApplicationsClosed(files:LocalSpaceFile[],running:(name:string)=>boolean):void{
   if(runningLocalApplications(files,running).length)throw new Error('storage.localApplicationRunning')
 }
-interface RegisteredFile {file:LocalSpaceFile;dev:number;ino:number;size:number;modified:number;changed:number;links:number}
+interface RegisteredFile {file:LocalSpaceFile;dev:bigint;ino:bigint;size:bigint;modified:bigint;changed:bigint;links:bigint}
 /** Only registered files under discovered app roots can be reviewed and moved to Trash. */
 export class LocalApplicationSpace {
   private items=new Map<string,LocalSpaceItem>()
@@ -77,8 +77,8 @@ export class LocalApplicationSpace {
     if(!localFileGroup(path.relative(this.get(file.itemId).path,file.path)))throw new Error('storage.localProtected')
     if(isScanPathExcluded(file.path,excluded))throw new Error('storage.excludedPath')
     if(await realpath(file.path)!==file.path)throw new Error('storage.changed')
-    const stat=await lstat(file.path)
-    if(!stat.isFile()||stat.isSymbolicLink()||stat.dev!==entry.dev||stat.ino!==entry.ino||stat.size!==entry.size||stat.mtimeMs!==entry.modified||stat.ctimeMs!==entry.changed||stat.nlink!==entry.links)throw new Error('storage.changed')
+    const stat=await lstat(file.path,{bigint:true})
+    if(!stat.isFile()||stat.isSymbolicLink()||stat.dev!==entry.dev||stat.ino!==entry.ino||stat.size!==entry.size||stat.mtimeNs!==entry.modified||stat.ctimeNs!==entry.changed||stat.nlink!==entry.links)throw new Error('storage.changed')
     return {...file}
   }
   async prepare(ids:string[],acknowledged:boolean,running:(name:string)=>boolean,excluded:string[]):Promise<LocalSpaceFile[]>{
@@ -106,7 +106,7 @@ export class LocalApplicationSpace {
       if(isScanPathExcluded(root.path,excluded))continue
       try{
         if(await realpath(root.path)!==root.path)continue
-        const rootStat=await lstat(root.path);if(!rootStat.isDirectory()||rootStat.isSymbolicLink())continue
+        const rootStat=await lstat(root.path,{bigint:true});if(!rootStat.isDirectory()||rootStat.isSymbolicLink())continue
         const pending=[root.path],seen=new Set<string>(),categories=new Map<LocalSpaceItem['category'],LocalSpaceItem>()
         while(pending.length){
           if(stop()){limited=true;break}
@@ -120,19 +120,21 @@ export class LocalApplicationSpace {
             entries++;const target=path.join(current,child.name)
             if(child.isSymbolicLink()||isScanPathExcluded(target,excluded))continue
             try{
-              const stat=await lstat(target);if(stat.isSymbolicLink()||stat.dev!==rootStat.dev)continue
+              // Windows file IDs can exceed Number.MAX_SAFE_INTEGER. Preserve
+              // their full width for deduplication and cleanup revalidation.
+              const stat=await lstat(target,{bigint:true});if(stat.isSymbolicLink()||stat.dev!==rootStat.dev)continue
               const identity=stat.dev+':'+stat.ino;if(seen.has(identity))continue;seen.add(identity)
               if(stat.isDirectory())pending.push(target)
               else if(stat.isFile()){
                 const category=localSpaceCategory(path.relative(root.path,target))
                 let item=categories.get(category)
                 if(!item){item={id:randomUUID(),application:root.application,path:root.path,category,size:0,errors:0,count:0,protectedCount:0,protectedSize:0};categories.set(category,item);items.set(item.id,item)}
-                const size=Number.isFinite(stat.blocks)?stat.blocks*512:stat.size
+                const size=typeof stat.blocks==='bigint'&&stat.blocks>=0n?Number(stat.blocks)*512:Number(stat.size)
                 item.size+=size;item.count++
                 const group=localFileGroup(path.relative(root.path,target))
                 if(!group){item.protectedCount++;item.protectedSize+=size;continue}
-                const file:LocalSpaceFile={id:randomUUID(),itemId:item.id,application:item.application,category,group,path:target,size,modified:stat.mtimeMs}
-                files.set(file.id,{file,dev:stat.dev,ino:stat.ino,size:stat.size,modified:stat.mtimeMs,changed:stat.ctimeMs,links:stat.nlink})
+                const file:LocalSpaceFile={id:randomUUID(),itemId:item.id,application:item.application,category,group,path:target,size,modified:Number(stat.mtimeNs)/1e6}
+                files.set(file.id,{file,dev:stat.dev,ino:stat.ino,size:stat.size,modified:stat.mtimeNs,changed:stat.ctimeNs,links:stat.nlink})
               }
             }catch{errors++}
           }

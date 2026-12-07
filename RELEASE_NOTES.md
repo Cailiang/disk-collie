@@ -1,23 +1,14 @@
-## 下载 / Downloads
+## 商店上传包 / Store upload packages
 
-| 平台 / Platform | 架构 / Architecture | 安装包 / Installer |
-| --- | --- | --- |
-| macOS | Apple Silicon / arm64 | [DMG](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-arm64.dmg) |
-| macOS | Intel / x64 | [DMG](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-x64.dmg) |
-| Windows | x64 | [EXE](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-x64.exe) |
-| Windows | arm64 | [EXE](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-arm64.exe) |
-| Linux | x64 | [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-x86_64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-amd64.deb) |
-| Linux | arm64 | [AppImage](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-arm64.AppImage) · [DEB](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/DiskCollie-1.0.63-arm64.deb) |
+[下载 GitHub Actions 构建产物 / Download workflow artifacts](https://github.com/Cailiang/disk-collie/actions/workflows/store.yml?query=branch%3Astore%2Fmsix-1.0.63)
 
-[SHA-256 校验和 / Checksums](https://github.com/Cailiang/disk-collie/releases/download/v1.0.63/SHA256SUMS.txt) · [官网 / Website](https://diskcollie.app)
+成功构建后下载 `DiskCollie-store-x64` 和 `DiskCollie-store-arm64`，各含 `.msix` 与 SHA-256 文件。这些未签名程序包用于 Partner Center 上传；本版本尚未公开发布。 / Successful builds provide x64 and ARM64 MSIX archives with checksums for Partner Center upload. These unsigned Store packages are not a public release or direct-install downloads.
 
-公开发布的 macOS 安装包使用 Developer ID 签名并通过 Apple 公证。 / Public macOS installers are Developer ID signed and notarized.
+## 1.0.64 更新 / What's new
 
-## 1.0.63 更新 / What's new
-
-- Configure the confirmed Microsoft Store package identity for cailiang.DiskCleanCollie.
-- Build x64 and ARM64 Store upload packages from store branches without manually re-entering publisher details.
-- 接入已确认的 Microsoft Store 包标识 cailiang.DiskCleanCollie。
-- 商店分支自动构建 x64、ARM64 上传包，无需重复填写发布者信息。
+- Preserve full 64-bit file identities when reviewing local application storage, so distinct Windows files are not accidentally deduplicated and replaced files fail cleanup validation.
+- Synchronize concurrent ignore/scan tests with native request entry, and cover exclusions applied before a scan starts.
+- 本地应用空间扫描保留完整的 64 位文件标识，避免 Windows 文件被误判为重复，并在清理前准确识别已替换的文件。
+- 并发忽略测试等待原生请求实际开始，补齐扫描开始前已忽略路径的覆盖，消除依赖定时器的偶发失败。
 
 [完整更新记录 / Full changelog](https://github.com/Cailiang/disk-collie/blob/main/CHANGELOG.md)

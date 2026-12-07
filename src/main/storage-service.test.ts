@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type {StorageEntry,StorageIndex} from '../shared/storage-types'
 import {isScanPathExcluded} from '../shared/scan-exclusions'
-const state=vi.hoisted(()=>({shutdown:[] as Array<()=>void>,profile:'',root:'',fail:'',scanGate:null as Promise<void>|null,hashGate:null as Promise<void>|null,processCommands:[] as string[],engines:[] as any[],progress:[] as any[],hashes:new Map<number,string>(),handlers:new Map<string,(event:unknown,input?:unknown)=>any>()}))
+const state=vi.hoisted(()=>({shutdown:[] as Array<()=>void>,profile:'',root:'',fail:'',scanGate:null as Promise<void>|null,hashGate:null as Promise<void>|null,scanStarted:null as (()=>void)|null,hashStarted:null as (()=>void)|null,processCommands:[] as string[],engines:[] as any[],progress:[] as any[],hashes:new Map<number,string>(),handlers:new Map<string,(event:unknown,input?:unknown)=>any>()}))
 vi.mock('electron',()=>({
   app:{getPath:()=>state.profile,on:(name:string,listener:()=>void)=>{if(name==='before-quit')state.shutdown.push(listener)}},
   BrowserWindow:{getAllWindows:()=>[{webContents:{send:(_channel:string,p:unknown)=>state.progress.push(p)}}]},
@@ -18,12 +18,13 @@ vi.mock('./native-engine',()=>({NativeEngine:class {
   constructor(){state.engines.push(this)}
   async request(command:string,args:any={}) {
     if(command==='scan'){
-      this.entries=['a.mov','b.mov','c.mov'].map((name,id)=>({id:id+1,parent:0,name,path:path.join(state.root,name),directory:false,size:2048,allocated:2048,modified:0,identity:String(id),links:1}))
+      this.entries=['a.mov','b.mov','c.mov'].map((name,id)=>({id:id+1,parent:0,name,path:path.join(state.root,name),directory:false,size:2048,allocated:2048,modified:0,identity:String(id),links:1})).filter(entry=>!isScanPathExcluded(entry.path,args.excludePaths||[]))
       this.index={generation:1,root:{id:0,parent:null,name:'fixture',path:state.root,directory:true,size:6144,allocated:6144,modified:0,identity:'root',links:1},entries:4,errors:0,skipped:0,limited:false,elapsedMs:1,mode:args.mode}
+      state.scanStarted?.()
       if(state.scanGate)await state.scanGate
       return this.index
     }
-    if(command==='duplicates'){const groups=[{id:'hash-a',files:this.entries.slice(0,2),reclaimable:2048}];if(state.hashGate)await state.hashGate;return {groups,elapsedMs:1}}
+    if(command==='duplicates'){const groups=[{id:'hash-a',files:this.entries.slice(0,2),reclaimable:2048}];state.hashStarted?.();if(state.hashGate)await state.hashGate;return {groups,elapsedMs:1}}
     if(command==='hash')return {hash:state.hashes.get(args.id)||'hash-a'}
     if(command==='entry')return this.entries.find((e)=>e.id===args.id)
     if(command==='children')return {parent:this.index!.root,items:this.entries}
@@ -46,7 +47,7 @@ describe('storage scan sessions and partial cleanup',()=>{
     fixture=await mkdtemp(path.join(os.homedir(),'diskcollie-service-test-'))
     state.root=path.join(fixture,'files');state.profile=path.join(fixture,'profile')
     await mkdir(state.root);for(const name of ['a.mov','b.mov','c.mov'])await writeFile(path.join(state.root,name),Buffer.alloc(2048))
-    state.fail='';state.processCommands=[];state.scanGate=null;state.hashGate=null;state.hashes.clear();state.engines=[];state.progress=[];state.handlers.clear()
+    state.fail='';state.processCommands=[];state.scanGate=null;state.hashGate=null;state.scanStarted=null;state.hashStarted=null;state.hashes.clear();state.engines=[];state.progress=[];state.handlers.clear()
     vi.stubEnv('DISKCOLLIE_TEST_RUN','1');vi.stubEnv('DISKCOLLIE_TEST_STORAGE_ROOT',state.root)
   })
   afterEach(async()=>{for(const shutdown of state.shutdown.splice(0))shutdown();vi.unstubAllEnvs();await rm(fixture,{recursive:true,force:true})})
@@ -73,6 +74,8 @@ describe('storage scan sessions and partial cleanup',()=>{
     const restored=new StorageService(()=>'en-US',()=>ignored)
     expect(restored.getScanExclusions()).toEqual(ignored)
     await expect(call('properties',{...target,id:1})).rejects.toThrow()
+    restored.register();const restarted=await restored.scan({mode:'large'})
+    expect((await call('large',{generation:restarted!.generation,minimum:1,search:'',offset:0})).items.map((entry:StorageEntry)=>entry.id)).toEqual([2,3])
   })
   it('reconciles ignored paths while another scan or duplicate hash is still running',async()=>{
     let ignored:string[]=[]
@@ -80,14 +83,16 @@ describe('storage scan sessions and partial cleanup',()=>{
     await service.init();service.register()
     const first=await service.scan({mode:'large'})
     let releaseScan!:()=>void;state.scanGate=new Promise<void>((resolve)=>{releaseScan=resolve})
-    const scanning=service.scan({mode:'duplicates'});await new Promise((resolve)=>setTimeout(resolve,0))
-    await call('ignore',{type:'entry',generation:first!.generation,id:1})
-    releaseScan();const second=await scanning;state.scanGate=null
+    const scanStarted=new Promise<void>(resolve=>{state.scanStarted=resolve})
+    const scanning=service.scan({mode:'duplicates'});await scanStarted
+    try{await call('ignore',{type:'entry',generation:first!.generation,id:1})}finally{releaseScan();state.scanGate=null}
+    const second=await scanning
     expect((await call('large',{generation:second!.generation,minimum:1,search:'',offset:0})).items.map((entry:StorageEntry)=>entry.id)).toEqual([2,3])
     let releaseHash!:()=>void;state.hashGate=new Promise<void>((resolve)=>{releaseHash=resolve})
-    const hashing=call('duplicates',second!.generation);await new Promise((resolve)=>setTimeout(resolve,0))
-    await call('ignore',{type:'entry',generation:first!.generation,id:2})
-    releaseHash();expect((await hashing).groups).toEqual([])
+    const hashStarted=new Promise<void>(resolve=>{state.hashStarted=resolve})
+    const hashing=call('duplicates',second!.generation);await hashStarted
+    try{await call('ignore',{type:'entry',generation:first!.generation,id:2})}finally{releaseHash();state.hashGate=null}
+    expect((await hashing).groups).toEqual([])
     expect((await call('state')).history).toEqual([])
   })
   it('ignores a chosen ancestor across retained indexes, rejects roots and forged paths, and keeps files intact',async()=>{
