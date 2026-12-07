@@ -13,6 +13,7 @@ function Resolve-StoreValue([string]$name, [string]$defaultValue) {
 $expectedIdentity = Resolve-StoreValue 'MS_STORE_IDENTITY_NAME' $storeIdentity.identityName
 $expectedPublisher = Resolve-StoreValue 'MS_STORE_PUBLISHER' $storeIdentity.publisher
 $expectedPublisherDisplayName = Resolve-StoreValue 'MS_STORE_PUBLISHER_DISPLAY_NAME' $storeIdentity.publisherDisplayName
+$expectedDisplayName = Resolve-StoreValue 'MS_STORE_DISPLAY_NAME' $storeIdentity.displayName
 $archive = [IO.Compression.ZipFile]::OpenRead($packagePath)
 try {
   function Read-PackageBytes([string]$name) {
@@ -28,14 +29,17 @@ try {
   $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
   $ns.AddNamespace('d6', 'http://schemas.microsoft.com/appx/manifest/desktop/windows10/6')
   $ns.AddNamespace('desktop', 'http://schemas.microsoft.com/appx/manifest/desktop/windows10')
+  $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
   $ns.AddNamespace('rescap', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities')
   $identity = $manifest.SelectSingleNode('/m:Package/m:Identity', $ns)
   if ($identity.GetAttribute('Name') -cne $expectedIdentity -or $identity.GetAttribute('Publisher') -cne $expectedPublisher -or
       $identity.GetAttribute('Version') -cne "$($metadata.version).0" -or $identity.GetAttribute('ProcessorArchitecture') -cne $Architecture) {
     throw 'MSIX identity, publisher, version or architecture mismatch'
   }
-  $displayName = $manifest.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
-  if ($displayName.InnerText -cne $expectedPublisherDisplayName) { throw 'Publisher display name mismatch' }
+  $publisherDisplayName = $manifest.SelectSingleNode('/m:Package/m:Properties/m:PublisherDisplayName', $ns)
+  if ($publisherDisplayName.InnerText -cne $expectedPublisherDisplayName) { throw 'Publisher display name mismatch' }
+  $displayName = $manifest.SelectSingleNode('/m:Package/m:Properties/m:DisplayName', $ns)
+  if ($displayName.InnerText -cne $expectedDisplayName) { throw 'Package display name must match the reserved Store name' }
   foreach ($property in @('RegistryWriteVirtualization', 'FileSystemWriteVirtualization')) {
     if ($manifest.SelectSingleNode("/m:Package/m:Properties/d6:$property", $ns).InnerText -cne 'disabled') { throw "$property must be disabled" }
   }
@@ -44,8 +48,11 @@ try {
   }
   $application = $manifest.SelectSingleNode('/m:Package/m:Applications/m:Application', $ns)
   if ($application.GetAttribute('Id') -cne 'DiskCollie' -or $application.GetAttribute('EntryPoint') -cne 'Windows.FullTrustApplication' -or $application.GetAttribute('Executable') -cne 'app\DiskCollie.exe') { throw 'Invalid application entry point' }
+  $visualElements = $application.SelectSingleNode('uap:VisualElements', $ns)
+  if ($visualElements.GetAttribute('DisplayName') -cne $expectedDisplayName) { throw 'Application display name must match the reserved Store name' }
   $startup = $manifest.SelectSingleNode('//desktop:StartupTask', $ns)
   if ($startup.GetAttribute('TaskId') -cne 'DiskCollieStartup' -or $startup.GetAttribute('Enabled') -cne 'false') { throw 'Startup task must be opt-in' }
+  if ($startup.GetAttribute('DisplayName') -cne $expectedDisplayName) { throw 'Startup display name must match the reserved Store name' }
   foreach ($name in @('app/DiskCollie.exe', 'app/resources/native/disk-collie-engine.exe')) {
     $bytes = Read-PackageBytes $name
     if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid executable: $name" }

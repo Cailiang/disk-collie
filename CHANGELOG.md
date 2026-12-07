@@ -4,6 +4,13 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.65 - 2026-12-07
+
+- Use the reserved Microsoft Store name DiskCleanCollie for the MSIX package, Windows application label and startup task.
+- Verify all three display names in built packages to catch Store name mismatches before upload.
+- MSIX 程序包、Windows 应用显示名和启动任务统一使用已预留的商店名称 DiskCleanCollie，修复上传时的名称校验错误。
+- 构建产物新增三处显示名称校验，防止再次使用未预留的名称。
+
 ## 1.0.64 - 2026-12-07
 
 - Preserve full 64-bit file identities when reviewing local application storage, so distinct Windows files are not accidentally deduplicated and replaced files fail cleanup validation.

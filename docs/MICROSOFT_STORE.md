@@ -6,21 +6,25 @@ DiskCollie has a separate x64/ARM64 Store build. Microsoft signs the submitted p
 
 In Partner Center, create/select **MSIX or PWA app**, reserve the app name, then open **Product management → Product identity**. The EXE/MSI screen asking for installer URLs is a different submission path. If the name is already reserved by an EXE/MSI product, resolve the reservation with Partner Center/support; do not delete the existing listing automatically.
 
-在合作伙伴中心选择 **MSIX 或 PWA 应用**，预留名称，打开 **产品管理 → 产品标识**。复制下面三个值，不能用 GitHub 用户名、Electron appId 或自己生成的 CN 替代：
+在合作伙伴中心选择 **MSIX 或 PWA 应用**，预留名称，打开 **产品管理 → 产品标识**。复制包身份和发布者三个值，并在 **管理应用名称** 确认已预留的显示名称；不能用 GitHub 用户名、Electron appId 或自己生成的 CN 替代：
 
 | Partner Center field | Build environment variable |
 | --- | --- |
 | Package/Identity/Name | `MS_STORE_IDENTITY_NAME` |
 | Package/Identity/Publisher (entire `CN=...` value) | `MS_STORE_PUBLISHER` |
 | Package/Properties/PublisherDisplayName | `MS_STORE_PUBLISHER_DISPLAY_NAME` |
+| Reserved app name (Manage app names) | `MS_STORE_DISPLAY_NAME` |
 
 These values are public package metadata, not private keys. The confirmed values from Partner Center are stored in `build/msix/store-identity.json`:
 
 - Name: `cailiang.DiskCleanCollie`
 - Publisher: `CN=A3460874-1C26-4D97-AAE8-B96CCCECDB32`
 - Publisher display name: `cailiang`
+- Reserved app display name: `DiskCleanCollie`
 
 Both packaging and verification use this file by default. Environment variables above may explicitly override it; blank or invalid overrides cause the build to fail. The application ID is `DiskCollie`; package versions use `major.minor.patch.0`, with the final component reserved for the Store.
+
+The package `Properties/DisplayName`, Windows app `VisualElements/DisplayName`, and startup task label all use the reserved name **DiskCleanCollie**. The existing executable and artifact filenames remain `DiskCollie`. A matching package identity alone is insufficient: Partner Center rejects an unreserved display name such as `DiskCollie` for this product. If the reserved name changes, update the explicit `displayName` field; do not derive it from the executable or package identity.
 
 ## 2. Build / 构建
 
@@ -58,7 +62,7 @@ MSIX has an immutable installation directory. DiskCollie already stores writable
 
 ## 4. Validate and submit / 验证和提交
 
-The workflow checks package identity/version, the x64/ARM64 PE headers of both executables, assets, native source revision, capability declarations, startup opt-in, and absence of direct update feeds. MakeAppx performs packaging validation. These checks do **not** replace installed-package or Store certification tests.
+The workflow checks package identity/version, all three display names against the reserved name, the x64/ARM64 PE headers of both executables, assets, native source revision, capability declarations, startup opt-in, and absence of direct update feeds. MakeAppx performs packaging validation. These checks do **not** replace installed-package or Store certification tests.
 
 Before submission, run the Windows App Certification Kit and test an installed package on Windows 10/11 (as applicable) and native ARM64:
 
@@ -71,6 +75,14 @@ Before submission, run the Windows App Certification Kit and test an installed p
 - Upgrade through a Store test flight, verify settings/data remain, and uninstall to inspect expected cleanup behavior.
 
 在 MSIX 产品的 **提交 → 程序包** 中上传两个 `.msix` 文件，等待包验证，填写受限能力用途、商店描述、截图、隐私政策和审核测试说明，再提交认证。这里上传文件，不再填写 EXE URL 或 `/S` 参数。
+
+## Reserved display name correction (1.0.65) — 2026-12-07
+
+- Partner Center rejected 1.0.64 because `Package/Properties/DisplayName` was `DiskCollie`, which is not a reserved name for the `DiskCleanCollie` product. The Store metadata now explicitly records `displayName: DiskCleanCollie`; package, Windows app and startup task display names all use it.
+- Builder-rendered manifest tests verify the three names for both architectures, including XML escaping of an explicit name override. The Windows archive verifier checks the actual three names against the configured reservation before uploading build artifacts.
+- Local checks: all 4 Store packaging tests passed; full suite 540 passed, 1 skipped, and the previously reproduced Finder preference environment failure. TypeScript, production build, scan/native smoke and `git diff --check` passed.
+- Electron and four-viewport smoke were attempted again, but Electron/Chrome could not launch in this execution environment. Intel DMG packaging reached signing and failed because the keychain exposes no valid project Developer ID identity; no signed DMG or checksum was produced. These environment limitations remain separate from Windows cloud packaging and Partner Center validation.
+- GitHub authentication is now available through the local memory credential cache, allowing autonomous push and artifact downloads. The Windows workflow validates the corrected 1.0.65 packages; Partner Center must still validate the newly uploaded files.
 
 ## Windows build follow-up (1.0.64) — 2026-12-07
 
@@ -100,6 +112,7 @@ Before submission, run the Windows App Certification Kit and test an installed p
 
 ## References
 
+- [MSIX Store readiness checklist: reserved display name](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist)
 - [Microsoft code-signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
 - [Create an MSIX submission](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission)
 - [Flexible virtualization](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization)

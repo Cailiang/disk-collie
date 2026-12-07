@@ -5,17 +5,19 @@ function createStoreConfig(env = process.env) {
   const defaults = {
     MS_STORE_IDENTITY_NAME: storeIdentity.identityName,
     MS_STORE_PUBLISHER: storeIdentity.publisher,
-    MS_STORE_PUBLISHER_DISPLAY_NAME: storeIdentity.publisherDisplayName
+    MS_STORE_PUBLISHER_DISPLAY_NAME: storeIdentity.publisherDisplayName,
+    MS_STORE_DISPLAY_NAME: storeIdentity.displayName
   }
   const required = name => {
     const value = (env[name] ?? defaults[name])?.trim()
-    if (!value) throw new Error(`Missing ${name}. Copy it from Partner Center > Product identity; see docs/MICROSOFT_STORE.md.`)
+    if (!value) throw new Error(`Missing ${name}. Copy the exact value from Partner Center; see docs/MICROSOFT_STORE.md.`)
     if (/[\u0000-\u001f]/.test(value)) throw new Error(`Invalid control character in ${name}`)
     return value
   }
   const identityName = required('MS_STORE_IDENTITY_NAME')
   const publisher = required('MS_STORE_PUBLISHER')
   const publisherDisplayName = required('MS_STORE_PUBLISHER_DISPLAY_NAME')
+  const displayName = required('MS_STORE_DISPLAY_NAME')
   if (!/^[A-Za-z0-9.-]{3,50}$/.test(identityName)) throw new Error('MS_STORE_IDENTITY_NAME must be the exact Package/Identity/Name from Partner Center')
   if (!/^CN=.+/.test(publisher)) throw new Error('MS_STORE_PUBLISHER must be the full Package/Identity/Publisher value, including CN=')
   if (!/^\d+\.\d+\.\d+$/.test(version) || version.split('.').some(n => Number(n) > 65535) || Number(version.split('.')[0]) === 0) {
@@ -34,7 +36,7 @@ function createStoreConfig(env = process.env) {
       publisher,
       publisherDisplayName,
       applicationId: 'DiskCollie',
-      displayName: 'DiskCollie',
+      displayName,
       languages: ['en-US', 'zh-CN', 'ja-JP'],
       backgroundColor: '#f1f5eb',
       minVersion: '10.0.19041.0',

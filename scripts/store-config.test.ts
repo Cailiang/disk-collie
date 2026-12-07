@@ -13,7 +13,8 @@ const metadata = require('../package.json')
 const identity = {
   MS_STORE_IDENTITY_NAME: '12345.TestDiskCollie',
   MS_STORE_PUBLISHER: 'CN=11111111-2222-3333-4444-555555555555',
-  MS_STORE_PUBLISHER_DISPLAY_NAME: 'Test & Company'
+  MS_STORE_PUBLISHER_DISPLAY_NAME: 'Test & Company',
+  MS_STORE_DISPLAY_NAME: 'Reserved & App'
 }
 
 describe('Store packaging', () => {
@@ -21,7 +22,8 @@ describe('Store packaging', () => {
     expect(createStoreConfig({}).appx).toMatchObject({
       identityName: 'cailiang.DiskCleanCollie',
       publisher: 'CN=A3460874-1C26-4D97-AAE8-B96CCCECDB32',
-      publisherDisplayName: 'cailiang'
+      publisherDisplayName: 'cailiang',
+      displayName: 'DiskCleanCollie'
     })
   })
 
@@ -56,8 +58,10 @@ describe('Store packaging', () => {
       expect(xml).toContain(`ProcessorArchitecture="${architecture}"`)
       expect(xml).toContain(`Version="${metadata.version}.0"`)
       expect(xml).toContain('<PublisherDisplayName>Test &amp; Company</PublisherDisplayName>')
+      expect(xml).toContain('<DisplayName>Reserved &amp; App</DisplayName>')
+      expect(xml).toContain('<uap:VisualElements DisplayName="Reserved &amp; App"')
       expect(xml).toContain('Application Id="DiskCollie" Executable="app\\DiskCollie.exe" EntryPoint="Windows.FullTrustApplication"')
-      expect(xml).toContain('TaskId="DiskCollieStartup" Enabled="false"')
+      expect(xml).toContain('TaskId="DiskCollieStartup" Enabled="false" DisplayName="Reserved &amp; App"')
       for (const capability of ['runFullTrust', 'allowElevation', 'unvirtualizedResources']) expect(xml).toContain(`<rescap:Capability Name="${capability}"`)
       for (const property of ['FileSystemWriteVirtualization', 'RegistryWriteVirtualization']) expect(xml).toContain(`<desktop6:${property}>disabled</desktop6:${property}>`)
       expect(xml).not.toMatch(/\$\{/)
