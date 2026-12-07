@@ -2,19 +2,8 @@ name: Microsoft Store MSIX
 
 on:
   workflow_dispatch:
-    inputs:
-      identity_name:
-        description: 'Partner Center: Package/Identity/Name'
-        required: true
-        type: string
-      publisher:
-        description: 'Partner Center: Package/Identity/Publisher (full CN= value)'
-        required: true
-        type: string
-      publisher_display_name:
-        description: 'Partner Center: Package/Properties/PublisherDisplayName'
-        required: true
-        type: string
+  push:
+    branches: ['store/**']
 
 permissions:
   contents: read
@@ -30,10 +19,6 @@ jobs:
           - arch: arm64
             os: windows-11-arm
     runs-on: ${{ matrix.os }}
-    env:
-      MS_STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
-      MS_STORE_PUBLISHER: ${{ inputs.publisher }}
-      MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

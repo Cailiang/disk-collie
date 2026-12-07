@@ -14,13 +14,19 @@ In Partner Center, create/select **MSIX or PWA app**, reserve the app name, then
 | Package/Identity/Publisher (entire `CN=...` value) | `MS_STORE_PUBLISHER` |
 | Package/Properties/PublisherDisplayName | `MS_STORE_PUBLISHER_DISPLAY_NAME` |
 
-These values are public package metadata, not private keys. Missing identity causes the build to fail. The application ID is `DiskCollie`; package versions use `major.minor.patch.0`, with the final component reserved for the Store.
+These values are public package metadata, not private keys. The confirmed values from Partner Center are stored in `build/msix/store-identity.json`:
+
+- Name: `cailiang.DiskCleanCollie`
+- Publisher: `CN=A3460874-1C26-4D97-AAE8-B96CCCECDB32`
+- Publisher display name: `cailiang`
+
+Both packaging and verification use this file by default. Environment variables above may explicitly override it; blank or invalid overrides cause the build to fail. The application ID is `DiskCollie`; package versions use `major.minor.patch.0`, with the final component reserved for the Store.
 
 ## 2. Build / 构建
 
-On GitHub, run **Actions → Microsoft Store MSIX → Run workflow** on the commit to submit, filling all three identity inputs. The workflow builds natively on Windows x64 and ARM64, verifies the package, and uploads `DiskCollie-store-x64` and `DiskCollie-store-arm64` workflow artifacts. It does not submit or publish the app.
+Push the build commit to a `store/**` branch to trigger **Microsoft Store MSIX** automatically. Once the workflow is on the default branch, it can also be run through **Actions → Microsoft Store MSIX → Run workflow**. No identity inputs are required. The workflow builds natively on Windows x64 and ARM64, verifies the package, and uploads `DiskCollie-store-x64` and `DiskCollie-store-arm64` workflow artifacts. It does not submit or publish the app.
 
-Local builds require Windows, Node 22.13+, Rust with the MSVC toolchain, and the Visual Studio C++ build tools. Set the three environment variables above to the exact Partner Center values, then run:
+Local builds require Windows, Node 22.13+, Rust with the MSVC toolchain, and the Visual Studio C++ build tools. The confirmed Store identity is already configured; run:
 
 ```powershell
 npm ci
@@ -66,7 +72,14 @@ Before submission, run the Windows App Certification Kit and test an installed p
 
 在 MSIX 产品的 **提交 → 程序包** 中上传两个 `.msix` 文件，等待包验证，填写受限能力用途、商店描述、截图、隐私政策和审核测试说明，再提交认证。这里上传文件，不再填写 EXE URL 或 `/S` 参数。
 
-## Initial local verification — 2026-12-07
+## Confirmed identity verification (1.0.63) — 2026-12-07
+
+- The three actual Partner Center values are now configured and pass the electron-builder schema check. The Store workflow builds `store/**` branches without manual identity inputs.
+- Full suite: 539 passed, 1 skipped, 1 failed. The remaining Finder preference test is the previously reproduced baseline failure. TypeScript checks, production build, scan/native smoke, workflow YAML and `git diff --check` passed.
+- Electron and four-viewport smoke still cannot launch their desktop processes in this session. A local Intel DMG build reused the installed Electron distribution, but stopped because the keychain exposed no valid Developer ID signing identity. No signed DMG or checksum was generated.
+- GitHub access from this session fails DNS resolution (`Could not resolve host: api.github.com`), and the browser access host is unavailable. Windows cloud builds, actual MSIX archive verification, installed-package tests and Store certification remain pending. The earlier missing-identity blocker is resolved.
+
+## Initial local verification (1.0.62) — 2026-12-07
 
 - Passed: 28 focused Store-manifest/update/localization tests, 24 native Rust tests, TypeScript checks, production build, scan/native smoke, electron-builder config schema, workflow YAML, four PNG sizes, and `git diff --check`.
 - Full suite: 537 passed, 1 skipped, 2 failed. The Finder preference deletion failure also reproduces in the unchanged `1.0.61` source in an isolated checkout. The storage-service concurrency test passed on an isolated rerun (all 17 tests in that file passed); the initial full-suite failure remains recorded.

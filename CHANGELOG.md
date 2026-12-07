@@ -4,6 +4,13 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.63 - 2026-12-07
+
+- Configure the confirmed Microsoft Store package identity for cailiang.DiskCleanCollie.
+- Build x64 and ARM64 Store upload packages from store branches without manually re-entering publisher details.
+- 接入已确认的 Microsoft Store 包标识 cailiang.DiskCleanCollie。
+- 商店分支自动构建 x64、ARM64 上传包，无需重复填写发布者信息。
+
 ## 1.0.62 - 2026-12-07
 
 - Add a separate Microsoft Store MSIX build for x64 and ARM64 with validated Partner Center identity and package checks.

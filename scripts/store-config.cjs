@@ -1,8 +1,14 @@
 const { build, version } = require('../package.json')
+const storeIdentity = require('../build/msix/store-identity.json')
 
 function createStoreConfig(env = process.env) {
+  const defaults = {
+    MS_STORE_IDENTITY_NAME: storeIdentity.identityName,
+    MS_STORE_PUBLISHER: storeIdentity.publisher,
+    MS_STORE_PUBLISHER_DISPLAY_NAME: storeIdentity.publisherDisplayName
+  }
   const required = name => {
-    const value = env[name]?.trim()
+    const value = (env[name] ?? defaults[name])?.trim()
     if (!value) throw new Error(`Missing ${name}. Copy it from Partner Center > Product identity; see docs/MICROSOFT_STORE.md.`)
     if (/[\u0000-\u001f]/.test(value)) throw new Error(`Invalid control character in ${name}`)
     return value

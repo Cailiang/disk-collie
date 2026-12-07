@@ -17,7 +17,15 @@ const identity = {
 }
 
 describe('Store packaging', () => {
-  it('rejects missing identity instead of producing a package with guessed publisher details', () => {
+  it('uses the confirmed Partner Center identity when no overrides are supplied', () => {
+    expect(createStoreConfig({}).appx).toMatchObject({
+      identityName: 'cailiang.DiskCleanCollie',
+      publisher: 'CN=A3460874-1C26-4D97-AAE8-B96CCCECDB32',
+      publisherDisplayName: 'cailiang'
+    })
+  })
+
+  it('rejects blank or malformed overrides instead of silently using a different identity', () => {
     for (const key of Object.keys(identity)) expect(() => createStoreConfig({ ...identity, [key]: '' })).toThrow(key)
     expect(() => createStoreConfig({ ...identity, MS_STORE_IDENTITY_NAME: 'not a package name' })).toThrow('IDENTITY_NAME')
     expect(() => createStoreConfig({ ...identity, MS_STORE_PUBLISHER: 'DiskCollie' })).toThrow('PUBLISHER')
