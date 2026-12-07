@@ -8,8 +8,10 @@ DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
 - Preserve full 64-bit file identities when reviewing local application storage, so distinct Windows files are not accidentally deduplicated and replaced files fail cleanup validation.
 - Synchronize concurrent ignore/scan tests with native request entry, and cover exclusions applied before a scan starts.
+- Keep editor privacy fixtures before the scan time boundary and verify they are selectable before testing the running-editor guard.
 - 本地应用空间扫描保留完整的 64 位文件标识，避免 Windows 文件被误判为重复，并在清理前准确识别已替换的文件。
 - 并发忽略测试等待原生请求实际开始，补齐扫描开始前已忽略路径的覆盖，消除依赖定时器的偶发失败。
+- 固定编辑器隐私测试文件的修改时间，先验证文件可选，再验证运行中编辑器的清理保护，消除 Windows 时间精度差异引起的偶发失败。
 
 ## 1.0.63 - 2026-12-07
 

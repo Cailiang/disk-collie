@@ -1,4 +1,4 @@
-import {chmod,mkdtemp,mkdir,readFile,realpath,rm,writeFile} from 'node:fs/promises'
+import {chmod,mkdtemp,mkdir,readFile,realpath,rm,utimes,writeFile} from 'node:fs/promises'
 import {writeFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -37,13 +37,17 @@ afterEach(async()=>{await rm(home,{recursive:true,force:true})})
 describe('real shell and desktop activity records',()=>{
   it('never registers unsaved editor backups and refuses workspace cleanup while the editor runs',async()=>{
     const backup=await fixture('.config/Code/Backups/unsaved.txt','unsaved draft')
-    await fixture('.config/Code/User/workspaceStorage/workspace/state.vscdb','synthetic state')
+    const workspace=await fixture('.config/Code/User/workspaceStorage/workspace/state.vscdb','synthetic state')
+    // Keep the fixture before the frozen scan cutoff even when filesystem and
+    // wall-clock timestamps have different precision (notably on Windows).
+    const modified=new Date(Date.now()-60000);await utimes(workspace,modified,modified)
     const resources=await systemPrivacyResources(context())
     expect(resources.some(resource=>resource.paths.some(target=>target.includes('/Backups')))).toBe(false)
     const workspaces=resources.filter(resource=>resource.paths.some(target=>target.includes('/workspaceStorage')))
     const service=new PrivacyService(async()=>workspaces)
     const items=await service.scan(context(),'all',name=>name==='code')
-    expect(items[0].browserRunning).toBe(true)
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({capability:'ready',count:1,browserRunning:true})
     await expect(service.prepare(items.map(item=>item.id),name=>name==='code')).rejects.toThrow('privacy.browserMustClose')
     expect(await readFile(backup,'utf8')).toBe('unsaved draft')
   })
