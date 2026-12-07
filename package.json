@@ -1,6 +1,6 @@
 {
   "name": "disk-collie",
-  "version": "1.0.61",
+  "version": "1.0.62",
   "private": true,
   "author": {
     "name": "Cailiang",
@@ -29,7 +29,10 @@
     "native:test": "cargo test --manifest-path native/Cargo.toml",
     "native:smoke": "node scripts/native-smoke.mjs",
     "perf:desktop": "node scripts/desktop-performance.mjs",
-    "perf:processes": "node scripts/process-performance.mjs"
+    "perf:processes": "node scripts/process-performance.mjs",
+    "predist:store": "node -e \"require('./electron-builder.store.cjs')\"",
+    "dist:store": "npm run build && electron-builder --win appx --config electron-builder.store.cjs --publish never",
+    "icon:store": "node scripts/generate-store-assets.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"

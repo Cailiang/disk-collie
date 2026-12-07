@@ -605,11 +605,11 @@ async function importLocalAiConfigurations(): Promise<LocalAiImportResult> {
 }
 
 function emptyUpdateState(): AppUpdateState {
-  return createUpdateState(app.getVersion())
+  return createUpdateState(app.getVersion(), process.windowsStore === true)
 }
 
 function updaterSupported(): boolean {
-  if (!app.isPackaged) return false
+  if (!app.isPackaged || process.windowsStore) return false
   if (process.platform === 'darwin' || process.platform === 'win32') return true
   return process.platform === 'linux' && Boolean(process.env.APPIMAGE)
 }
@@ -671,6 +671,7 @@ function checkForAppUpdate(): AppUpdateState {
 }
 
 function installAppUpdate(): void {
+  if (process.windowsStore) throw new Error(translate(appSettings.language, 'settings.updateStoreManaged'))
   if (updateState?.phase !== 'downloaded') {
     throw new Error(translate(appSettings.language, "runtime.the_update_has_not_finished_downloading.6ad612"))
   }
@@ -908,7 +909,8 @@ function refreshTray(): boolean {
 }
 
 function applyWindowSettings(): void {
-  if (app.isPackaged) {
+  // Packaged startup tasks are owned by Windows; registry paths become stale after Store updates.
+  if (app.isPackaged && !process.windowsStore) {
     app.setLoginItemSettings({ openAtLogin: appSettings.launchAtLogin })
   }
   mainWindow?.setBackgroundColor(themeBackground(appSettings.theme))
@@ -1928,14 +1930,12 @@ app.whenReady().then(async () => {
   } else {
     promptForCcSwitchImport()
   }
-  const initialUpdateCheck = setTimeout(() => {
-    void checkForAppUpdate()
-  }, 3_000)
-  initialUpdateCheck.unref()
-  updateTimer = setInterval(() => {
-    void checkForAppUpdate()
-  }, 60 * 60 * 1_000)
-  updateTimer.unref()
+  if (updaterSupported()) {
+    const initialUpdateCheck = setTimeout(() => { void checkForAppUpdate() }, 3_000)
+    initialUpdateCheck.unref()
+    updateTimer = setInterval(() => { void checkForAppUpdate() }, 60 * 60 * 1_000)
+    updateTimer.unref()
+  }
   app.on('activate', () => {
     showMainWindow()
   })

@@ -27,12 +27,12 @@ export type AppUpdateEvent =
   | { type: 'error'; message: string; checkedAt?: string }
   | { type: 'unsupported' }
 
-export function createUpdateState(currentVersion: string): AppUpdateState {
+export function createUpdateState(currentVersion: string, windowsStore = false): AppUpdateState {
   return {
     currentVersion,
     latestVersion: null,
     updateAvailable: false,
-    phase: 'idle',
+    phase: windowsStore ? 'store-managed' : 'idle',
     downloadPercent: null,
     checkedAt: null,
     error: null
@@ -46,7 +46,7 @@ export class BackgroundUpdateCheck {
   constructor(private readonly options:{state:()=>AppUpdateState;publish:(event:AppUpdateEvent)=>AppUpdateState;download:()=>Promise<void>;error:(error:unknown)=>string}){}
   start():AppUpdateState {
     const state=this.options.state()
-    if(this.pending||['preparing','downloaded','installing'].includes(state.phase))return state
+    if(this.pending||['store-managed','preparing','downloaded','installing'].includes(state.phase))return state
     this.pending=true
     const checking=this.options.publish({type:'checking'})
     void Promise.resolve().then(()=>this.options.download()).catch(error=>{
@@ -189,6 +189,8 @@ export function reduceUpdateState(
   state: AppUpdateState,
   event: AppUpdateEvent
 ): AppUpdateState {
+  // Store packages must never switch to a direct EXE update, even on stale events.
+  if (state.phase === 'store-managed') return state
   switch (event.type) {
     case 'checking':
       return {

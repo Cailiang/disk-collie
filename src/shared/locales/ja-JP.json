@@ -2093,5 +2093,7 @@
   "review.checkApps": "実行状態を再確認",
   "review.confirmPreview": "全 {total} 件を選択済みです。以下に {count} 件のパスを表示します。",
   "storage.localProtected": "データベース、設定、不明なデータのため、ここでは削除できません。",
-  "review.attachmentsNote": "添付ファイルを削除すると、チャット内で開けなくなる場合があります。データベース、設定、不明なファイルは除外済みです。"
+  "review.attachmentsNote": "添付ファイルを削除すると、チャット内で開けなくなる場合があります。データベース、設定、不明なファイルは除外済みです。",
+  "settings.updateStoreManaged": "更新は Microsoft Store で管理されます。ストア → ライブラリで更新を確認してください。",
+  "settings.startupStoreManaged": "Windows の設定 → アプリ → スタートアップで DiskCollie を管理してください。"
 }

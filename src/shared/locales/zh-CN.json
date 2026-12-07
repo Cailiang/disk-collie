@@ -2093,5 +2093,7 @@
   "review.checkApps": "重新检查运行状态",
   "review.confirmPreview": "已选择全部 {total} 项，以下预览其中 {count} 个路径。",
   "storage.localProtected": "此文件属于数据库、配置或无法识别的资料，不能在此清理。",
-  "review.attachmentsNote": "移除附件可能影响在聊天中打开对应内容。数据库、配置和未知文件已排除。"
+  "review.attachmentsNote": "移除附件可能影响在聊天中打开对应内容。数据库、配置和未知文件已排除。",
+  "settings.updateStoreManaged": "更新由 Microsoft Store 管理。请打开商店 → 库检查更新。",
+  "settings.startupStoreManaged": "请在 Windows 设置 → 应用 → 启动中管理 DiskCollie。"
 }

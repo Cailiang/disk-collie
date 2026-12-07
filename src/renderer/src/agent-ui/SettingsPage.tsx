@@ -333,7 +333,8 @@ export function SettingsPage({
     : connectionOk === false || (!connectionMessage && savedConnectionState === 'failed')
       ? 'review'
       : ''
-  const updateDescription = updateState?.phase==='preparing'?text('settings.updatePreparing')
+  const storeManaged = updateState?.phase === 'store-managed'
+  const updateDescription = storeManaged ? text('settings.updateStoreManaged') : updateState?.phase==='preparing'?text('settings.updatePreparing')
     : updateState?.phase==='downloading'?text('settings.updateDownloading',{percent:Math.round(updateState.downloadPercent||0)})
     : updateBusy || updateState?.phase === 'checking'
     ? text('legacy.checking_for_updates.f66330')
@@ -410,13 +411,13 @@ export function SettingsPage({
 
         <section className="settings-section">
           <div className="settings-label"><h2>{text("legacy.software_update.68248c")}</h2></div>
-          <div className="setting-row software-update-row"><span className="update-status-copy"><strong>{text("legacy.current_version_v.3f4911", { p0: appVersion })}</strong><small role={updateState?.phase === 'error' ? 'alert' : 'status'} aria-live={updateState?.phase === 'error' ? 'assertive' : 'polite'}>{updateDescription}</small></span><button type="button" className="secondary-button update-check-button" disabled={updateCheckDisabled} onClick={() => void checkUpdates()}>{updateBusy || updateState?.phase === 'checking' ? <LoaderCircle className="spinner" size={14} /> : <RefreshCw size={14} />}{updateBusy || updateState?.phase === 'checking' ? text("legacy.checking.3bc3a3") : text("legacy.check_now.851baa")}</button></div>
+          <div className="setting-row software-update-row"><span className="update-status-copy"><strong>{text("legacy.current_version_v.3f4911", { p0: appVersion })}</strong><small role={updateState?.phase === 'error' ? 'alert' : 'status'} aria-live={updateState?.phase === 'error' ? 'assertive' : 'polite'}>{updateDescription}</small></span>{!storeManaged && <button type="button" className="secondary-button update-check-button" disabled={updateCheckDisabled} onClick={() => void checkUpdates()}>{updateBusy || updateState?.phase === 'checking' ? <LoaderCircle className="spinner" size={14} /> : <RefreshCw size={14} />}{updateBusy || updateState?.phase === 'checking' ? text("legacy.checking.3bc3a3") : text("legacy.check_now.851baa")}</button>}</div>
         </section>
 
         <section className="settings-section">
           <div className="settings-label"><h2>{text("legacy.window_behavior.85b958")}</h2></div>
           <div>
-            <label className="setting-row"><span><strong>{text("legacy.launch_at_login.297159")}</strong></span><span className="switch"><input type="checkbox" checked={settings.launchAtLogin} onChange={(event) => updateSettings({ launchAtLogin: event.target.checked })} /><span /></span></label>
+            {storeManaged ? <div className="setting-row store-startup-row"><span><strong>{text("legacy.launch_at_login.297159")}</strong><small>{text("settings.startupStoreManaged")}</small></span></div> : <label className="setting-row"><span><strong>{text("legacy.launch_at_login.297159")}</strong></span><span className="switch"><input type="checkbox" checked={settings.launchAtLogin} onChange={(event) => updateSettings({ launchAtLogin: event.target.checked })} /><span /></span></label>}
             <label className="setting-row"><span><strong>{text("legacy.keep_in_menu_bar.fbbce3")}</strong></span><span className="switch"><input type="checkbox" checked={settings.closeToTray} onChange={(event) => updateSettings({ closeToTray: event.target.checked })} /><span /></span></label>
           </div>
         </section>

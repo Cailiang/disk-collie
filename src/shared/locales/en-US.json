@@ -2093,5 +2093,7 @@
   "review.checkApps": "Check app status again",
   "review.confirmPreview": "All {total} items are selected. Previewing {count} paths below.",
   "storage.localProtected": "This is database, settings or unrecognized data and cannot be cleaned here.",
-  "review.attachmentsNote": "Removed attachments may no longer open in chats. Databases, settings and unknown files are excluded."
+  "review.attachmentsNote": "Removed attachments may no longer open in chats. Databases, settings and unknown files are excluded.",
+  "settings.updateStoreManaged": "Updates are managed by Microsoft Store. Open Store → Library to check for updates.",
+  "settings.startupStoreManaged": "Manage DiskCollie in Windows Settings → Apps → Startup."
 }

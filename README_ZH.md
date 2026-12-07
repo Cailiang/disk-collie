@@ -39,3 +39,5 @@ macOS 安装包已签名并公证。[SHA-256 校验和](https://github.com/Caili
 AI 配置仅在设置页主动导入，密钥由操作系统凭据存储保护。隐私清理排除编辑器未保存备份，相关应用运行时不允许清理其数据。
 
 1.0.60 支持本地应用文件按类型全选，保护数据库和配置，提前检查应用状态并补齐按钮提示，详见[功能说明](docs/FEATURES_ZH.md)。
+
+Microsoft Store 安装版由商店管理更新，并在 Windows 设置中管理登录启动。参见 [MSIX 构建与上架指南](docs/MICROSOFT_STORE.md)。

@@ -353,6 +353,7 @@ export interface TerminalFixRunResult {
 }
 
 export type AppUpdatePhase =
+  | 'store-managed'
   | 'idle'
   | 'checking'
   | 'available'

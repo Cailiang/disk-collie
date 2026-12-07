@@ -4,6 +4,13 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.62 - 2026-12-07
+
+- Add a separate Microsoft Store MSIX build for x64 and ARM64 with validated Partner Center identity and package checks.
+- Store installations use Microsoft Store updates and Windows startup settings; direct-download installers keep their existing update flow.
+- 新增 x64、ARM64 的 Microsoft Store MSIX 构建入口，校验商店身份和包内容。
+- 商店安装版通过 Microsoft Store 更新，在 Windows 设置中管理登录启动；官网下载版沿用现有更新方式。
+
 ## 1.0.61 - 2026-12-03
 
 - Add “Ignore containing folder…” to large-file, duplicate and space-explorer result menus. Choose the immediate parent or a higher ancestor by its full path.

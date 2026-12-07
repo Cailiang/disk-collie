@@ -2,6 +2,22 @@ import assert from 'node:assert/strict'
 
 export async function verifyRestartUpdateUi(browser,baseUrl,directory,viewports){
   for(const viewport of viewports){
+    const store=await browser.newPage({viewport})
+    try{
+      await store.goto(baseUrl+'?demoUpdate=store-managed')
+      await store.locator('.nav-button[title="设置"]').click()
+      await store.locator('.software-update-row').getByText(/更新由 Microsoft Store 管理/).waitFor()
+      assert.equal(await store.locator('.update-check-button,.brand-update-button,.brand-update-progress').count(),0,'Store installations must not offer direct updates')
+      await store.locator('.store-startup-row').getByText(/Windows 设置.*启动/).waitFor()
+      assert.equal(await store.locator('.store-startup-row input').count(),0,'Store startup is managed by Windows')
+      await store.screenshot({path:`${directory}/${viewport.width}-store-settings.png`})
+      if(viewport.width===390){
+        await store.getByTestId('language-selector').selectOption('en-US')
+        await store.locator('.software-update-row').getByText(/Updates are managed by Microsoft Store/).waitFor()
+        await store.getByTestId('language-selector').selectOption('ja-JP')
+        await store.locator('.software-update-row').getByText(/更新は Microsoft Store/).waitFor()
+      }
+    }finally{await store.close()}
     for(const phase of ['downloading','preparing']){
       const background=await browser.newPage({viewport})
       try{

@@ -110,11 +110,11 @@ const DEMO_PROVIDER: AgentProvider = {
 function demoUpdateState(currentVersion: string): AppUpdateState | null {
   if (!import.meta.env.DEV) return null
   const phase = new URLSearchParams(window.location.search).get('demoUpdate')
-  if (phase !== 'downloading' && phase !== 'preparing' && phase !== 'downloaded') return null
+  if (phase !== 'store-managed' && phase !== 'downloading' && phase !== 'preparing' && phase !== 'downloaded') return null
   return {
     currentVersion,
     latestVersion: currentVersion.replace(/\d+$/,patch=>String(Number(patch)+1)),
-    updateAvailable: true,
+    updateAvailable: phase !== 'store-managed',
     phase,
     downloadPercent: phase === 'downloading' ? 42 : 100,
     checkedAt: new Date().toISOString(),

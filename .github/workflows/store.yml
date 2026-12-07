@@ -1,0 +1,62 @@
+name: Microsoft Store MSIX
+
+on:
+  workflow_dispatch:
+    inputs:
+      identity_name:
+        description: 'Partner Center: Package/Identity/Name'
+        required: true
+        type: string
+      publisher:
+        description: 'Partner Center: Package/Identity/Publisher (full CN= value)'
+        required: true
+        type: string
+      publisher_display_name:
+        description: 'Partner Center: Package/Properties/PublisherDisplayName'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-2022
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    env:
+      MS_STORE_IDENTITY_NAME: ${{ inputs.identity_name }}
+      MS_STORE_PUBLISHER: ${{ inputs.publisher }}
+      MS_STORE_PUBLISHER_DISPLAY_NAME: ${{ inputs.publisher_display_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22.x
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Validate Store identity before building
+        run: node -e "require('./electron-builder.store.cjs')"
+      - run: npm ci
+      - run: npm test -- --maxWorkers=2
+      - run: npm run dist:store -- --${{ matrix.arch }}
+      - name: Verify MSIX identity, architecture, payload and capabilities
+        shell: pwsh
+        run: ./scripts/verify-store.ps1 -Architecture '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: DiskCollie-store-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            release/store/*.msix
+            release/store/*.sha256
+
+# This workflow only produces upload artifacts. Store submission, restricted
+# capability approval, and testing on installed Windows packages are separate.

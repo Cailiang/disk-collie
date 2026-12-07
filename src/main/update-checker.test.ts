@@ -11,6 +11,23 @@ import {
 import {checkAndDownloadAppUpdate,WEBSITE_RELEASE_ENDPOINT,WEBSITE_UPDATE_FEED} from './update-checker'
 
 describe('update checker', () => {
+  it('never downloads direct updates or accepts stale updater events in a Store installation', async () => {
+    const state = createUpdateState('1.0.62', true)
+    const download = vi.fn(), publish = vi.fn()
+    const background = new BackgroundUpdateCheck({ state: () => state, publish, download, error: String })
+    expect(background.start()).toBe(state)
+    await Promise.resolve()
+    expect(download).not.toHaveBeenCalled()
+    expect(publish).not.toHaveBeenCalled()
+    expect(background.running).toBe(false)
+    for (const event of [
+      { type: 'checking' }, { type: 'available', version: '9.9.9' },
+      { type: 'downloaded', version: '9.9.9' }, { type: 'installing' },
+      { type: 'unsupported' }, { type: 'error', message: 'stale update error' }
+    ] as const) expect(reduceUpdateState(state, event)).toBe(state)
+    expect(state).toMatchObject({ phase: 'store-managed', updateAvailable: false, latestVersion: null })
+    expect(createUpdateState('1.0.62').phase).toBe('idle')
+  })
   it('acknowledges immediately while one background download runs, and keeps native preparation from starting another check',async()=>{
     let state=createUpdateState('1.0.45'),finish!:()=>void
     const waiting=new Promise<void>(resolve=>{finish=resolve}),download=vi.fn(async()=>{await waiting})

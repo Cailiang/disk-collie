@@ -39,3 +39,5 @@ Screenshots use demo data. Also includes large files, duplicate search, privacy 
 [Feature guide](docs/FEATURES.md) · [Development](docs/LOCAL_AGENT_DEVELOPMENT.md) · [Release process](docs/RELEASING.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
 AI credentials are imported only when you choose the import action in Settings and are protected by the operating system credential store. Privacy cleanup excludes unsaved editor backups and requires related applications to be closed.
+
+Microsoft Store builds use Store-managed updates and Windows startup settings. See the [MSIX build and submission guide](docs/MICROSOFT_STORE.md).
