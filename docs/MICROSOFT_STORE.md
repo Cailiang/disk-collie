@@ -40,6 +40,8 @@ npm run dist:store -- --x64
 
 Build ARM64 on a Windows ARM64 machine using `--arm64` and `-Architecture arm64`. Results are `release/store/DiskCollie-<version>-<arch>.msix` and corresponding `.msix.sha256` files. The current electron-builder 26.x `appx` target invokes Microsoft's MakeAppx with an explicit `.msix` output; it does not rename an EXE. A modern SDK toolset is pinned because the legacy bundle predates the manifest's desktop6 properties.
 
+Windows MSVC builds use `.cargo/config.toml` to statically link the scanner's C runtime. Do not override this with dynamic CRT flags: users must not need a separate Visual C++ Redistributable to scan. The archive verifier checks normal and delay-load DLL imports of the actual packaged engine, then runs the scanner's fixture smoke test from an extracted copy. Developer/CI machines often already have the runtime installed, so a successful launch alone cannot verify this dependency requirement.
+
 Store upload builds are intentionally unsigned and omit GitHub updater metadata. Upload them to Partner Center; an unsigned upload artifact is not a double-click installer. Local sideload testing requires a separate test-signed copy and a trusted test certificate, or a Partner Center package flight. Never distribute the test private key or substitute its publisher in the Store build.
 
 The four Store logos are checked in under `build/appx`. To regenerate them from the existing vector mark, install librsvg (`rsvg-convert`) and run `npm run icon:store`; CI does not need librsvg.
@@ -67,6 +69,7 @@ The workflow checks package identity/version, all three display names against th
 Before submission, run the Windows App Certification Kit and test an installed package on Windows 10/11 (as applicable) and native ARM64:
 
 - Launch, tray behavior, languages, and the native scanner; confirm `process.windowsStore` is true.
+- Use a clean Windows installation without an added Visual C++ Redistributable to verify scanner startup. Test both a small user-owned folder and the normal full-disk scan.
 - Scan and remove **test-owned** cache files in real AppData; confirm the originals change, unrelated files remain, and no isolated-copy success is reported.
 - Create **test-owned** HKCU/all-user startup registrations; test disable/restore and UAC cancellation/approval. Confirm the real registry state.
 - Enable/disable DiskCollie in Windows startup settings; verify login behavior after a Store package update.
@@ -75,6 +78,19 @@ Before submission, run the Windows App Certification Kit and test an installed p
 - Upgrade through a Store test flight, verify settings/data remain, and uninstall to inspect expected cleanup behavior.
 
 在 MSIX 产品的 **提交 → 程序包** 中上传两个 `.msix` 文件，等待包验证，填写受限能力用途、商店描述、截图、隐私政策和审核测试说明，再提交认证。这里上传文件，不再填写 EXE URL 或 `/S` 参数。
+
+Use real Windows application screenshots in every language listing. Replace non-Windows screenshots in Chinese, English and Japanese; images from a macOS build do not demonstrate the submitted Windows experience.
+
+## Scanner certification follow-up (1.0.66) — 2026-12-08
+
+- The 2026-12-08 report identifies an unusable **Scan Disk** feature (10.1.2.10) with `Storage engine stopped; scan again`, non-Windows screenshots in all language listings (10.1.1.3), and a restricted-capability request that has **not yet been processed** because of those issues (10.6.3). The supporting ZIP contains the same error screenshot and no engine logs.
+- Both 1.0.65 upload archives contain a scanner importing `VCRUNTIME140.dll`, without bundling the runtime or declaring a framework dependency. This is a confirmed packaging defect and a plausible cause of startup failure on a clean PC; the report does not include the review machine's exit code, so it does not prove that this was its only failure.
+- Version 1.0.66 enables the static C runtime for Windows MSVC targets and adds import checks plus execution of the scanner extracted from the MSIX. These checks do not install the MSIX, exercise package identity or replace a clean installed-package test.
+- Unexpected native startup/exit failures now write `native-engine-failure.json` into Electron's app logs directory (normally `%APPDATA%\DiskCollie\logs` on Windows). A custom `--user-data-dir` keeps the report in that profile's `logs` directory. The file keeps only the latest failure, including app version, binary location, exit code/hex code, signal and at most the last 8 KiB of stderr. Scan requests/results are not logged. Collect this local report if scanning still fails; `0xc0000135` means a Windows loader dependency is missing, whereas other codes need separate investigation.
+- Local verification: 15 focused tests passed, including loader error diagnostics, retry/cancellation, normal/delay imports and both PE architectures. The new import check correctly rejects both actual 1.0.65 MSIX engine binaries. The full suite has 551 passed, 1 skipped and the previously reproduced macOS Finder preference environment failure. All 24 Rust tests, TypeScript, the production build and scan/native smoke passed.
+- Electron and four-viewport checks were attempted but their desktop processes still cannot launch in this execution environment. The required Intel DMG build reached code signing and failed because the project Developer ID identity is unavailable; no signed 1.0.66 DMG/checksum was produced. New Windows x64/ARM64 packages, installed-package testing and WACK remain pending; this local change does not establish that the certification failure is resolved.
+
+References: [Rust static C runtimes](https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes), [Microsoft Visual C++ runtime deployment](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
 ## Reserved display name correction (1.0.65) — 2026-12-07
 

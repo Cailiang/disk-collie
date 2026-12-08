@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
 import type { StorageProgress } from '../shared/storage-types'
@@ -27,16 +28,32 @@ export class NativeEngine {
         else request.resolve(message.result)
       } catch { this.stop('Invalid native engine response') }
     })
-    // Drain stderr; engine diagnostics must never block a full pipe.
-    child.stderr.on('data', () => undefined)
-    const failed = (message: string): void => {
+    // Keep only the last diagnostic bytes; never retain scan requests or results.
+    let stderr = Buffer.alloc(0)
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr = Buffer.concat([stderr, chunk]).subarray(-8192)
+    })
+    // write's callback handles EPIPE. Consuming the stream error also prevents
+    // an engine startup failure from becoming an unhandled main-process error.
+    child.stdin.on('error', () => undefined)
+    const failed = (message: string, details: Record<string, unknown>): void => {
       if (this.child !== child) return
       this.child = null
+      const diagnostic = { timestamp: new Date().toISOString(), version: app.getVersion(), binary, ...details, stderr: stderr.toString('utf8') }
+      try {
+        const directory = app.commandLine.hasSwitch('user-data-dir') ? path.join(app.getPath('userData'), 'logs') : app.getPath('logs')
+        mkdirSync(directory, { recursive: true })
+        // A single bounded report preserves the latest failure without log growth.
+        writeFileSync(path.join(directory, 'native-engine-failure.json'), JSON.stringify(diagnostic, null, 2), { mode: 0o600 })
+      } catch { console.error('Native engine failure:', diagnostic) }
       for (const p of this.pending.values()) p.reject(new Error(message))
       this.pending.clear()
     }
-    child.on('error', (e) => failed(e.message))
-    child.on('exit', () => failed('Storage engine stopped; scan again'))
+    child.on('error', (e: NodeJS.ErrnoException) => failed(e.message, { error: e.message, errorCode: e.code }))
+    // close follows stdio completion, so the report includes final panic output.
+    child.on('close', (code, signal) => failed('Storage engine stopped; scan again', {
+      exitCode: code, exitCodeHex: code === null ? null : `0x${(code >>> 0).toString(16).padStart(8, '0')}`, signal
+    }))
     return child
   }
   request<T>(command: string, args: unknown = {}): Promise<T> {

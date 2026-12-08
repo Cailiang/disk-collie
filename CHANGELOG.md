@@ -4,6 +4,15 @@ All notable changes to DiskCollie are documented here in English and Simplified 
 
 DiskCollie 的重要变更会在这里使用英文和简体中文同步记录。
 
+## 1.0.66 - 2026-12-08
+
+- Statically link the Windows scanner C runtime so scanning does not depend on a separately installed Visual C++ Redistributable.
+- Inspect runtime DLL imports and run scan/duplicate smoke tests against the scanner extracted from each MSIX archive.
+- Preserve a bounded local report with native engine exit codes and final diagnostics when the scanner stops unexpectedly.
+- Windows 扫描引擎静态链接 C 运行库，消除对用户预装 Visual C++ 运行库的依赖。
+- 对每个 MSIX 中实际打包的引擎检查 DLL 依赖，并执行扫描与重复文件冒烟测试。
+- 引擎异常退出时保留有大小限制的本地诊断报告，记录退出码和最后的诊断信息。
+
 ## 1.0.65 - 2026-12-07
 
 - Use the reserved Microsoft Store name DiskCleanCollie for the MSIX package, Windows application label and startup task.

@@ -65,6 +65,18 @@ try {
     if ((Read-PackageBytes $name).Length -eq 0) { throw "Empty package entry: $name" }
   }
   if ($archive.Entries.FullName -match 'app-update\.yml$|AppxSignature\.p7x$') { throw 'Store upload must have no direct updater feed or local package signature' }
+  # Inspect and execute the exact scanner inside the upload archive. CI images
+  # already contain VC++ runtimes, so execution alone cannot catch a missing DLL.
+  $nativeDirectory = Join-Path ([IO.Path]::GetTempPath()) "diskcollie-store-native-$([Guid]::NewGuid())"
+  [IO.Directory]::CreateDirectory($nativeDirectory) | Out-Null
+  try {
+    $enginePath = Join-Path $nativeDirectory 'disk-collie-engine.exe'
+    [IO.File]::WriteAllBytes($enginePath, (Read-PackageBytes 'app/resources/native/disk-collie-engine.exe'))
+    & node (Join-Path $PSScriptRoot 'verify-native-runtime.mjs') $enginePath
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged scanner has an unsupported runtime dependency' }
+    & node (Join-Path $PSScriptRoot 'native-smoke.mjs') $enginePath
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged scanner smoke test failed' }
+  } finally { Remove-Item -LiteralPath $nativeDirectory -Recurse -Force }
 } finally { $archive.Dispose() }
 $hash = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $([IO.Path]::GetFileName($packagePath))" | Set-Content -LiteralPath "$packagePath.sha256" -Encoding ascii

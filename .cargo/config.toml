@@ -1,0 +1,4 @@
+# The standalone scanner must run on Windows without a separately installed
+# Visual C++ Redistributable. Applies from both the repo and native/ directories.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
